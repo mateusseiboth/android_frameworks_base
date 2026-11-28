@@ -1227,6 +1227,8 @@
             8 - Go to glanceable hub or dream if possible, or sleep if neither is available (doze)
             9 - Go to dream if device is not dreaming, stop dream if device is dreaming, or sleep if
                 neither is available (doze)
+            10 - Show the global actions (power) menu
+            11 - Shut down without asking
     -->
     <integer name="config_shortPressOnPowerBehavior">1</integer>
 

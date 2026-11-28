@@ -334,6 +334,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     static final int SHORT_PRESS_POWER_DREAM_OR_SLEEP = 7;
     static final int SHORT_PRESS_POWER_HUB_OR_DREAM_OR_SLEEP = 8;
     static final int SHORT_PRESS_POWER_DREAM_OR_AWAKE_OR_SLEEP = 9;
+    // LineageOS for PCs: a PC's power button can open the power menu or shut down.
+    static final int SHORT_PRESS_POWER_GLOBAL_ACTIONS = 10;
+    static final int SHORT_PRESS_POWER_SHUT_DOWN = 11;
 
     // must match: config_LongPressOnPowerBehavior in config.xml
     // The config value can be overridden using Settings.Global.POWER_BUTTON_LONG_PRESS
@@ -1421,6 +1424,17 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                             () -> sleepDefaultDisplayFromPowerButton(eventTime, 0));
                     break;
                 }
+                case SHORT_PRESS_POWER_GLOBAL_ACTIONS:
+                    showGlobalActions();
+                    break;
+                case SHORT_PRESS_POWER_SHUT_DOWN:
+                    // Don't shut down while running stability tests via monkey.
+                    if (ActivityManager.isUserAMonkey()) {
+                        break;
+                    }
+                    sendCloseSystemWindows(SYSTEM_DIALOG_REASON_GLOBAL_ACTIONS);
+                    mWindowManagerFuncs.shutdown(false /* confirm */);
+                    break;
             }
         }
     }
@@ -7532,6 +7546,18 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 return "SHORT_PRESS_POWER_GO_HOME";
             case SHORT_PRESS_POWER_CLOSE_IME_OR_GO_HOME:
                 return "SHORT_PRESS_POWER_CLOSE_IME_OR_GO_HOME";
+            case SHORT_PRESS_POWER_LOCK_OR_SLEEP:
+                return "SHORT_PRESS_POWER_LOCK_OR_SLEEP";
+            case SHORT_PRESS_POWER_DREAM_OR_SLEEP:
+                return "SHORT_PRESS_POWER_DREAM_OR_SLEEP";
+            case SHORT_PRESS_POWER_HUB_OR_DREAM_OR_SLEEP:
+                return "SHORT_PRESS_POWER_HUB_OR_DREAM_OR_SLEEP";
+            case SHORT_PRESS_POWER_DREAM_OR_AWAKE_OR_SLEEP:
+                return "SHORT_PRESS_POWER_DREAM_OR_AWAKE_OR_SLEEP";
+            case SHORT_PRESS_POWER_GLOBAL_ACTIONS:
+                return "SHORT_PRESS_POWER_GLOBAL_ACTIONS";
+            case SHORT_PRESS_POWER_SHUT_DOWN:
+                return "SHORT_PRESS_POWER_SHUT_DOWN";
             default:
                 return Integer.toString(behavior);
         }
