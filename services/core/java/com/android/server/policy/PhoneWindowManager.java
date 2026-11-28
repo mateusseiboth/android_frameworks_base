@@ -5875,7 +5875,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     @Override
     public int interceptMotionBeforeQueueingNonInteractive(int displayId, int source, int action,
             long whenNanos, int policyFlags) {
-        if ((policyFlags & FLAG_WAKE) != 0) {
+        if ((policyFlags & FLAG_WAKE) != 0 && !isWakeBlockedByClosedLid(KEYCODE_UNKNOWN)) {
             if (mWindowWakeUpPolicy.wakeUpFromMotion(displayId, whenNanos / 1000000, source,
                     action == MotionEvent.ACTION_DOWN, mDeviceGoingToSleep)) {
                 // Woke up. Pass motion events to user.
@@ -6352,6 +6352,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     private void wakeUpFromWakeKey(
             int eventDisplayId, long eventTime, int keyCode, boolean isDown, int keyEventFlags,
             boolean withProximityCheck) {
+        if (isWakeBlockedByClosedLid(keyCode)) {
+            return;
+        }
         final int displayId = useEventDisplayIdForKeyWakeup() ? eventDisplayId : DEFAULT_DISPLAY;
         if (mWindowWakeUpPolicy.wakeUpFromKey(
                 displayId, eventTime, keyCode, isDown, keyEventFlags, withProximityCheck)) {
@@ -6761,6 +6764,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mAutofillManagerInternal = LocalServices.getService(AutofillManagerInternal.class);
         mGestureLauncherService = LocalServices.getService(GestureLauncherService.class);
         mDisplayManager.registerDisplayListener(mLidExternalDisplayListener, mHandler);
+        mExternalDisplayConnected = hasExternalDisplay();
     }
 
     /** {@inheritDoc} */
@@ -7008,17 +7012,24 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 PowerManager.GO_TO_SLEEP_FLAG_NO_DOZE);
     }
 
+    // Whether a monitor is connected, kept here for the input path, which must not call into
+    // DisplayManager while it decides whether a key wakes the device.
+    private volatile boolean mExternalDisplayConnected;
+
     // A laptop left awake with its lid closed for a monitor sleeps when the last monitor goes.
     private final DisplayManager.DisplayListener mLidExternalDisplayListener =
             new DisplayManager.DisplayListener() {
                 @Override
-                public void onDisplayAdded(int displayId) {}
+                public void onDisplayAdded(int displayId) {
+                    mExternalDisplayConnected = hasExternalDisplay();
+                }
 
                 @Override
                 public void onDisplayChanged(int displayId) {}
 
                 @Override
                 public void onDisplayRemoved(int displayId) {
+                    mExternalDisplayConnected = hasExternalDisplay();
                     if (mDefaultDisplayPolicy.getLidState() == LID_CLOSED
                             && getLidBehavior() == LID_BEHAVIOR_SLEEP
                             && !hasExternalDisplay()) {
@@ -7026,6 +7037,17 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                     }
                 }
             };
+
+    /**
+     * A closed laptop with no external display only wakes from its power button or by opening the
+     * lid: the touchpad and keys under a closed lid, or a touchpad that sends noise, woke it right
+     * after it went to sleep (Dell Latitude 7490).
+     */
+    private boolean isWakeBlockedByClosedLid(int keyCode) {
+        return keyCode != KEYCODE_POWER
+                && mDefaultDisplayPolicy.getLidState() == LID_CLOSED
+                && !mExternalDisplayConnected;
+    }
 
     private boolean hasExternalDisplay() {
         for (Display display : mDisplayManager.getDisplays()) {
