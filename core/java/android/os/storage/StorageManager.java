@@ -1394,15 +1394,32 @@ public class StorageManager {
 
     /** @hide */
     public static Pair<String, Long> getPrimaryStoragePathAndSize() {
-        return Pair.create(null,
-                FileUtils.roundStorageSize(Environment.getDataDirectory().getTotalSpace()
-                        + Environment.getRootDirectory().getTotalSpace()));
+        return Pair.create(null, measurePrimaryStorage());
     }
 
     /** @hide */
     public long getPrimaryStorageSize() {
-        return FileUtils.roundStorageSize(Environment.getDataDirectory().getTotalSpace()
-                + Environment.getRootDirectory().getTotalSpace());
+        return measurePrimaryStorage();
+    }
+
+    /**
+     * A PC keeps the system and the user data as folders or images on a partition of any size, not on
+     * a flash chip: a file system the two share counts once, and the size is the real one, not rounded
+     * up to the next chip size (a 40 GB partition showed as 128 GB, 72% used).
+     */
+    private static long measurePrimaryStorage() {
+        final File data = Environment.getDataDirectory();
+        final File system = Environment.getRootDirectory();
+        final long systemBytes = isSameFileSystem(data, system) ? 0 : system.getTotalSpace();
+        return data.getTotalSpace() + systemBytes;
+    }
+
+    private static boolean isSameFileSystem(File a, File b) {
+        try {
+            return Os.stat(a.getPath()).st_dev == Os.stat(b.getPath()).st_dev;
+        } catch (ErrnoException e) {
+            return false;
+        }
     }
 
     /** @hide */

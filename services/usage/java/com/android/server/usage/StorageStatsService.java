@@ -265,24 +265,10 @@ public class StorageStatsService extends IStorageStatsManager.Stub {
         // NOTE: No permissions required
 
         if (volumeUuid == StorageManager.UUID_PRIVATE_INTERNAL) {
-            // As a safety measure, use the original implementation for the devices
-            // with storage size <= 512GB to prevent any potential regressions
-            final long roundedUserspaceBytes = mStorage.getPrimaryStorageSize();
-            if (roundedUserspaceBytes <= DataUnit.GIGABYTES.toBytes(512)) {
-                return roundedUserspaceBytes;
-            }
-
-            // Since 1TB devices can actually have either 1000GB or 1024GB,
-            // get the block device size and do just a small rounding if any at all
-            final long totalBytes = mStorage.getInternalStorageBlockDeviceSize();
-            final long totalBytesRounded = FileUtils.roundStorageSize(totalBytes);
-            // If the storage size is 997GB-999GB, round it to a 1000GB to show
-            // 1TB in UI instead of 0.99TB. Same for 2TB, 4TB, 8TB etc.
-            if (totalBytesRounded - totalBytes <= DataUnit.GIGABYTES.toBytes(3)) {
-                return totalBytesRounded;
-            } else {
-                return totalBytes;
-            }
+            // A PC: the real size of what holds the system and the user data, at any size. vold
+            // cannot measure /data's block device (pc-init mounts /data, the fstab has no entry for
+            // it), so the block device size that large phones use would fail here.
+            return mStorage.getPrimaryStorageSize();
         } else {
             final VolumeInfo vol = mStorage.findVolumeByUuid(volumeUuid);
             if (vol == null) {
