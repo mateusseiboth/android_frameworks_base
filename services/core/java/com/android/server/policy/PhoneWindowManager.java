@@ -6760,6 +6760,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         mAutofillManagerInternal = LocalServices.getService(AutofillManagerInternal.class);
         mGestureLauncherService = LocalServices.getService(GestureLauncherService.class);
+        mDisplayManager.registerDisplayListener(mLidExternalDisplayListener, mHandler);
     }
 
     /** {@inheritDoc} */
@@ -6982,9 +6983,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                     mWindowManagerFuncs.lockDeviceNow();
                     break;
                 case LID_BEHAVIOR_SLEEP:
-                    goToSleep(mInjector.getUptimeMillis(),
-                            PowerManager.GO_TO_SLEEP_REASON_LID_SWITCH,
-                            PowerManager.GO_TO_SLEEP_FLAG_NO_DOZE);
+                    // A laptop docked to a monitor keeps working with its lid closed.
+                    if (hasExternalDisplay()) {
+                        Slog.i(TAG, "Lid closed with an external display, staying awake");
+                        break;
+                    }
+                    goToSleepFromLid();
                     break;
                 case LID_BEHAVIOR_NONE:
                     // fall through
@@ -6997,6 +7001,39 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             updateWakeGestureListenerLp();
         }
         sendLidChangeBroadcast();
+    }
+
+    private void goToSleepFromLid() {
+        goToSleep(mInjector.getUptimeMillis(), PowerManager.GO_TO_SLEEP_REASON_LID_SWITCH,
+                PowerManager.GO_TO_SLEEP_FLAG_NO_DOZE);
+    }
+
+    // A laptop left awake with its lid closed for a monitor sleeps when the last monitor goes.
+    private final DisplayManager.DisplayListener mLidExternalDisplayListener =
+            new DisplayManager.DisplayListener() {
+                @Override
+                public void onDisplayAdded(int displayId) {}
+
+                @Override
+                public void onDisplayChanged(int displayId) {}
+
+                @Override
+                public void onDisplayRemoved(int displayId) {
+                    if (mDefaultDisplayPolicy.getLidState() == LID_CLOSED
+                            && getLidBehavior() == LID_BEHAVIOR_SLEEP
+                            && !hasExternalDisplay()) {
+                        goToSleepFromLid();
+                    }
+                }
+            };
+
+    private boolean hasExternalDisplay() {
+        for (Display display : mDisplayManager.getDisplays()) {
+            if (display.getType() == TYPE_EXTERNAL) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void sendLidChangeBroadcast() {

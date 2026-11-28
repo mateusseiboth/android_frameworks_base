@@ -4403,7 +4403,7 @@ public class SettingsProvider extends ContentProvider {
 
         @VisibleForTesting
         final class UpgradeController {
-            private static final int SETTINGS_VERSION = 236;
+            private static final int SETTINGS_VERSION = 237;
 
             private final int mUserId;
             private final int mDeviceId;
@@ -7083,6 +7083,30 @@ public class SettingsProvider extends ContentProvider {
                         }
                     }
                     currentVersion = 236;
+                }
+
+                // Version 237 (LineageOS for PCs): a device whose lid sleeps it by config gets
+                // LID_BEHAVIOR_SLEEP when its database still holds the old system default of
+                // LID_BEHAVIOR_NONE. A value the user chose is kept.
+                if (currentVersion == 236) {
+                    if (userId == UserHandle.USER_SYSTEM
+                            && resources.getBoolean(
+                                    com.android.internal.R.bool.config_lidControlsSleep)) {
+                        final Setting lidBehavior =
+                                globalSettings.getSettingLocked(Global.LID_BEHAVIOR);
+                        if (!lidBehavior.isNull()
+                                && "0".equals(lidBehavior.getValue())
+                                && SettingsState.SYSTEM_PACKAGE_NAME.equals(
+                                        lidBehavior.getPackageName())) {
+                            globalSettings.insertSettingOverrideableByRestoreLocked(
+                                    Global.LID_BEHAVIOR,
+                                    "1",
+                                    null /* tag */,
+                                    true /* makeDefault */,
+                                    SettingsState.SYSTEM_PACKAGE_NAME);
+                        }
+                    }
+                    currentVersion = 237;
                 }
 
                 // vXXX: Add new settings above this point.
