@@ -52,6 +52,7 @@ import com.android.compose.modifiers.thenIf
 import com.android.mechanics.behavior.VerticalExpandContainerSpec
 import com.android.mechanics.behavior.verticalExpandContainerBackground
 import com.android.mechanics.compose.modifier.motionDriver
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.qs.ui.composable.TileRevealFlag
 import com.android.systemui.res.R
 import com.android.systemui.scene.ui.composable.LocalSceneContainerPreloadedResources
@@ -80,12 +81,19 @@ fun ContentScope.OverlayShade(
     val isFullWidth = LocalSceneContainerPreloadedResources.current.isFullWidthShade
     val panelSpec = rememberShadeExpansionMotion(isFullWidth)
     val panelCornerRadiusPx = with(LocalDensity.current) { panelSpec.radius.toPx() }
+    // The single bar of a PC is at the bottom of the screen: the shade opens from its right end.
+    val context = LocalContext.current
+    val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
     val panelAlignment =
         when {
+            isSingleBar && isFullWidth -> Alignment.BottomCenter
+            isSingleBar -> Alignment.BottomEnd
             isFullWidth -> Alignment.TopCenter
             alignmentOnWideScreens == Alignment.End -> Alignment.TopEnd
             else -> Alignment.TopStart
         }
+    val panelAlignmentOnWideScreens = if (isSingleBar) Alignment.End else alignmentOnWideScreens
+    val panelStatusBarHeightPx = if (isSingleBar) 0 else statusBarHeightPx
 
     Box(modifier) {
         OverlayScrim(showBackgroundColor = enableTransparency, onClicked = onScrimClicked)
@@ -93,7 +101,11 @@ fun ContentScope.OverlayShade(
         Box(
             modifier =
                 Modifier.fillMaxSize()
-                    .panelContainerPadding(isFullWidth, alignmentOnWideScreens, statusBarHeightPx),
+                    .panelContainerPadding(
+                        isFullWidth,
+                        panelAlignmentOnWideScreens,
+                        panelStatusBarHeightPx,
+                    ),
             contentAlignment = panelAlignment,
         ) {
             Panel(

@@ -16,8 +16,10 @@
 package com.android.systemui.statusbar.core
 
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.annotation.VisibleForTesting
 import com.android.systemui.CoreStartable
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.log.MultiDisplayStatusBarLogger
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.core.StatusBarInitializer.OnStatusBarViewUpdatedListener
@@ -135,8 +137,18 @@ constructor(
         // Add the new compose view to the hierarchy because we don't use fragment transactions
         // anymore
         val windowBackgroundView = statusBarWindowController.backgroundView as ViewGroup
-        windowBackgroundView.addView(statusBarRoot)
+        windowBackgroundView.addView(statusBarRoot, rootLayoutParams(windowBackgroundView))
         logger.logStatusBarRootViewAddedToWindow(displayId)
+    }
+
+    /** The single bar of a PC is as wide as its contents, the usual status bar fills the window. */
+    private fun rootLayoutParams(parent: ViewGroup): FrameLayout.LayoutParams {
+        val width =
+            when {
+                PcSingleBar.isEnabled(parent.context) -> ViewGroup.LayoutParams.WRAP_CONTENT
+                else -> ViewGroup.LayoutParams.MATCH_PARENT
+            }
+        return FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
     override fun stop() {

@@ -24,7 +24,7 @@ import com.android.wm.shell.shared.desktopmode.DesktopState
 import dagger.Module
 import dagger.Provides
 
-@Module(includes = [DesktopHeadsUpModule::class, MediaControlChipModule::class, HomeFilesAccessModule::class])
+@Module(includes = [DesktopHeadsUpModule::class, MediaControlChipModule::class, HomeFilesAccessModule::class, PcSingleBarModule::class])
 class DesktopModule {
     @Provides
     @SysUISingleton

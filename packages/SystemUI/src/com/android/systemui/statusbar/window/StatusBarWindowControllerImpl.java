@@ -57,6 +57,7 @@ import com.android.systemui.log.MultiDisplayStatusBarLogger;
 import com.android.systemui.log.core.LogLevel;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.data.repository.StatusBarConfigurationController;
+import com.android.systemui.desktop.PcSingleBar;
 import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider;
 import com.android.systemui.statusbar.policy.ConfigurationController;
 import com.android.systemui.statusbar.window.StatusBarWindowModule.InternalWindowViewInflater;
@@ -95,6 +96,9 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private WindowManager.LayoutParams mLp;
     private final WindowManager.LayoutParams mLpChanged;
     private final Binder mInsetsSourceOwner = new Binder();
+    // The single bar layout of a PC: this window is the status bar's contents at the bottom right
+    // end of the taskbar, and takes no top inset.
+    private final boolean mIsSingleBar;
 
     private final ConfigurationController.ConfigurationListener mConfigurationListener =
             new ConfigurationController.ConfigurationListener() {
@@ -117,6 +121,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             @Assisted int displayId,
             MultiDisplayStatusBarLogger multiDisplayLogger) {
         mContext = context;
+        mIsSingleBar = PcSingleBar.isEnabled(context);
         mDisplayId = displayId;
         mWindowManager = windowManager;
         mStatusBarConfigurationController = statusBarConfigurationController;
@@ -128,9 +133,10 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         mLaunchAnimationContainer = mStatusBarWindowView.findViewById(
                 R.id.status_bar_launch_animation_container);
         mLpChanged = new WindowManager.LayoutParams();
+        fitSingleBarToContent();
 
         if (mBarHeight < 0) {
-            mBarHeight = SystemBarUtils.getStatusBarHeight(mContext);
+            mBarHeight = getConfiguredBarHeight();
         }
         unfoldTransitionProgressProvider.ifPresent(
                 unfoldProgressProvider -> unfoldProgressProvider.addCallback(
@@ -140,14 +146,15 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
 
     @Override
     public int getStatusBarHeight() {
-        return mBarHeight;
+        // The single bar has no bar at the top.
+        return mIsSingleBar ? 0 : mBarHeight;
     }
 
     @Override
     public void refreshStatusBarHeight() {
         Trace.beginSection("StatusBarWindowController#refreshStatusBarHeight");
         try {
-            int heightFromConfig = SystemBarUtils.getStatusBarHeight(mContext);
+            int heightFromConfig = getConfiguredBarHeight();
 
             if (mBarHeight != heightFromConfig) {
                 mBarHeight = heightFromConfig;
@@ -259,9 +266,11 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     }
 
     private WindowManager.LayoutParams getBarLayoutParamsForRotation(int rotation) {
-        int height = SystemBarUtils.getStatusBarHeightForRotation(mContext, rotation);
+        int height = getConfiguredBarHeightForRotation(rotation);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
+                mIsSingleBar
+                        ? WindowManager.LayoutParams.WRAP_CONTENT
+                        : WindowManager.LayoutParams.MATCH_PARENT,
                 height,
                 WindowManager.LayoutParams.TYPE_STATUS_BAR,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -269,7 +278,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 PixelFormat.TRANSLUCENT);
         lp.privateFlags |= PRIVATE_FLAG_COLOR_SPACE_AGNOSTIC;
         lp.token = new Binder();
-        lp.gravity = Gravity.TOP;
+        lp.gravity = mIsSingleBar ? Gravity.BOTTOM | Gravity.END : Gravity.TOP;
         lp.setFitInsetsTypes(0 /* types */);
         String titleSuffix =
                 mDisplayId == Display.DEFAULT_DISPLAY ? "" : "(displayId=" + mDisplayId + ")";
@@ -283,6 +292,15 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         if (safeTouchRegionHeight > 0) {
             gestureInsetsProvider.setMinimalInsetsSizeInDisplayCutoutSafe(
                     Insets.of(0, safeTouchRegionHeight, 0, 0));
+        }
+        if (mIsSingleBar) {
+            lp.providedInsets = new InsetsFrameProvider[] {
+                    new InsetsFrameProvider(mInsetsSourceOwner, 0, statusBars())
+                            .setInsetsSize(getInsets(height)),
+                    new InsetsFrameProvider(mInsetsSourceOwner, 0, tappableElement())
+                            .setInsetsSize(getInsets(height))
+            };
+            return lp;
         }
         lp.providedInsets = new InsetsFrameProvider[] {
                 new InsetsFrameProvider(mInsetsSourceOwner, 0, statusBars())
@@ -367,11 +385,62 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         apply(mCurrentState);
     }
 
+    private int getConfiguredBarHeight() {
+        return mIsSingleBar
+                ? getTaskbarHeight()
+                : SystemBarUtils.getStatusBarHeight(mContext);
+    }
+
+    private int getConfiguredBarHeightForRotation(int rotation) {
+        return mIsSingleBar
+                ? getTaskbarHeight()
+                : SystemBarUtils.getStatusBarHeightForRotation(mContext, rotation);
+    }
+
+    private int getTaskbarHeight() {
+        return mContext.getResources().getDimensionPixelSize(
+                com.android.internal.R.dimen.taskbar_frame_height);
+    }
+
+    /**
+     * In the single bar the window is as wide as its contents. The launch animation container
+     * only fills the window while the launch animation runs (see {@link #applyWidth}).
+     */
+    private void fitSingleBarToContent() {
+        if (!mIsSingleBar) {
+            return;
+        }
+        setContainerWidth(mLaunchAnimationContainer, ViewGroup.LayoutParams.WRAP_CONTENT);
+        View container = getBackgroundView();
+        container.setBackground(null);
+        setContainerWidth(container, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private static void setContainerWidth(View view, int width) {
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        params.width = width;
+        view.setLayoutParams(params);
+    }
+
+    private void applyWidth(State state) {
+        if (!mIsSingleBar) {
+            return;
+        }
+        int width = state.mIsLaunchAnimationRunning
+                ? ViewGroup.LayoutParams.MATCH_PARENT
+                : ViewGroup.LayoutParams.WRAP_CONTENT;
+        mLpChanged.width = width;
+        for (int rot = Surface.ROTATION_0; rot <= Surface.ROTATION_270; rot++) {
+            mLpChanged.paramsForRotation[rot].width = width;
+        }
+        setContainerWidth(mLaunchAnimationContainer, width);
+    }
+
     private void applyHeight(State state) {
         mLpChanged.height =
                 state.mIsLaunchAnimationRunning ? ViewGroup.LayoutParams.MATCH_PARENT : mBarHeight;
         for (int rot = Surface.ROTATION_0; rot <= Surface.ROTATION_270; rot++) {
-            int height = SystemBarUtils.getStatusBarHeightForRotation(mContext, rot);
+            int height = getConfiguredBarHeightForRotation(rot);
             mLpChanged.paramsForRotation[rot].height =
                     state.mIsLaunchAnimationRunning ? ViewGroup.LayoutParams.MATCH_PARENT : height;
             // The status bar height could change at runtime if one display has a cutout while
@@ -399,7 +468,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      * re-drawing this window and other windows. This method provides the correct insets.
      */
     private Insets getInsets(int height) {
-        return Insets.of(0, height, 0, 0);
+        return mIsSingleBar ? Insets.NONE : Insets.of(0, height, 0, 0);
     }
 
     private void apply(State state) {
@@ -408,6 +477,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         }
         applyForceStatusBarVisibleFlag(state);
         applyHeight(state);
+        applyWidth(state);
         if (mLp != null && mLp.copyFrom(mLpChanged) != 0) {
             mWindowManager.updateViewLayout(mStatusBarWindowView, mLp);
         }

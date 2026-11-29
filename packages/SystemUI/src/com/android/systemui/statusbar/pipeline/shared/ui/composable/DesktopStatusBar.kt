@@ -57,6 +57,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +73,7 @@ import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
@@ -120,6 +122,18 @@ fun DesktopStatusBar(
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
     modifier: Modifier = Modifier,
 ) {
+    if (rememberIsSingleBar()) {
+        SingleBarStatusBar(
+            viewModel = viewModel,
+            clockViewModelFactory = clockViewModelFactory,
+            statusBarIconController = statusBarIconController,
+            iconManagerFactory = iconManagerFactory,
+            iconViewStore = iconViewStore,
+            modifier = modifier,
+        )
+        return
+    }
+
     // TODO(433589833): Update padding values to match UX specs.
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -131,46 +145,7 @@ fun DesktopStatusBar(
                 .statusBarHover(viewModel)
                 .padding(start = DesktopStatusBar.Dimensions.PaddingHorizontal),
     ) {
-        WithAdaptiveTint(
-            highlightModel = ChipHighlightModel.Transparent,
-            isDarkProvider = { bounds -> viewModel.areaDark.isDarkTheme(bounds) },
-        ) { tint ->
-            Row(
-                horizontalArrangement =
-                    Arrangement.spacedBy(
-                        DesktopStatusBar.Dimensions.ElementSpacing,
-                        Alignment.Start,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier.onGloballyPositioned { coordinates ->
-                            val bounds = coordinates.boundsInWindow()
-                            viewModel.onClockBoundsChanged(
-                                RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
-                            )
-                        }
-                        .clickable(onClick = viewModel::onClockClicked),
-            ) {
-                val clockViewModel =
-                    rememberViewModel("HomeStatusBar.Clock") {
-                        clockViewModelFactory.create(AmPmStyle.Gone)
-                    }
-                val textStyle = MaterialTheme.typography.labelLargeEmphasized
-
-                if (ClockModernization.isEnabled) {
-                    Clock(clockViewModel = clockViewModel, textColor = tint, textStyle = textStyle)
-                } else {
-                    ClockLegacy(textColor = tint, onClick = null, textStyle = textStyle)
-                }
-
-                VariableDayDate(
-                    longerDateText = clockViewModel.longerDateText,
-                    shorterDateText = clockViewModel.shorterDateText,
-                    textColor = tint,
-                    textStyle = textStyle,
-                )
-            }
-        }
+        ClockAndDate(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
         if (viewModel.isNotificationsChipAtStart) {
             // One area for everything about notifications: the ongoing activities (timer, call,
             // recording) and the media chip follow the notifications chip.
@@ -217,6 +192,111 @@ fun DesktopStatusBar(
                 )
             }
         }
+    }
+}
+
+/**
+ * The clock and the date. A click opens the calendar, or the shade. In the single bar the window is
+ * not at the screen's corner, so the bounds the calendar anchors to are moved to the screen.
+ */
+@Composable
+private fun ClockAndDate(
+    viewModel: HomeStatusBarViewModel,
+    clockViewModelFactory: ClockViewModel.Factory,
+) {
+    val view = LocalView.current
+    val isSingleBar = rememberIsSingleBar()
+    WithAdaptiveTint(
+        highlightModel = ChipHighlightModel.Transparent,
+        isDarkProvider = { bounds -> viewModel.areaDark.isDarkTheme(bounds) },
+    ) { tint ->
+        Row(
+            horizontalArrangement =
+                Arrangement.spacedBy(
+                    DesktopStatusBar.Dimensions.ElementSpacing,
+                    Alignment.Start,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier.onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        val clockBounds =
+                            RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                        viewModel.onClockBoundsChanged(
+                            if (isSingleBar) PcSingleBar.toScreen(view, clockBounds)
+                            else clockBounds
+                        )
+                    }
+                    .clickable(onClick = viewModel::onClockClicked),
+        ) {
+            val clockViewModel =
+                rememberViewModel("HomeStatusBar.Clock") {
+                    clockViewModelFactory.create(AmPmStyle.Gone)
+                }
+            val textStyle = MaterialTheme.typography.labelLargeEmphasized
+
+            if (ClockModernization.isEnabled) {
+                Clock(clockViewModel = clockViewModel, textColor = tint, textStyle = textStyle)
+            } else {
+                ClockLegacy(textColor = tint, onClick = null, textStyle = textStyle)
+            }
+
+            VariableDayDate(
+                longerDateText = clockViewModel.longerDateText,
+                shorterDateText = clockViewModel.shorterDateText,
+                textColor = tint,
+                textStyle = textStyle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberIsSingleBar(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { PcSingleBar.isEnabled(context) }
+}
+
+/**
+ * The single bar layout: the status bar's contents at the bottom right end of the taskbar, the
+ * activity chips, the notifications chip, the clipboard and the status icons, then the clock and
+ * the date at the very end.
+ */
+@Composable
+private fun SingleBarStatusBar(
+    viewModel: HomeStatusBarViewModel,
+    clockViewModelFactory: ClockViewModel.Factory,
+    statusBarIconController: StatusBarIconController,
+    iconManagerFactory: TintedIconManager.Factory,
+    iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        horizontalArrangement =
+            Arrangement.spacedBy(DesktopStatusBar.Dimensions.ElementSpacing, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .padding(end = DesktopStatusBar.Dimensions.PaddingHorizontal),
+    ) {
+        ActivityChips(viewModel = viewModel, iconViewStore = iconViewStore)
+
+        // The wrapper row keeps ElementSpacing off the chips, they allocate it to their touch
+        // targets (see DesktopStatusBar).
+        Row {
+            NotificationsChip(viewModel = viewModel)
+
+            ClipboardHistoryChip(areaDark = viewModel.areaDark)
+
+            QuickSettingsChip(
+                viewModel = viewModel,
+                statusBarIconController = statusBarIconController,
+                iconManagerFactory = iconManagerFactory,
+            )
+        }
+
+        ClockAndDate(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
     }
 }
 

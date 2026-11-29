@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -39,6 +40,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.ui.composable.Overlay
@@ -107,6 +109,8 @@ fun ContentScope.QuickActionsPanel(
 ) {
     val density = LocalDensity.current
     val edgePaddingPx = with(density) { QuickActions.Dimensions.EdgePadding.roundToPx() }
+    val context = LocalContext.current
+    val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
 
     val panelModifier =
         modifier
@@ -129,7 +133,9 @@ fun ContentScope.QuickActionsPanel(
                             .roundToInt()
                             .coerceIn(edgePaddingPx, maxOf(edgePaddingPx, maxRight - popupWidth))
 
-                    val desiredY = anchorBounds.bottom
+                    // The single bar is at the bottom of the screen: the popup opens above it.
+                    val desiredY =
+                        if (isSingleBar) anchorBounds.top - popupHeight else anchorBounds.bottom
                     val maxBottom = constraints.maxHeight - edgePaddingPx
                     y =
                         desiredY

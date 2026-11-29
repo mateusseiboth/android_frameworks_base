@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
 import com.android.systemui.shade.ui.composable.ShadeHighlightChip
 import com.android.systemui.statusbar.chips.ui.viewmodel.rememberChronometerState
@@ -165,6 +167,8 @@ private fun Popup(chip: QuickActionChipModel.PopupChip, modifier: Modifier = Mod
     val context = LocalContext.current
 
     val boundsCache = remember { RectF() }
+    val view = LocalView.current
+    val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
 
     val positionedModifier =
         modifier.onGloballyPositioned { coordinates ->
@@ -175,6 +179,8 @@ private fun Popup(chip: QuickActionChipModel.PopupChip, modifier: Modifier = Mod
                 boundsInWindow.right,
                 boundsInWindow.bottom,
             )
+            // The single bar's window is not at the screen's corner, the popups are placed on it.
+            if (isSingleBar) boundsCache.set(PcSingleBar.toScreen(view, boundsCache))
         }
 
     if (chip.chipId == QuickActionChipId.ShareScreenPrivacyIndicator) {
