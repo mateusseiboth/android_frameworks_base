@@ -25,6 +25,11 @@ sealed interface MediaControlChipModel {
     val appName: String?
     val songName: CharSequence?
     val playOrPause: MediaAction?
+    /** Previous and next, as the media card shows them (an app's custom action may take a slot). */
+    val previous: MediaAction?
+    val next: MediaAction?
+    /** Stops the playback, which ends the session and takes the chip away. */
+    val close: Runnable?
 
     data class Legacy(
         val appIcon: android.graphics.drawable.Icon?,
@@ -33,6 +38,9 @@ sealed interface MediaControlChipModel {
         override val playOrPause: MediaAction?,
         /** The app's own full color icon (a media session's), drawn untinted. */
         val isAppIconInColor: Boolean = false,
+        override val previous: MediaAction? = null,
+        override val next: MediaAction? = null,
+        override val close: Runnable? = null,
     ) : MediaControlChipModel
 
     data class Compose(
@@ -40,5 +48,8 @@ sealed interface MediaControlChipModel {
         override val appName: String?,
         override val songName: CharSequence?,
         override val playOrPause: MediaAction?,
+        override val previous: MediaAction? = null,
+        override val next: MediaAction? = null,
+        override val close: Runnable? = null,
     ) : MediaControlChipModel
 }

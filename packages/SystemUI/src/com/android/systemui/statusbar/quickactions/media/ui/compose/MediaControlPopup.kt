@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -51,6 +53,7 @@ import com.android.systemui.media.remedia.ui.compose.MediaPresentationStyle
 import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
 import com.android.systemui.media.remedia.ui.viewmodel.MediaCarouselVisibility
 import com.android.systemui.res.R
+import com.android.systemui.shade.ui.ShadeColors
 import com.android.systemui.statusbar.quickactions.media.data.ActiveMediaSessions
 import com.android.systemui.statusbar.quickactions.media.ui.viewmodel.MediaControlPopupViewModel
 
@@ -113,14 +116,34 @@ fun MediaControlPopup(viewModel: MediaControlPopupViewModel, modifier: Modifier 
 
 /**
  * The controls of what plays without a media card (a video in the foreground posts no media
- * notification): the app, the title and artist, previous, play or pause, next.
+ * notification): the app, the title and artist, previous, play or pause, next and close. They sit
+ * on the shade panel's color, like the other status bar popups; without it the controls were
+ * drawn straight over the wallpaper.
  */
 @Composable
 private fun SessionControls(session: ActiveMediaSessions.Session, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val controls = session.controller.transportControls
+    Surface(
+        modifier =
+            modifier.clip(
+                RoundedCornerShape(dimensionResource(R.dimen.notification_corner_radius))
+            ),
+        color =
+            Color(ShadeColors.shadePanel(context, blurSupported = false, withScrim = false)),
+    ) {
+        SessionControlsRow(session = session, controls = controls)
+    }
+}
+
+@Composable
+private fun SessionControlsRow(
+    session: ActiveMediaSessions.Session,
+    controls: android.media.session.MediaController.TransportControls,
+) {
+    val context = LocalContext.current
     Row(
-        modifier = modifier.padding(16.dp),
+        modifier = Modifier.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -168,6 +191,11 @@ private fun SessionControls(session: ActiveMediaSessions.Session, modifier: Modi
             iconRes = R.drawable.ic_media_next,
             description = stringResource(R.string.controls_media_button_next),
             onClick = { controls.skipToNext() },
+        )
+        SessionButton(
+            iconRes = R.drawable.ic_close,
+            description = stringResource(R.string.accessibility_desc_close),
+            onClick = { controls.stop() },
         )
     }
 }

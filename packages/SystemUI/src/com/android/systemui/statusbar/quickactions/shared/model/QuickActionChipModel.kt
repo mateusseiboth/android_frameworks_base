@@ -105,6 +105,8 @@ sealed class QuickActionChipModel {
          * and a maximum, and a title that scrolls while the pointer is over the chip.
          */
         val isTitleChip: Boolean = false,
+        /** Buttons after the chip's content (the media chip's previous, play or pause, next, close). */
+        val trailingIcons: List<ChipIcon> = emptyList(),
     ) : QuickActionChipModel() {
         override val logName = "Shown(id=$chipId, toggled=$isPopupShown)"
     }

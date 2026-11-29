@@ -21,6 +21,7 @@ import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.lifecycle.HydratedActivatable
+import com.android.systemui.media.controls.shared.model.MediaAction
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.quickactions.media.domain.interactor.MediaControlChipInteractor
 import com.android.systemui.statusbar.quickactions.media.shared.model.MediaControlChipModel
@@ -84,8 +85,8 @@ constructor(
     }
 
     /**
-     * The chip with the app icon and the title of what is playing; the play/pause button takes the
-     * place of the app icon while the pointer is over the chip.
+     * The chip with the app icon, the title of what is playing and its buttons: previous, play or
+     * pause, next and close, so the common actions need no popup.
      */
     private fun MediaControlChipModel.toTitleChipModel(): QuickActionChipModel =
         QuickActionChipModel.PopupChip(
@@ -93,8 +94,40 @@ constructor(
             icons = listOf(getDefaultIcon()),
             chipContent = ChipContent.Text(songName.toString()),
             popupViewModelFactory = popupViewModelFactory,
-            hoverIcons = listOf(createIcon()),
             isTitleChip = true,
+            trailingIcons =
+                listOfNotNull(
+                    previous?.toChipIcon(),
+                    createIcon(),
+                    next?.toChipIcon(),
+                    close?.let { closeIcon(it) },
+                ),
+        )
+
+    /** A previous or next button; null when the app gives that slot no action. */
+    private fun MediaAction.toChipIcon(): ChipIcon? {
+        val drawable = icon?.constantState?.newDrawable()?.mutate() ?: icon ?: return null
+        val run = action ?: return null
+        return ChipIcon(
+            icon =
+                Icon.Loaded(
+                    drawable = drawable,
+                    contentDescription =
+                        contentDescription?.let { ContentDescription.Loaded(it.toString()) },
+                ),
+            onClick = { run.run() },
+        )
+    }
+
+    private fun closeIcon(close: Runnable): ChipIcon =
+        ChipIcon(
+            icon =
+                Icon.Resource(
+                    resId = R.drawable.ic_close,
+                    contentDescription =
+                        ContentDescription.Resource(R.string.accessibility_desc_close),
+                ),
+            onClick = { close.run() },
         )
 
     private fun MediaControlChipModel.createIcon(): ChipIcon {

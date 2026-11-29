@@ -17,6 +17,8 @@
 package com.android.systemui.statusbar.quickactions.media.domain.interactor
 
 import android.content.Context
+import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.util.Log
 import androidx.compose.runtime.snapshotFlow
 import com.android.systemui.dagger.SysUISingleton
@@ -167,26 +169,54 @@ constructor(
             songName = title,
             playOrPause = playOrPause,
             isAppIconInColor = appIcon != null,
+            previous =
+                sessionAction(
+                    R.drawable.ic_media_prev,
+                    R.string.controls_media_button_prev,
+                ) {
+                    controls.skipToPrevious()
+                },
+            next =
+                sessionAction(R.drawable.ic_media_next, R.string.controls_media_button_next) {
+                    controls.skipToNext()
+                },
+            close = Runnable { controls.stop() },
         )
+    }
+
+    private fun sessionAction(iconRes: Int, descriptionRes: Int, run: () -> Unit): MediaAction =
+        MediaAction(
+            icon = context.getDrawable(iconRes),
+            action = Runnable(run),
+            contentDescription = context.getString(descriptionRes),
+            background = null,
+        )
+
+    private fun MediaDataModel.toMediaControlChipModel(): MediaControlChipModel =
+        MediaControlChipModel.Compose(
+            appIcon = appIcon,
+            appName = appName,
+            songName = title,
+            playOrPause = playbackStateActions?.getActionById(R.id.actionPlayPause),
+            previous = playbackStateActions?.getActionById(R.id.actionPrev),
+            next = playbackStateActions?.getActionById(R.id.actionNext),
+            close = token?.let { stopOf(it) },
+        )
+
+    private fun MediaData.toMediaControlChipModel(): MediaControlChipModel =
+        MediaControlChipModel.Legacy(
+            appIcon = appIcon,
+            appName = app,
+            songName = song,
+            playOrPause = semanticActions?.getActionById(R.id.actionPlayPause),
+            previous = semanticActions?.getActionById(R.id.actionPrev),
+            next = semanticActions?.getActionById(R.id.actionNext),
+            close = token?.let { stopOf(it) },
+        )
+
+    private fun stopOf(token: MediaSession.Token): Runnable = Runnable {
+        MediaController(context, token).transportControls.stop()
     }
 }
 
 private const val TAG = "MediaControlChip"
-
-private fun MediaDataModel.toMediaControlChipModel(): MediaControlChipModel {
-    return MediaControlChipModel.Compose(
-        appIcon = this.appIcon,
-        appName = this.appName,
-        songName = this.title,
-        playOrPause = this.playbackStateActions?.getActionById(R.id.actionPlayPause),
-    )
-}
-
-private fun MediaData.toMediaControlChipModel(): MediaControlChipModel {
-    return MediaControlChipModel.Legacy(
-        appIcon = this.appIcon,
-        appName = this.app,
-        songName = this.song,
-        playOrPause = this.semanticActions?.getActionById(R.id.actionPlayPause),
-    )
-}

@@ -85,6 +85,7 @@ fun QuickActionChip(
     modifier: Modifier = Modifier,
     hoverIcons: List<ChipIcon>? = null,
     isTitleChip: Boolean = false,
+    trailingIcons: List<ChipIcon> = emptyList(),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     cornerRadius: Dp = dimensionResource(id = R.dimen.ongoing_activity_chip_corner_radius),
     horizontalPadding: PaddingValues =
@@ -124,7 +125,7 @@ fun QuickActionChip(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier =
-                chipWidth(isTitleChip)
+                chipWidth(isTitleChip, trailingIcons.size)
                     .height(dimensionResource(R.dimen.ongoing_appops_chip_height))
                     .clip(chipShape)
                     .background(chipBackgroundColor)
@@ -156,6 +157,8 @@ fun QuickActionChip(
                                 colors = colors,
                                 isSelected = isSelected,
                                 isHovered = hoveredState,
+                                // The title gives up its width to the buttons after it.
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                         else ->
                             ChipText(
@@ -195,17 +198,28 @@ fun QuickActionChip(
                 }
                 null -> {}
             }
+
+            ChipIcons(
+                chipIcons = trailingIcons,
+                colors = colors,
+                isSelected = isSelected,
+                iconSize = chipIconSize(isTitleChip),
+            )
         }
     }
 }
 
-/** A title chip keeps its width between a minimum and a maximum; other chips wrap content. */
+/**
+ * A title chip keeps its width between a minimum and a maximum, plus room for the buttons after
+ * its title; other chips wrap content.
+ */
 @Composable
-private fun chipWidth(isTitleChip: Boolean): Modifier {
+private fun chipWidth(isTitleChip: Boolean, trailingIconCount: Int = 0): Modifier {
     if (!isTitleChip) return Modifier
+    val trailingWidth = (chipIconSize(isTitleChip) + 4.dp) * trailingIconCount
     return Modifier.widthIn(
-        min = dimensionResource(R.dimen.status_bar_media_chip_min_width),
-        max = dimensionResource(R.dimen.status_bar_media_chip_max_width),
+        min = dimensionResource(R.dimen.status_bar_media_chip_min_width) + trailingWidth,
+        max = dimensionResource(R.dimen.status_bar_media_chip_max_width) + trailingWidth,
     )
 }
 
@@ -225,6 +239,7 @@ private fun TitleChipText(
     colors: ChipColors,
     isSelected: Boolean,
     isHovered: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val textStyle = MaterialTheme.typography.titleSmallEmphasized
     val textMeasurer = rememberTextMeasurer()
@@ -239,7 +254,8 @@ private fun TitleChipText(
         color =
             colors.chipContent(isSelected = isSelected, colorScheme = MaterialTheme.colorScheme),
         modifier =
-            Modifier.measureOverflow(text, textStyle, textMeasurer) { textOverflow = it }
+            modifier
+                .measureOverflow(text, textStyle, textMeasurer) { textOverflow = it }
                 .fadeEdges(
                     fadeEdges = { overflowStyle.fadeEdges },
                     fadeLength =

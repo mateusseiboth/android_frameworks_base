@@ -200,6 +200,7 @@ private fun Popup(chip: QuickActionChipModel.PopupChip, modifier: Modifier = Mod
             onClick = { chip.togglePopup(context, RectF(boundsCache)) },
             hoverIcons = chip.hoverIcons,
             isTitleChip = chip.isTitleChip,
+            trailingIcons = chip.trailingIcons,
         )
     }
 }
