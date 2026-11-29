@@ -392,10 +392,25 @@ public class InsetsSource implements Parcelable {
     public Insets calculateInsets(@NonNull Rect relativeFrame, @Nullable Rect hostBounds,
             boolean ignoreVisibility) {
         if (mAttachedInsets != null) {
-            return calculateAttachedInsets(relativeFrame, hostBounds, ignoreVisibility);
+            return withoutNegative(
+                    calculateAttachedInsets(relativeFrame, hostBounds, ignoreVisibility));
         } else {
-            return calculateArbitraryInsets(relativeFrame, mFrame, ignoreVisibility);
+            return withoutNegative(
+                    calculateArbitraryInsets(relativeFrame, mFrame, ignoreVisibility));
         }
+    }
+
+    /**
+     * An inset is an amount taken from a side of the window and never negative: a source whose
+     * frame is stale or inverted (the caption bar or the IME of a desktop window that was just
+     * moved) would otherwise make {@link WindowInsets#inset} throw in every app.
+     */
+    @NonNull
+    private static Insets withoutNegative(@NonNull Insets insets) {
+        if (insets.left >= 0 && insets.top >= 0 && insets.right >= 0 && insets.bottom >= 0) {
+            return insets;
+        }
+        return Insets.max(insets, Insets.NONE);
     }
 
     /**
@@ -404,10 +419,11 @@ public class InsetsSource implements Parcelable {
     @NonNull
     public Insets calculateVisibleInsets(@NonNull Rect relativeFrame, @Nullable Rect hostBounds) {
         if (mAttachedInsets != null) {
-            return calculateAttachedInsets(relativeFrame, hostBounds, false /* ignoreVisibility */);
+            return withoutNegative(calculateAttachedInsets(relativeFrame, hostBounds,
+                    false /* ignoreVisibility */));
         } else {
-            return calculateArbitraryInsets(relativeFrame, mVisibleFrame != null
-                    ? mVisibleFrame : mFrame, false /* ignoreVisibility */);
+            return withoutNegative(calculateArbitraryInsets(relativeFrame, mVisibleFrame != null
+                    ? mVisibleFrame : mFrame, false /* ignoreVisibility */));
         }
     }
 
