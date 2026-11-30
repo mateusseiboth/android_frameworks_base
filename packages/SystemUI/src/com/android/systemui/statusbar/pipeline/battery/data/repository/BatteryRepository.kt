@@ -27,9 +27,11 @@ import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.logDiffsForTable
+import com.android.systemui.settings.UserTracker
 import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
 import com.android.systemui.statusbar.pipeline.dagger.BatteryTableLog
 import com.android.systemui.statusbar.policy.BatteryController
+import java.util.concurrent.Executor
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.minutes
@@ -117,9 +119,23 @@ constructor(
     @Background scope: CoroutineScope,
     @Background bgDispatcher: CoroutineDispatcher,
     private val controller: BatteryController,
+    private val userTracker: UserTracker,
     settingsRepository: SystemSettingsRepository,
     @BatteryTableLog tableLog: TableLogBuffer,
 ) : BatteryRepository {
+    /**
+     * SystemUI starts as the system user, so a value read with USER_CURRENT before the person signs
+     * in (headless system user mode) belongs to the wrong user. Re-read once the user has changed.
+     */
+    private fun onUserChanged(onChanged: () -> Unit): UserTracker.Callback {
+        val callback =
+            object : UserTracker.Callback {
+                override fun onUserChanged(newUser: Int, userContext: Context) = onChanged()
+            }
+        userTracker.addCallback(callback, Executor { it.run() })
+        return callback
+    }
+
     private val batteryState: StateFlow<BatteryCallbackState> =
         // Never use conflatedCallbackFlow here because that could cause us to drop events.
         // See b/433239990.
@@ -299,7 +315,12 @@ constructor(
                 // Emit current value immediately
                 trySend(readMode())
 
-                awaitClose { resolver.unregisterContentObserver(observer) }
+                val userCallback = onUserChanged { trySend(readMode()) }
+
+                awaitClose {
+                    userTracker.removeCallback(userCallback)
+                    resolver.unregisterContentObserver(observer)
+                }
             }
             .distinctUntilChanged()
             .flowOn(bgDispatcher)
@@ -379,7 +400,12 @@ constructor(
                 // Emit current value immediately
                 trySend(readMode())
 
-                awaitClose { resolver.unregisterContentObserver(observer) }
+                val userCallback = onUserChanged { trySend(readMode()) }
+
+                awaitClose {
+                    userTracker.removeCallback(userCallback)
+                    resolver.unregisterContentObserver(observer)
+                }
             }
             .flowOn(bgDispatcher)
             .distinctUntilChanged()

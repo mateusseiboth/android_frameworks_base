@@ -21,6 +21,7 @@ import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.testDispatcher
 import com.android.systemui.kosmos.testScope
 import com.android.systemui.log.table.logcatTableLogBuffer
+import com.android.systemui.settings.userTracker
 import com.android.systemui.shared.settings.data.repository.systemSettingsRepository
 import com.android.systemui.statusbar.policy.batteryController
 
@@ -32,6 +33,7 @@ val Kosmos.batteryRepository by
             testScope.backgroundScope,
             testDispatcher,
             batteryController,
+            userTracker,
             systemSettingsRepository,
             logcatTableLogBuffer(this, "BatteryTableLog"),
         )
