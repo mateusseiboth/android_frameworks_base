@@ -21,6 +21,7 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.provider.Settings
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
@@ -319,7 +320,24 @@ constructor(
                         LineageSettings.System.getUriFor(
                             LineageSettings.System.STATUS_BAR_SHOW_BATTERY_PERCENT
                         ),
+                        Settings.System.getUriFor(Settings.System.SHOW_BATTERY_PERCENT),
                     )
+
+                // Settings > Battery > Battery percentage writes AOSP's setting, not Lineage's: it turns
+                // the percentage on inside the icon when Lineage's own setting leaves it hidden.
+                fun readAospPercent(): Int =
+                    if (
+                        Settings.System.getIntForUser(
+                            resolver,
+                            Settings.System.SHOW_BATTERY_PERCENT,
+                            0,
+                            UserHandle.USER_CURRENT,
+                        ) == 1
+                    ) {
+                        BatteryRepository.SHOW_PERCENT_INSIDE
+                    } else {
+                        BatteryRepository.SHOW_PERCENT_HIDDEN
+                    }
 
                 fun readMode(): Int {
                     val iconStyle =
@@ -333,11 +351,12 @@ constructor(
                         BatteryRepository.SHOW_PERCENT_NEXT_TO
                     } else {
                         LineageSettings.System.getIntForUser(
-                            resolver,
-                            LineageSettings.System.STATUS_BAR_SHOW_BATTERY_PERCENT,
-                            BatteryRepository.SHOW_PERCENT_HIDDEN,
-                            UserHandle.USER_CURRENT,
-                        )
+                                resolver,
+                                LineageSettings.System.STATUS_BAR_SHOW_BATTERY_PERCENT,
+                                BatteryRepository.SHOW_PERCENT_HIDDEN,
+                                UserHandle.USER_CURRENT,
+                            )
+                            .takeIf { it != BatteryRepository.SHOW_PERCENT_HIDDEN } ?: readAospPercent()
                     }
                 }
 
