@@ -151,7 +151,8 @@ constructor(
                     Gravity.BOTTOM or Gravity.END
                 // The chip sits on the taskbar in the single bar: the menu opens above it.
                 PcSingleBar.isEnabled(context) -> Gravity.BOTTOM or Gravity.END
-                else -> Gravity.TOP or Gravity.END
+                // The top bar has it at the start, after the clock and the notifications.
+                else -> Gravity.TOP or Gravity.START
             }
         return Gravity.getAbsoluteGravity(gravity, context.resources.configuration.layoutDirection)
     }
