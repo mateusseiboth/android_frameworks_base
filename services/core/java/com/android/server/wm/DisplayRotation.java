@@ -444,8 +444,12 @@ public class DisplayRotation {
         // It's also not likely to rotate a TV screen.
         final boolean isTv = mContext.getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_LEANBACK);
+        // A PC is fixed to the user's rotation, except one with an accelerometer (a tablet or a
+        // convertible), where the Auto-rotate toggle has to start the orientation listener.
+        final boolean isPcWithoutSensor = mService.mIsPc
+                && (mOrientationListener == null || !mOrientationListener.canDetectOrientation());
         mDefaultFixedToUserRotation =
-                (isCar || isTv || mService.mIsPc || !mDisplayContent.shouldRotateWithContent())
+                (isCar || isTv || isPcWithoutSensor || !mDisplayContent.shouldRotateWithContent())
                 // For debug purposes the next line turns this feature off with:
                 // $ adb shell setprop config.override_forced_orient true
                 // $ adb shell wm size reset
