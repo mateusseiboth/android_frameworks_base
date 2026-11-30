@@ -58,6 +58,11 @@ data class InputMethodModel(
          * represent the subtype in compact UI elements.
          */
         val shortLabel: String? = null,
+        /**
+         * The language of this subtype as an ISO 639 code ("en", "pt"), or null when it has none
+         * (a voice or emoji subtype, or an IME's "no language" layout).
+         */
+        val language: String? = null,
     )
 
     /** A subtype icon that can be loaded from an IME app. */

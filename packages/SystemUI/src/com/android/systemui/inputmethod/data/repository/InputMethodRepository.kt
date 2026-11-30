@@ -23,6 +23,7 @@ import android.view.inputmethod.Flags
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodManager.IMPickerEntryPoint
+import android.view.inputmethod.InputMethodSubtype
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.inputmethod.data.model.InputMethodModel
@@ -269,10 +270,18 @@ constructor(
                         } else {
                             null
                         },
+                    language = subtypeLanguage(it),
                 )
             }
     }
 }
+
+/**
+ * The language of [subtype], from its language tag or its older locale string. "zz" is what
+ * keyboards like LatinIME use for their layouts without a language.
+ */
+private fun subtypeLanguage(subtype: InputMethodSubtype): String? =
+    subtype.localeObject?.language?.takeUnless { it.isEmpty() || it == "zz" }
 
 @Module
 interface InputMethodRepositoryModule {
