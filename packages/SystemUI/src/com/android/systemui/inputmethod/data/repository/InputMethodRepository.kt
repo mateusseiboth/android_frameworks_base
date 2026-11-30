@@ -171,6 +171,8 @@ constructor(
                 user.identifier,
                 Settings.Secure.DEFAULT_INPUT_METHOD,
                 Settings.Secure.SELECTED_INPUT_METHOD_SUBTYPE,
+                // The subtype is looked up among the enabled ones.
+                Settings.Secure.ENABLED_INPUT_METHODS,
             )
             .onStart { emit(Unit) }
             .mapLatest {
