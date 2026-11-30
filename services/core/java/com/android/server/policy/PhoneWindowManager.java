@@ -4318,6 +4318,14 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 screenDisplayId, PowerManager.BRIGHTNESS_CONSTRAINT_TYPE_MINIMUM);
         float maxLinearBrightness = mPowerManager.getBrightnessConstraint(
                 screenDisplayId, PowerManager.BRIGHTNESS_CONSTRAINT_TYPE_MAXIMUM);
+        // The range of the brightness slider: the settings' minimum, above, is higher, and the key
+        // would stop where the slider still goes lower.
+        Display display = mDisplayManager.getDisplay(screenDisplayId);
+        BrightnessInfo brightnessInfo = display != null ? display.getBrightnessInfo() : null;
+        if (brightnessInfo != null) {
+            minLinearBrightness = brightnessInfo.brightnessMinimum;
+            maxLinearBrightness = brightnessInfo.brightnessMaximum;
+        }
         float linearBrightness = mDisplayManager.getBrightness(screenDisplayId);
 
         float gammaBrightness = BrightnessUtils.convertLinearToGamma(linearBrightness);
