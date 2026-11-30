@@ -21,6 +21,7 @@ import android.graphics.RectF
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
+import java.util.WeakHashMap
 
 /**
  * The single bar layout of a PC (Settings.Secure pc_single_bar): no bar at the top, the status
@@ -38,6 +39,24 @@ object PcSingleBar {
             0,
             UserHandle.USER_CURRENT,
         ) != 0
+
+    private val widthListeners = WeakHashMap<View, (Int) -> Unit>()
+
+    /**
+     * The status bar window of the single bar is as wide as its contents want to be. Its contents
+     * are measured within the window's width, so they cannot tell it they need more: they report
+     * the width they want here, and the window controller (listening on the window's root view)
+     * resizes the window. Main thread only.
+     */
+    @JvmStatic
+    fun setContentWidthListener(root: View, listener: ((Int) -> Unit)?) {
+        if (listener == null) widthListeners.remove(root) else widthListeners[root] = listener
+    }
+
+    @JvmStatic
+    fun reportContentWidth(view: View, width: Int) {
+        widthListeners[view.rootView]?.invoke(width)
+    }
 
     /**
      * [bounds], measured in the window of [view], moved to the screen: the status bar window of

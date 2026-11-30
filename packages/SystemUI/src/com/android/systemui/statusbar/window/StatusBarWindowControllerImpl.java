@@ -99,6 +99,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     // The single bar layout of a PC: this window is the status bar's contents at the bottom right
     // end of the taskbar, and takes no top inset.
     private final boolean mIsSingleBar;
+    // The single bar's width in pixels, measured from its contents (0 until the first layout).
+    private int mContentWidth;
 
     private final ConfigurationController.ConfigurationListener mConfigurationListener =
             new ConfigurationController.ConfigurationListener() {
@@ -272,7 +274,11 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                         ? WindowManager.LayoutParams.WRAP_CONTENT
                         : WindowManager.LayoutParams.MATCH_PARENT,
                 height,
-                WindowManager.LayoutParams.TYPE_STATUS_BAR,
+                // The single bar sits on the taskbar, a navigation bar window: a status bar window
+                // is in a lower layer, behind it, and the taskbar would take its touches.
+                mIsSingleBar
+                        ? WindowManager.LayoutParams.TYPE_NAVIGATION_BAR_PANEL
+                        : WindowManager.LayoutParams.TYPE_STATUS_BAR,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
                 PixelFormat.TRANSLUCENT);
@@ -414,6 +420,16 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         View container = getBackgroundView();
         container.setBackground(null);
         setContainerWidth(container, ViewGroup.LayoutParams.WRAP_CONTENT);
+        // A window that provides insets is laid out by the window manager with no requested size,
+        // and a WRAP_CONTENT width then becomes the display's: the width goes in pixels instead,
+        // the width the contents want (measured without the window's limit, DesktopStatusBar).
+        PcSingleBar.setContentWidthListener(mStatusBarWindowView, width -> {
+            if (width > 0 && width != mContentWidth) {
+                mContentWidth = width;
+                apply(mCurrentState);
+            }
+            return kotlin.Unit.INSTANCE;
+        });
     }
 
     private static void setContainerWidth(View view, int width) {
@@ -426,14 +442,15 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         if (!mIsSingleBar) {
             return;
         }
-        int width = state.mIsLaunchAnimationRunning
-                ? ViewGroup.LayoutParams.MATCH_PARENT
-                : ViewGroup.LayoutParams.WRAP_CONTENT;
+        int content = mContentWidth > 0 ? mContentWidth : ViewGroup.LayoutParams.WRAP_CONTENT;
+        int width = state.mIsLaunchAnimationRunning ? ViewGroup.LayoutParams.MATCH_PARENT : content;
         mLpChanged.width = width;
         for (int rot = Surface.ROTATION_0; rot <= Surface.ROTATION_270; rot++) {
             mLpChanged.paramsForRotation[rot].width = width;
         }
-        setContainerWidth(mLaunchAnimationContainer, width);
+        setContainerWidth(mLaunchAnimationContainer, state.mIsLaunchAnimationRunning
+                ? ViewGroup.LayoutParams.MATCH_PARENT
+                : ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
     private void applyHeight(State state) {

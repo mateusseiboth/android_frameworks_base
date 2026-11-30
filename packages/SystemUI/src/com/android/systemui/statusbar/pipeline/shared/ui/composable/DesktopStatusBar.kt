@@ -55,6 +55,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -183,7 +187,7 @@ fun DesktopStatusBar(
                     NotificationsChip(viewModel = viewModel)
                 }
 
-                ClipboardHistoryChip(areaDark = viewModel.areaDark)
+                ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
 
                 QuickSettingsChip(
                     viewModel = viewModel,
@@ -208,7 +212,7 @@ private fun ClockAndDate(
     val isSingleBar = rememberIsSingleBar()
     WithAdaptiveTint(
         highlightModel = ChipHighlightModel.Transparent,
-        isDarkProvider = { bounds -> viewModel.areaDark.isDarkTheme(bounds) },
+        isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
     ) { tint ->
         Row(
             horizontalArrangement =
@@ -251,6 +255,17 @@ private fun ClockAndDate(
     }
 }
 
+/**
+ * In the single bar the status bar's contents sit on the taskbar, whose background follows the
+ * theme (light theme, light taskbar), not on whatever the app or wallpaper at the top shows: the
+ * area under them is dark exactly when the theme is.
+ */
+private val LocalSingleBarAreaDark = staticCompositionLocalOf<IsAreaDark?> { null }
+
+@Composable
+private fun HomeStatusBarViewModel.barAreaDark(): IsAreaDark =
+    LocalSingleBarAreaDark.current ?: areaDark
+
 @Composable
 private fun rememberIsSingleBar(): Boolean {
     val context = LocalContext.current
@@ -271,12 +286,27 @@ private fun SingleBarStatusBar(
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
     modifier: Modifier = Modifier,
 ) {
+    val view = LocalView.current
+    val isDarkTheme = isSystemInDarkTheme()
+    val areaDark = remember(isDarkTheme) { IsAreaDark { isDarkTheme } }
+    CompositionLocalProvider(LocalSingleBarAreaDark provides areaDark) {
     Row(
         horizontalArrangement =
             Arrangement.spacedBy(DesktopStatusBar.Dimensions.ElementSpacing, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
+                // Measured without the window's width as a limit: the width it wants goes to the
+                // window (PcSingleBar.reportContentWidth), and while the window is narrower the
+                // contents keep their end, the clock, in view.
+                .layout { measurable, constraints ->
+                    val placeable =
+                        measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                    val wanted = placeable.width
+                    view.post { PcSingleBar.reportContentWidth(view, wanted) }
+                    val width = if (constraints.hasBoundedWidth) minOf(wanted, constraints.maxWidth) else wanted
+                    layout(width, placeable.height) { placeable.place(width - wanted, 0) }
+                }
                 .fillMaxHeight()
                 .padding(end = DesktopStatusBar.Dimensions.PaddingHorizontal),
     ) {
@@ -287,7 +317,7 @@ private fun SingleBarStatusBar(
         Row {
             NotificationsChip(viewModel = viewModel)
 
-            ClipboardHistoryChip(areaDark = viewModel.areaDark)
+            ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
 
             QuickSettingsChip(
                 viewModel = viewModel,
@@ -297,6 +327,7 @@ private fun SingleBarStatusBar(
         }
 
         ClockAndDate(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
+    }
     }
 }
 
@@ -319,7 +350,7 @@ private fun ActivityChips(
     if (StatusBarPopupChips.isEnabled) {
         QuickActionChipsContainer(
             chips = viewModel.popupChips,
-            isDarkProvider = viewModel.areaDark::isDarkTheme,
+            isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
         )
     }
 }
@@ -335,7 +366,7 @@ private fun NotificationsChip(viewModel: HomeStatusBarViewModel, modifier: Modif
 
     WithAdaptiveTint(
         highlightModel = chipHighlightModel,
-        isDarkProvider = { bounds -> viewModel.areaDark.isDarkTheme(bounds) },
+        isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
     ) { tint ->
         val (hoverColor, rippleColor) =
             when (chipHighlightModel) {
@@ -437,7 +468,7 @@ private fun StartNotificationsChip(
 
     WithAdaptiveTint(
         highlightModel = chipHighlightModel,
-        isDarkProvider = { bounds -> viewModel.areaDark.isDarkTheme(bounds) },
+        isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
     ) { tint ->
         val (hoverColor, rippleColor) =
             when (chipHighlightModel) {
@@ -546,7 +577,7 @@ private fun QuickSettingsChip(
 
     WithAdaptiveTint(
         highlightModel = chipHighlightModel,
-        isDarkProvider = viewModel.areaDark::isDarkTheme,
+        isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
     ) { tint ->
         val (hoverColor, rippleColor) =
             when (chipHighlightModel) {
@@ -628,8 +659,8 @@ private fun QuickSettingsChip(
             val batteryDarkProvider: IsAreaDark =
                 when (chipHighlightModel) {
                     ChipHighlightModel.Strong -> IsAreaDark { !isDarkTheme }
-                    ChipHighlightModel.Transparent -> viewModel.areaDark
-                    ChipHighlightModel.Weak -> viewModel.areaDark
+                    ChipHighlightModel.Transparent -> viewModel.barAreaDark()
+                    ChipHighlightModel.Weak -> viewModel.barAreaDark()
                 }
             val batteryViewModel =
                 rememberViewModel("DesktopStatusBar.BatteryViewModel") {

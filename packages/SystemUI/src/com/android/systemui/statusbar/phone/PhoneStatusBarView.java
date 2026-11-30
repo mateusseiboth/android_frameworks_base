@@ -116,7 +116,10 @@ public class PhoneStatusBarView extends FrameLayout {
     /** Updates the status bar's touchable region. */
     public void updateTouchableRegion(Region touchableRegion) {
         mTouchableRegion.set(touchableRegion);
-        getViewRootImpl().setTouchableRegion(touchableRegion);
+        // Not in a window yet, or not anymore: kept, and applied by the next update once attached.
+        if (getViewRootImpl() != null) {
+            getViewRootImpl().setTouchableRegion(touchableRegion);
+        }
     }
 
     @Override

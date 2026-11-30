@@ -20,6 +20,7 @@ import android.view.WindowManager
 import com.android.app.displaylib.PerDisplayRepository
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent
 import com.android.systemui.display.data.repository.DisplayRepository
 import com.android.systemui.display.data.repository.DisplayWindowPropertiesRepository
@@ -49,11 +50,22 @@ constructor(
 
     override fun createInstanceForDisplay(displayId: Int): StatusBarWindowController? {
         val displaySubcomponent = perDisplaySubcomponentRepo[displayId] ?: return null
-        val statusBarDisplayContext =
+        val statusBarProperties =
             displayWindowPropertiesRepository.get(
                 displayId = displayId,
                 windowType = WindowManager.LayoutParams.TYPE_STATUS_BAR,
             ) ?: return null
+        // The single bar's window is a navigation bar panel (StatusBarWindowControllerImpl), and a
+        // window context only adds windows of its own type.
+        val statusBarDisplayContext =
+            if (PcSingleBar.isEnabled(statusBarProperties.context)) {
+                displayWindowPropertiesRepository.get(
+                    displayId = displayId,
+                    windowType = WindowManager.LayoutParams.TYPE_NAVIGATION_BAR_PANEL,
+                ) ?: return null
+            } else {
+                statusBarProperties
+            }
         return controllerFactory.create(
             statusBarDisplayContext.context,
             statusBarDisplayContext.windowManager,

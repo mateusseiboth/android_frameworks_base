@@ -26,12 +26,16 @@ import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.settings.UserTracker
+import java.util.concurrent.Executor
 import javax.inject.Inject
 
 /**
  * The status bar window and the shade are built once for the layout in use. When the user changes
  * the single bar setting, SystemUI ends its process and the system starts it again with the new
- * layout.
+ * layout. The same when another user, with another value, takes the screen: SystemUI starts on the
+ * login screen (headless system user), before the person whose setting counts signs in. After the
+ * restart it starts with that person's value, so it does not loop.
  */
 @SysUISingleton
 class PcSingleBarRestartStartable
@@ -39,6 +43,8 @@ class PcSingleBarRestartStartable
 constructor(
     @Application private val context: Context,
     @Main private val handler: Handler,
+    @Main private val mainExecutor: Executor,
+    private val userTracker: UserTracker,
 ) : CoreStartable {
 
     override fun start() {
@@ -56,5 +62,16 @@ constructor(
             observer,
             UserHandle.USER_ALL,
         )
+        // UserTracker keeps its callbacks weakly: this one lives in a field.
+        userCallback =
+            object : UserTracker.Callback {
+                override fun onUserChanged(newUser: Int, userContext: Context) {
+                    if (PcSingleBar.isEnabled(context) == startedWith) return
+                    Process.killProcess(Process.myPid())
+                }
+            }
+        userTracker.addCallback(userCallback!!, mainExecutor)
     }
+
+    private var userCallback: UserTracker.Callback? = null
 }
