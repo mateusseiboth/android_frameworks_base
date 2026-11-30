@@ -28,6 +28,7 @@ import androidx.annotation.MainThread
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.desktop.domain.interactor.DesktopInteractor
 import com.android.systemui.inputmethod.ui.ImeSwitcherMenuUi
 import com.android.systemui.inputmethod.ui.composable.LargeScreenImeSwitcherMenuContent
@@ -145,10 +146,12 @@ constructor(
 
     private fun resolveGravity(@IMPickerEntryPoint entryPoint: Int): Int {
         val gravity =
-            when (entryPoint) {
-                InputMethodManager.IM_PICKER_ENTRY_POINT_STATUS_BAR_CHIP ->
-                    Gravity.TOP or Gravity.END
-                else -> Gravity.BOTTOM or Gravity.END
+            when {
+                entryPoint != InputMethodManager.IM_PICKER_ENTRY_POINT_STATUS_BAR_CHIP ->
+                    Gravity.BOTTOM or Gravity.END
+                // The chip sits on the taskbar in the single bar: the menu opens above it.
+                PcSingleBar.isEnabled(context) -> Gravity.BOTTOM or Gravity.END
+                else -> Gravity.TOP or Gravity.END
             }
         return Gravity.getAbsoluteGravity(gravity, context.resources.configuration.layoutDirection)
     }
@@ -166,10 +169,10 @@ constructor(
             @IMPickerEntryPoint entryPoint: Int,
             viewModelFactory: (context: Context) -> ImeSwitcherMenuViewModel,
         ): ImeSwitcherMenuUi {
+            // Not behind imeSwitcherMenuLargeScreen: the PC always has the desktop status bar, and
+            // the menu for small screens hides the taskbar, with the single bar's chip on it.
             val useLargeScreenLayout =
-                desktopInteractor.useDesktopStatusBar.value &&
-                    StatusBarForDesktop.isEnabled &&
-                    android.view.inputmethod.Flags.imeSwitcherMenuLargeScreen()
+                desktopInteractor.useDesktopStatusBar.value && StatusBarForDesktop.isEnabled
 
             return if (useLargeScreenLayout) {
                 LargeScreenImeSwitcherMenuDialogDelegate(
