@@ -78,6 +78,7 @@ import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.desktop.PcSingleBar
+import com.android.systemui.desktop.tray.ui.LinuxTrayChips
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
@@ -187,6 +188,8 @@ fun DesktopStatusBar(
                     NotificationsChip(viewModel = viewModel)
                 }
 
+                LinuxTrayChips(tray = viewModel.linuxTray, areaDark = viewModel.barAreaDark())
+
                 ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
 
                 QuickSettingsChip(
@@ -274,8 +277,8 @@ private fun rememberIsSingleBar(): Boolean {
 
 /**
  * The single bar layout: the status bar's contents at the bottom right end of the taskbar, the
- * activity chips, the notifications chip, the clipboard and the status icons, then the clock and
- * the date at the very end.
+ * activity chips, the notifications chip, the Linux tray, the clipboard and the status icons, then
+ * the clock and the date at the very end.
  */
 @Composable
 private fun SingleBarStatusBar(
@@ -316,6 +319,8 @@ private fun SingleBarStatusBar(
         // targets (see DesktopStatusBar).
         Row {
             NotificationsChip(viewModel = viewModel)
+
+            LinuxTrayChips(tray = viewModel.linuxTray, areaDark = viewModel.barAreaDark())
 
             ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
 

@@ -604,6 +604,12 @@
         <item name="android:windowElevation">0dp</item>
     </style>
 
+    <!-- The popups of the Linux apps' tray icons draw their own surface next to the icon. -->
+    <style name="Theme.SystemUI.Dialog.LinuxTray" parent="Theme.SystemUI.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
     <style name="Theme.SystemUI.Dialog.SelectDream" parent="Theme.SystemUI.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>

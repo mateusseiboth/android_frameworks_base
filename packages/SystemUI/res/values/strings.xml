@@ -5077,5 +5077,7 @@
     <!-- Desktop status bar notifications chip: count of the notifications whose icons do not fit, e.g. "+3". -->
     <!-- Content description of the desktop status bar's clipboard history button. [CHAR LIMIT=40] -->
     <string name="accessibility_clipboard_history">Clipboard history</string>
+    <!-- Name of the desktop status bar's arrow that shows the tray icons of Linux apps that do not fit. [CHAR LIMIT=40] -->
+    <string name="accessibility_linux_tray_overflow">More tray icons</string>
     <string name="desktop_status_bar_more_notifications" translatable="false">+<xliff:g id="count" example="3">%1$d</xliff:g></string>
 </resources>

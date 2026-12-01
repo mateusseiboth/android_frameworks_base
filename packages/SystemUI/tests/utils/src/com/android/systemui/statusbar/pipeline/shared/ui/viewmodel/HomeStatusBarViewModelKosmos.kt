@@ -119,6 +119,7 @@ var Kosmos.homeStatusBarViewModelFactory: (Int) -> HomeStatusBarViewModel by
                 headsUpNotificationInteractor = headsUpNotificationInteractor,
                 calendarPopupInteractor = calendarPopupInteractor,
                 desktopStatusBarPointerInteractor = desktopStatusBarPointerInteractor,
+                linuxTrayViewModel = { error("the Linux tray is not available in tests") },
             )
         }
     }

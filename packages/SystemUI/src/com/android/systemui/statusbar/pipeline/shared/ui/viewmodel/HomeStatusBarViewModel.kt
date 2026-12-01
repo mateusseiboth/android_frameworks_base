@@ -28,6 +28,7 @@ import com.android.app.tracing.TrackGroupUtils.trackGroup
 import com.android.systemui.Flags
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.desktop.domain.interactor.DesktopInteractor
+import com.android.systemui.desktop.tray.ui.LinuxTrayViewModel
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayAware
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayId
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
@@ -93,6 +94,7 @@ import com.android.systemui.statusbar.quickactions.shared.model.QuickActionChipM
 import com.android.systemui.statusbar.systemstatusicons.domain.interactor.SystemStatusIconBlocklistInteractor
 import com.android.systemui.statusbar.systemstatusicons.ui.viewmodel.SystemStatusIconsViewModel
 import com.android.systemui.user.domain.interactor.UserLogoutInteractor
+import dagger.Lazy
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -276,6 +278,10 @@ interface HomeStatusBarViewModel : Activatable {
     val startNotificationIcons: StartNotificationIconsModel
         get() = StartNotificationIconsModel.Empty
 
+    /** The tray icons of the Linux apps, for the desktop status bar. */
+    val linuxTray: LinuxTrayViewModel?
+        get() = null
+
     /** True while any notification is in the shade, silent ones included. */
     val hasAnyNotifications: Boolean
         get() = false
@@ -341,10 +347,13 @@ constructor(
     private val headsUpNotificationInteractor: HeadsUpNotificationInteractor,
     private val calendarPopupInteractor: CalendarPopupInteractor,
     private val desktopStatusBarPointerInteractor: DesktopStatusBarPointerInteractor,
+    linuxTrayViewModel: Lazy<LinuxTrayViewModel>,
 ) : HomeStatusBarViewModel, HydratedActivatable(enableEnqueuedActivations = true) {
 
     val logger = loggerFactory.getOrCreate(logBufferName(thisDisplayId), 60)
     val tableLogger = tableLoggerFactory.getOrCreate(tableLogBufferName(thisDisplayId), 200)
+
+    override val linuxTray: LinuxTrayViewModel? by lazy { linuxTrayViewModel.get() }
 
     private val statusBarPopupChips by lazy {
         statusBarPopupChipsViewModelFactory.create(thisDisplayId)
