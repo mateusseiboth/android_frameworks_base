@@ -262,6 +262,15 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 return;
             }
 
+            // The sign-in screen is user 0, so start() never loaded the colors of who signs in and
+            // their wallpaper palette came out of no color at all. Only when the wallpaper has none
+            // yet is its next event let through: one accepted needlessly could rewrite the choice.
+            if (mCurrentColors.get(newUser) == null) {
+                mCurrentColors.put(newUser,
+                        mWallpaperManager.getWallpaperColors(WALLPAPER_COLORS_SOURCE, newUser));
+                mAcceptColorEvents |= mCurrentColors.get(newUser) == null;
+            }
+
             if (DEBUG) Log.d(TAG, "Updating overlays for user switch / profile added.");
             reevaluateSystemTheme(true /* forceReload */);
         }
@@ -626,14 +635,16 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 UserHandle.USER_ALL);
 
         Runnable whenAsleepHandler = () -> {
-            final WallpaperColors colors = mDeferredWallpaperColors.get(userId);
+            // The current user may not be the one that was current at start (user switch).
+            final int asleepUser = mUserTracker.getUserId();
+            final WallpaperColors colors = mDeferredWallpaperColors.get(asleepUser);
             if (colors != null) {
-                int flags = mDeferredWallpaperColorsFlags.get(userId);
+                int flags = mDeferredWallpaperColorsFlags.get(asleepUser);
 
-                mDeferredWallpaperColors.put(userId, null);
-                mDeferredWallpaperColorsFlags.put(userId, 0);
+                mDeferredWallpaperColors.put(asleepUser, null);
+                mDeferredWallpaperColorsFlags.put(asleepUser, 0);
 
-                handleWallpaperColors(colors, flags, userId);
+                handleWallpaperColors(colors, flags, asleepUser);
             }
         };
 
