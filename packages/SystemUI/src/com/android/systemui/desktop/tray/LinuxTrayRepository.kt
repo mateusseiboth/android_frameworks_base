@@ -136,7 +136,7 @@ constructor(
         }
     }
 
-    override fun dump(pw: PrintWriter, args: Array<String>) {
+    override fun dump(pw: PrintWriter, args: Array<out String>) {
         val current = connection
         pw.println("user=${current?.userId} connected=${current?.service != null}")
         pw.println("items=${_items.value.map { it.id }}")
