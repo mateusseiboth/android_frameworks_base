@@ -36,6 +36,7 @@ import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.SystemProperties;
+import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Size;
@@ -205,7 +206,17 @@ public class DisplayLayout {
         DisplayInfo info = new DisplayInfo();
         rawDisplay.getDisplayInfo(info);
         init(info, context.getResources(), hasNavigationBar(info, context, displayId),
-                hasStatusBar(displayId));
+                hasStatusBar(displayId) && !isPcSingleBar(context));
+    }
+
+    /**
+     * A PC's single bar (Settings.Secure pc_single_bar) puts the status bar on the taskbar: nothing
+     * is reserved at the top of the display, or desktop windows would stop below an empty strip.
+     * SystemUI, which hosts the shell, restarts when the setting changes.
+     */
+    private static boolean isPcSingleBar(Context context) {
+        return Settings.Secure.getIntForUser(context.getContentResolver(), "pc_single_bar", 0,
+                UserHandle.USER_CURRENT) != 0;
     }
 
     public DisplayLayout(DisplayLayout dl) {

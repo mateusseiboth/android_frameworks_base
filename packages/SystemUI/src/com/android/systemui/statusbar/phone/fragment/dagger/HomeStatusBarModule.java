@@ -20,6 +20,7 @@ import android.view.View;
 import android.view.ViewStub;
 
 import com.android.systemui.dagger.qualifiers.RootView;
+import com.android.systemui.desktop.PcSingleBar;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.phone.PhoneStatusBarTransitions;
 import com.android.systemui.statusbar.phone.PhoneStatusBarView;
@@ -117,6 +118,12 @@ public interface HomeStatusBarModule {
     static PhoneStatusBarTransitions providePhoneStatusBarTransitions(
             @RootView PhoneStatusBarView view,
             StatusBarWindowController statusBarWindowController) {
-        return new PhoneStatusBarTransitions(view, statusBarWindowController.getBackgroundView());
+        // The single bar sits on the taskbar and shows the taskbar's background, which follows the
+        // theme: the transitions, which paint the status bar opaque black while an app asks for an
+        // opaque status bar, get a view that is never on screen.
+        View background = PcSingleBar.isEnabled(view.getContext())
+                ? new View(view.getContext())
+                : statusBarWindowController.getBackgroundView();
+        return new PhoneStatusBarTransitions(view, background);
     }
 }
