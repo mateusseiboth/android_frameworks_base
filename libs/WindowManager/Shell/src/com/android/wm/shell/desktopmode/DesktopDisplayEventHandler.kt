@@ -95,6 +95,11 @@ class DesktopDisplayEventHandler(
     private val boundsChangedByDisplayId = mutableSetOf<Int>()
     private val stableBoundsChangedByDisplayId = mutableSetOf<Int>()
     private val displayConfigById = mutableMapOf<Int, Configuration>()
+    // Each display's layout at its last configuration change, as a copy. On a rotation or a size
+    // change DisplayController rotates or resizes its layout in place when the change is requested,
+    // so the old layout it hands to onDisplayConfigurationChanged already has the new geometry and
+    // the desk tasks were never resized (#62).
+    private val lastLayoutByDisplayId = mutableMapOf<Int, DisplayLayout>()
 
     init {
         shellInit.addInitCallback({ onInit() }, this)
@@ -127,8 +132,22 @@ class DesktopDisplayEventHandler(
         oldLayout: DisplayLayout?,
     ) {
         val newDisplayLayout = displayController.getDisplayLayout(displayId)
-        val oldDisplayLayout = oldDpiLayoutByDisplayId[displayId] ?: oldLayout
+        val oldDisplayLayout =
+            oldDpiLayoutByDisplayId[displayId] ?: lastLayoutByDisplayId[displayId] ?: oldLayout
         if (oldDisplayLayout == null || newDisplayLayout == null) return
+        logV(
+            "displayConfigurationChanged displayId=%d %dx%d r%d %ddpi -> %dx%d r%d %ddpi",
+            displayId,
+            oldDisplayLayout.width(),
+            oldDisplayLayout.height(),
+            oldDisplayLayout.rotation(),
+            oldDisplayLayout.densityDpi(),
+            newDisplayLayout.width(),
+            newDisplayLayout.height(),
+            newDisplayLayout.rotation(),
+            newDisplayLayout.densityDpi(),
+        )
+        lastLayoutByDisplayId[displayId] = DisplayLayout(newDisplayLayout)
         newConfig?.let { displayConfigById.put(displayId, it) }
         if (
             newDisplayLayout.densityDpi() == oldDisplayLayout.densityDpi() &&
@@ -167,12 +186,19 @@ class DesktopDisplayEventHandler(
         val displayId = info.changes[0].endDisplayId
         if (displayId !in displayConfigById) return
         val config = displayConfigById[displayId]
+        logV(
+            "transitionReady type=%d displayId=%d waitingForResize=%b",
+            info.type,
+            displayId,
+            displayId in boundsChangedByDisplayId,
+        )
         if (info.type == TRANSIT_CHANGE) {
             resizeTasksIfPreconditionsSatisfied(displayId, config, true)
         }
     }
 
     override fun onStableInsetsChanging(displayId: Int, oldLayout: DisplayLayout?) {
+        refreshLayoutInsets(displayId)
         val oldStableBounds = Rect()
         val newStableBounds = Rect()
         val oldestLayout = oldDpiLayoutByDisplayId[displayId] ?: oldLayout
@@ -213,6 +239,16 @@ class DesktopDisplayEventHandler(
         }
     }
 
+    // DisplayController changes the insets of its layout in place too: the copy follows them, or a
+    // later density change would compare against the stable bounds of an older moment. A new geometry
+    // is never taken from here, since a rotation's layout is already rotated when its insets arrive.
+    private fun refreshLayoutInsets(displayId: Int) {
+        val current = displayController.getDisplayLayout(displayId) ?: return
+        val copy = lastLayoutByDisplayId[displayId] ?: return
+        if (!current.isSameGeometry(copy)) return
+        lastLayoutByDisplayId[displayId] = DisplayLayout(current)
+    }
+
     private fun displayResolutionChanged(
         oldestLayout: DisplayLayout,
         newLayout: DisplayLayout,
@@ -239,6 +275,7 @@ class DesktopDisplayEventHandler(
                 stableBoundsChangedByDisplayId.remove(displayId)
             }
             resolutionChangedAndInsetsReadyForDisplay(displayId, boundsChangeReady) -> {
+                logV("resizing desk tasks after a size change on displayId=%d", displayId)
                 desktopTasksController.onDisplayResolutionOrSizeChanging(
                     displayId,
                     config,
@@ -268,6 +305,9 @@ class DesktopDisplayEventHandler(
             "DesktopDisplayEventHandler#onDisplayAdded: $displayId",
         ) {
             rootTaskDisplayAreaOrganizer.registerListener(displayId, onDisplayAreaChangeListener)
+            displayController.getDisplayLayout(displayId)?.let {
+                lastLayoutByDisplayId[displayId] = DisplayLayout(it)
+            }
             if (displayId != DEFAULT_DISPLAY) {
                 desktopDisplayModeController.updateExternalDisplayWindowingMode(displayId)
             }
@@ -288,6 +328,7 @@ class DesktopDisplayEventHandler(
             "DesktopDisplayEventHandler#onDisplayRemoved: $displayId",
         ) {
             rootTaskDisplayAreaOrganizer.unregisterListener(displayId, onDisplayAreaChangeListener)
+            lastLayoutByDisplayId.remove(displayId)
             if (displayId != DEFAULT_DISPLAY) {
                 desktopDisplayModeController.updateDefaultDisplayWindowingMode()
             }
