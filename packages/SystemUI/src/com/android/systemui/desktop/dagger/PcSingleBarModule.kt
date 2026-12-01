@@ -18,6 +18,7 @@ package com.android.systemui.desktop.dagger
 
 import com.android.systemui.CoreStartable
 import com.android.systemui.desktop.PcSingleBarRestartStartable
+import com.android.systemui.desktop.PcSingleBarTaskbarStartable
 import dagger.Binds
 import dagger.Module
 import dagger.multibindings.ClassKey
@@ -31,4 +32,10 @@ interface PcSingleBarModule {
     @IntoMap
     @ClassKey(PcSingleBarRestartStartable::class)
     fun bindPcSingleBarRestartStartable(startable: PcSingleBarRestartStartable): CoreStartable
+
+    /** Hides the single bar's status window while Launcher3 has the taskbar stashed. */
+    @Binds
+    @IntoMap
+    @ClassKey(PcSingleBarTaskbarStartable::class)
+    fun bindPcSingleBarTaskbarStartable(startable: PcSingleBarTaskbarStartable): CoreStartable
 }

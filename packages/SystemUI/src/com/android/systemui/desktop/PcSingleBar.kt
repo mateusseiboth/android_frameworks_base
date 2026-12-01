@@ -58,6 +58,31 @@ object PcSingleBar {
         widthListeners[view.rootView]?.invoke(width)
     }
 
+    private val taskbarStashListeners = mutableListOf<(Boolean) -> Unit>()
+
+    /** Whether Launcher3 has stashed the taskbar, as it last reported. */
+    var isTaskbarStashed = false
+        private set
+
+    /**
+     * The status bar window of the single bar sits on the taskbar's right end, but the launcher
+     * stashes the taskbar by itself: for a fullscreen task on a touch screen, the transient taskbar
+     * goes away and the status bar window stayed, alone over the app (device #54). The window
+     * follows the stash state reported here ([PcSingleBarTaskbarStartable]). Main thread only.
+     */
+    @JvmStatic
+    fun addTaskbarStashListener(listener: (Boolean) -> Unit) {
+        taskbarStashListeners += listener
+        listener(isTaskbarStashed)
+    }
+
+    @JvmStatic
+    fun reportTaskbarStashed(stashed: Boolean) {
+        if (stashed == isTaskbarStashed) return
+        isTaskbarStashed = stashed
+        taskbarStashListeners.forEach { it(stashed) }
+    }
+
     /**
      * [bounds], measured in the window of [view], moved to the screen: the status bar window of
      * the single bar is not at the screen's top left corner.
