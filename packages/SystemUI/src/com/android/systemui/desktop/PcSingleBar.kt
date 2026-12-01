@@ -58,29 +58,29 @@ object PcSingleBar {
         widthListeners[view.rootView]?.invoke(width)
     }
 
-    private val taskbarStashListeners = mutableListOf<(Boolean) -> Unit>()
+    private val taskbarHiddenListeners = mutableListOf<(Boolean) -> Unit>()
 
-    /** Whether Launcher3 has stashed the taskbar, as it last reported. */
-    var isTaskbarStashed = false
+    /** Whether the window manager has the taskbar (the navigation bar window) hidden. */
+    var isTaskbarHidden = false
         private set
 
     /**
-     * The status bar window of the single bar sits on the taskbar's right end, but the launcher
-     * stashes the taskbar by itself: for a fullscreen task on a touch screen, the transient taskbar
-     * goes away and the status bar window stayed, alone over the app (device #54). The window
-     * follows the stash state reported here ([PcSingleBarTaskbarStartable]). Main thread only.
+     * The status bar window of the single bar sits on the taskbar's right end. Its own inset is
+     * empty, so hiding the bars moves the taskbar away and left this window over the fullscreen app
+     * (device #54): it follows the state reported here ([PcSingleBarTaskbarStartable]). Main thread
+     * only.
      */
     @JvmStatic
-    fun addTaskbarStashListener(listener: (Boolean) -> Unit) {
-        taskbarStashListeners += listener
-        listener(isTaskbarStashed)
+    fun addTaskbarHiddenListener(listener: (Boolean) -> Unit) {
+        taskbarHiddenListeners += listener
+        listener(isTaskbarHidden)
     }
 
     @JvmStatic
-    fun reportTaskbarStashed(stashed: Boolean) {
-        if (stashed == isTaskbarStashed) return
-        isTaskbarStashed = stashed
-        taskbarStashListeners.forEach { it(stashed) }
+    fun reportTaskbarHidden(hidden: Boolean) {
+        if (hidden == isTaskbarHidden) return
+        isTaskbarHidden = hidden
+        taskbarHiddenListeners.forEach { it(hidden) }
     }
 
     /**

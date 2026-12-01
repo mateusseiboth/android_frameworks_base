@@ -101,8 +101,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private final boolean mIsSingleBar;
     // The single bar's width in pixels, measured from its contents (0 until the first layout).
     private int mContentWidth;
-    // Whether Launcher3 has stashed the taskbar, which this window sits on in the single bar.
-    private boolean mTaskbarStashed;
+    // Whether the taskbar, which this window sits on in the single bar, is hidden.
+    private boolean mTaskbarHidden;
 
     private final ConfigurationController.ConfigurationListener mConfigurationListener =
             new ConfigurationController.ConfigurationListener() {
@@ -302,9 +302,10 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                     Insets.of(0, safeTouchRegionHeight, 0, 0));
         }
         if (mIsSingleBar) {
+            // No status bar inset, not even an empty one: whoever controls it would hide this
+            // window's surface with it, and an empty inset has no animation to show it again. The
+            // window hides with the taskbar instead (PcSingleBarTaskbarStartable).
             lp.providedInsets = new InsetsFrameProvider[] {
-                    new InsetsFrameProvider(mInsetsSourceOwner, 0, statusBars())
-                            .setInsetsSize(getInsets(height)),
                     new InsetsFrameProvider(mInsetsSourceOwner, 0, tappableElement())
                             .setInsetsSize(getInsets(height))
             };
@@ -432,21 +433,21 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             }
             return kotlin.Unit.INSTANCE;
         });
-        // Launcher3 stashes the taskbar by itself (a fullscreen task on a touch screen): this half
-        // of the bar goes with it, out of sight and out of the way of the app's touches.
-        PcSingleBar.addTaskbarStashListener(stashed -> {
-            mTaskbarStashed = stashed;
-            mStatusBarWindowView.setVisibility(stashed ? View.INVISIBLE : View.VISIBLE);
+        // The taskbar hides for a fullscreen app: this half of the bar goes with it, out of sight
+        // and out of the way of the app's touches.
+        PcSingleBar.addTaskbarHiddenListener(hidden -> {
+            mTaskbarHidden = hidden;
+            mStatusBarWindowView.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
             apply(mCurrentState);
             return kotlin.Unit.INSTANCE;
         });
     }
 
-    private void applyTaskbarStash() {
+    private void applyTaskbarHidden() {
         if (!mIsSingleBar) {
             return;
         }
-        mLpChanged.flags = mTaskbarStashed
+        mLpChanged.flags = mTaskbarHidden
                 ? mLpChanged.flags | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 : mLpChanged.flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
     }
@@ -514,7 +515,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         applyForceStatusBarVisibleFlag(state);
         applyHeight(state);
         applyWidth(state);
-        applyTaskbarStash();
+        applyTaskbarHidden();
         if (mLp != null && mLp.copyFrom(mLpChanged) != 0) {
             mWindowManager.updateViewLayout(mStatusBarWindowView, mLp);
         }

@@ -33,7 +33,7 @@ interface PcSingleBarModule {
     @ClassKey(PcSingleBarRestartStartable::class)
     fun bindPcSingleBarRestartStartable(startable: PcSingleBarRestartStartable): CoreStartable
 
-    /** Hides the single bar's status window while Launcher3 has the taskbar stashed. */
+    /** Hides the single bar's status window while the taskbar is hidden. */
     @Binds
     @IntoMap
     @ClassKey(PcSingleBarTaskbarStartable::class)
