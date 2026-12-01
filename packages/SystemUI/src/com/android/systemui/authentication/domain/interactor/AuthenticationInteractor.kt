@@ -416,13 +416,18 @@ constructor(
         return when (this) {
             is Pin -> LockscreenCredential.createPin(input.joinToString(""))
             is Password -> LockscreenCredential.createPassword(input.joinToString(""))
-            is Pattern ->
+            is Pattern -> {
+                val size = patternSize.value
+                // Cell.of reads a static table that only LockPatternView, which this bouncer does
+                // not use, resizes: with a 4x4 to 6x6 pattern it threw out of its 3x3 bounds.
+                LockPatternView.Cell.updateSize(size)
                 LockscreenCredential.createPattern(
                     input
                         .map { it as AuthenticationPatternCoordinate }
-                        .map { LockPatternView.Cell.of(it.y, it.x, patternSize.value) },
-                    patternSize.value
+                        .map { LockPatternView.Cell.of(it.y, it.x, size) },
+                    size,
                 )
+            }
             else -> null
         }
     }
