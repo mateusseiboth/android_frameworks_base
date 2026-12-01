@@ -522,9 +522,11 @@ constructor(
             combine(
                     // Emits a value initially and every time the selected user is changed.
                     userRepository.selectedUserInfo.map { it.id }.distinctUntilChanged(),
-                    // Emits a value only when the number of downstream subscribers of this flow
-                    // increases.
-                    flow.onSubscriberAdded(),
+                    // Emits a value once at the start and when the number of downstream
+                    // subscribers of this flow increases. Without the first one nothing is read
+                    // until a subscriber comes, and a value only read with .value (the pattern
+                    // size) stayed at initialValue: a 4x4 to 6x6 pattern could never be entered.
+                    flow.onSubscriberAdded().onStart { emit(Unit) },
                 ) { selectedUserId, _ ->
                     selectedUserId
                 }

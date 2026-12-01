@@ -61,13 +61,18 @@ constructor(
         bouncerHapticPlayer = bouncerHapticPlayer,
     ) {
 
+    // The selected user's pattern size (3 to 6). It is read again each time the bouncer shows (a
+    // new subscriber refreshes it), so a size changed in Settings is picked up; the grid and the
+    // credential sent for checking both follow the latest value.
+    private var patternSize by mutableStateOf(interactor.patternSize.value)
+
     /** The number of columns in the dot grid. */
     val columnCount: Byte
-        get() = interactor.patternSize.value
+        get() = patternSize
 
     /** The number of rows in the dot grid. */
     val rowCount: Byte
-        get() = interactor.patternSize.value
+        get() = patternSize
 
     private val selectedDotSet = MutableStateFlow<LinkedHashSet<PatternDotViewModel>>(linkedSetOf())
     private val selectedDotList = MutableStateFlow(selectedDotSet.value.toList())
@@ -112,6 +117,13 @@ constructor(
                         _readyToTryAuthenticate.value = (it.size > 1)
                         selectedDotList.value = it.toList()
                     }
+            }
+            launch {
+                interactor.patternSize.collect { size ->
+                    if (size == patternSize) return@collect
+                    patternSize = size
+                    clearInput()
+                }
             }
             awaitCancellation()
         }
