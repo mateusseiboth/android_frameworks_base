@@ -109,6 +109,10 @@ public class NetworkPolicyManager {
      * @hide
      */
     public static final int POLICY_REJECT_ALL = 0x40000;
+    /** Reject network usage on Ethernet (LineageOS for PCs network manager)
+     * @hide
+     */
+    public static final int POLICY_REJECT_ETHERNET = 0x80000;
 
     /** @hide */
     public static final int POLICY_LOCKDOWN_VPN = POLICY_REJECT_WIFI | POLICY_REJECT_CELLULAR;

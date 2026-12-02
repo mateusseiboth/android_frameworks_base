@@ -78,6 +78,7 @@ import static android.net.INetd.FIREWALL_RULE_DENY;
 import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED;
 import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING;
 import static android.net.NetworkCapabilities.TRANSPORT_CELLULAR;
+import static android.net.NetworkCapabilities.TRANSPORT_ETHERNET;
 import static android.net.NetworkCapabilities.TRANSPORT_USB;
 import static android.net.NetworkCapabilities.TRANSPORT_VPN;
 import static android.net.NetworkCapabilities.TRANSPORT_WIFI;
@@ -107,6 +108,7 @@ import static android.net.NetworkPolicyManager.POLICY_LOCKDOWN_VPN_MASK;
 import static android.net.NetworkPolicyManager.POLICY_NONE;
 import static android.net.NetworkPolicyManager.POLICY_REJECT_ALL;
 import static android.net.NetworkPolicyManager.POLICY_REJECT_CELLULAR;
+import static android.net.NetworkPolicyManager.POLICY_REJECT_ETHERNET;
 import static android.net.NetworkPolicyManager.POLICY_REJECT_METERED_BACKGROUND;
 import static android.net.NetworkPolicyManager.POLICY_REJECT_VPN;
 import static android.net.NetworkPolicyManager.POLICY_REJECT_WIFI;
@@ -1323,6 +1325,9 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
         }
         if ((policy & POLICY_REJECT_CELLULAR) == POLICY_REJECT_CELLULAR) {
             allowedTransports &= ~(1 << TRANSPORT_CELLULAR);
+        }
+        if ((policy & POLICY_REJECT_ETHERNET) == POLICY_REJECT_ETHERNET) {
+            allowedTransports &= ~(1 << TRANSPORT_ETHERNET);
         }
         return allowedTransports;
     }
