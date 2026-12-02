@@ -387,6 +387,8 @@ interface IInputManager {
 
     void setMouseScalingEnabled(boolean enabled, int displayId);
 
+    void setMousePointerVisible(boolean visible, int displayId);
+
     PointF getCursorPositionInPhysicalDisplay(int displayId);
 
     PointF getCursorPositionInLogicalDisplay(int displayId);

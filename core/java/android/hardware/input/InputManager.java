@@ -2023,6 +2023,20 @@ public final class InputManager {
     }
 
     /**
+     * Shows or hides the mouse pointer of a display. Events keep flowing, only the drawing is
+     * affected. The state stays until it is set back, so whoever hides it must show it again.
+     * @hide
+     */
+    @RequiresPermission(Manifest.permission.SET_POINTER_SPEED)
+    public void setMousePointerVisible(boolean visible, int displayId) {
+        try {
+            mIm.setMousePointerVisible(visible, displayId);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
      * Gets the current position of the mouse cursor on the specified display.
      *
      * <p>Returned values are in logical display coordinates in pixels.

@@ -3560,6 +3560,19 @@ public class InputManagerService extends IInputManager.Stub
     }
 
     @Override // Binder call
+    public void setMousePointerVisible(boolean visible, int displayId) {
+        if (!checkCallingPermission(
+                Manifest.permission.SET_POINTER_SPEED,
+                "setMousePointerVisible()",
+                true /*checkInstrumentationSource*/)) {
+            throw new SecurityException(
+                    "The SET_POINTER_SPEED permission is required to hide the mouse pointer.");
+        }
+
+        setPointerIconVisible(visible, displayId);
+    }
+
+    @Override // Binder call
     @Nullable
     public PointF getCursorPositionInPhysicalDisplay(int displayId) {
         if (!checkCallingPermission(
