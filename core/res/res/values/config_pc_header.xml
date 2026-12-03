@@ -20,4 +20,10 @@
          header at the top, the taskbar at the bottom. -->
     <integer name="config_mouseEdgeRevealDelayMs">500</integer>
     <java-symbol type="integer" name="config_mouseEdgeRevealDelayMs" />
+
+    <!-- Whether a standard fullscreen task on a desktop-first display hides the system bars (the
+         status bar and the taskbar) like an app that asks to hide them: the real fullscreen of a
+         PC. A maximized window stays between the bars. -->
+    <bool name="config_hideBarsForFullscreenTasks">false</bool>
+    <java-symbol type="bool" name="config_hideBarsForFullscreenTasks" />
 </resources>

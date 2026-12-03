@@ -23,6 +23,8 @@ import static android.app.AppOpsManager.OP_SYSTEM_ALERT_WINDOW;
 import static android.app.AppOpsManager.OP_NONE;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_DREAM;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
+import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
+import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.content.pm.ActivityInfo.CONFIG_WINDOW_CONFIGURATION;
 import static android.content.res.Configuration.ORIENTATION_LANDSCAPE;
 import static android.graphics.GraphicsProtos.dumpPointProto;
@@ -822,9 +824,40 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
      */
     private int mSurfaceTranslationY;
 
+    /**
+     * Whether the system bars are hidden for this window because its task is fullscreen on a
+     * desktop-first display, as an app that asks to hide them (a PC's fullscreen, like F11). Kept
+     * by {@link #updateFullscreenBarsHidden()}.
+     */
+    private boolean mFullscreenBarsHidden;
+
     @Override
     public boolean isRequestedVisible(@InsetsType int types) {
-        return (mRequestedVisibleTypes & types) != 0;
+        return (getRequestedVisibleTypes() & types) != 0;
+    }
+
+    /**
+     * Hides the system bars for the main window of a standard fullscreen task on a desktop-first
+     * display, or shows them again once it leaves fullscreen. They come back with the same
+     * transient reveal as for an app that hides them, and when another task takes the focus.
+     */
+    private void updateFullscreenBarsHidden() {
+        final Task task = getTask();
+        final boolean hidden = mActivityRecord != null
+                && mAttrs.type == TYPE_BASE_APPLICATION
+                && task != null
+                && task.getWindowingMode() == WINDOWING_MODE_FULLSCREEN
+                && task.getActivityType() == ACTIVITY_TYPE_STANDARD
+                && AppCompatUtils.isDesktopFirst(task.getDisplayArea())
+                && mWmService.mContext.getResources().getBoolean(
+                        com.android.internal.R.bool.config_hideBarsForFullscreenTasks);
+        if (hidden == mFullscreenBarsHidden) {
+            return;
+        }
+        mFullscreenBarsHidden = hidden;
+        getDisplayContent().getInsetsPolicy().onRequestedVisibleTypesChanged(this,
+                mRequestedVisibleTypes & WindowInsets.Type.systemBars(), null /* statsToken */);
+        task.dispatchTaskInfoChangedIfNeeded(false /* force */);
     }
 
     /**
@@ -834,7 +867,9 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
      */
     @Override
     public @InsetsType int getRequestedVisibleTypes() {
-        return mRequestedVisibleTypes;
+        return mFullscreenBarsHidden
+                ? mRequestedVisibleTypes & ~WindowInsets.Type.systemBars()
+                : mRequestedVisibleTypes;
     }
 
     /**
@@ -2337,6 +2372,8 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
         if (diff != 0) {
             mLastConfigReportedToClient = false;
         }
+
+        updateFullscreenBarsHidden();
 
         if (getDisplayContent().getImeInputTarget() != this && !isImeLayeringTarget()) {
             return;
