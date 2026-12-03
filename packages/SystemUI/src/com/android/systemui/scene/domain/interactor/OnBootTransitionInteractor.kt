@@ -16,6 +16,8 @@
 
 package com.android.systemui.scene.domain.interactor
 
+import android.app.ActivityManager
+import com.android.internal.widget.LockPatternUtils
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardEnabledInteractor
@@ -31,11 +33,12 @@ constructor(
     val deviceProvisioningInteractor: DeviceProvisioningInteractor,
     val sceneInteractor: SceneInteractor,
     val keyguardEnabledInteractor: KeyguardEnabledInteractor,
+    private val lockPatternUtils: LockPatternUtils,
 ) {
 
     /** Whether the lockscreen should be showing when the device starts up for the first time. */
     fun showLockscreenOnBoot(): Boolean {
-        return keyguardEnabledInteractor.isKeyguardEnabled.value &&
+        return isKeyguardEnabledForCurrentUser() &&
             (deviceProvisioningInteractor.isDeviceProvisioned() ||
                 deviceEntryInteractor.isAuthenticationRequired())
     }
@@ -45,5 +48,17 @@ constructor(
         if (!showLockscreenOnBoot()) {
             sceneInteractor.snapToScene(Scenes.Gone, "No authentication on boot")
         }
+    }
+
+    /**
+     * Asks for the user that is current right now. [KeyguardEnabledInteractor.isKeyguardEnabled]
+     * has no subscriber at this point, so its value is the one computed at construction, for the
+     * user that was selected then. When a user is picked while SystemUI is still starting (the
+     * login user of a headless device has no lock screen), that value is stale and a secure user
+     * would be sent straight to Gone.
+     */
+    private fun isKeyguardEnabledForCurrentUser(): Boolean {
+        return keyguardEnabledInteractor.repository.isKeyguardEnabled.value &&
+            !lockPatternUtils.isLockScreenDisabled(ActivityManager.getCurrentUser())
     }
 }

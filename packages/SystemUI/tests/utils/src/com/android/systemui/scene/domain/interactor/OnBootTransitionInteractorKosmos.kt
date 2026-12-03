@@ -16,6 +16,7 @@
 
 package com.android.systemui.scene.domain.interactor
 
+import com.android.internal.widget.lockPatternUtils
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryInteractor
 import com.android.systemui.keyguard.domain.interactor.keyguardEnabledInteractor
 import com.android.systemui.kosmos.Kosmos
@@ -28,5 +29,6 @@ val Kosmos.onBootTransitionInteractor: OnBootTransitionInteractor by
             deviceProvisioningInteractor = deviceProvisioningInteractor,
             sceneInteractor = sceneInteractor,
             keyguardEnabledInteractor = keyguardEnabledInteractor,
+            lockPatternUtils = lockPatternUtils,
         )
     }
