@@ -680,6 +680,9 @@ public class KeyguardServiceDelegate {
         if (userId == mLastReportedShowingUserId) {
             onShowingStateChanged(mLastReportedShowing);
         }
+        // Only a report made just before this switch is replayed: a later switch back to this user
+        // must not pick up a value from when it was last on screen.
+        mLastReportedShowingUserId = UserHandle.USER_NULL;
     }
 
     /**

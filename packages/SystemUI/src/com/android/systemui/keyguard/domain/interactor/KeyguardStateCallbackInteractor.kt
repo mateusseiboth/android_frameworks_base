@@ -74,30 +74,30 @@ constructor(
                     visible
                 }
                 .collect { visible ->
-                val iterator = callbacks.iterator()
-                withContext(backgroundDispatcher) {
-                    while (iterator.hasNext()) {
-                        val callback = iterator.next()
-                        try {
-                            callback.onShowingStateChanged(
-                                visible,
-                                selectedUserInteractor.getSelectedUserId(),
-                            )
-                            callback.onInputRestrictedStateChanged(visible)
+                    val iterator = callbacks.iterator()
+                    withContext(backgroundDispatcher) {
+                        while (iterator.hasNext()) {
+                            val callback = iterator.next()
+                            try {
+                                callback.onShowingStateChanged(
+                                    visible,
+                                    selectedUserInteractor.getSelectedUserId(),
+                                )
+                                callback.onInputRestrictedStateChanged(visible)
 
-                            trustManager.reportKeyguardShowingChanged()
+                                trustManager.reportKeyguardShowingChanged()
 
-                            if (!visible) {
-                                dismissCallbackRegistry.notifyDismissSucceeded()
-                            }
-                        } catch (e: RemoteException) {
-                            if (e is DeadObjectException) {
-                                iterator.remove()
+                                if (!visible) {
+                                    dismissCallbackRegistry.notifyDismissSucceeded()
+                                }
+                            } catch (e: RemoteException) {
+                                if (e is DeadObjectException) {
+                                    iterator.remove()
+                                }
                             }
                         }
                     }
                 }
-            }
         }
 
         applicationScope.launch {
