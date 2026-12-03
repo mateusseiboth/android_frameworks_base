@@ -4746,9 +4746,17 @@ class UserController implements Handler.Callback {
             });
             getWindowManager().lockNow(bundle);
             try {
+                // A user picked right after boot on a slow PC reaches SystemUI before its keyguard
+                // has booted, and that request is lost: ask once more before giving up, rather
+                // than bringing system_server down and the login screen back in a loop (issue #90
+                // of android_device_pc_x86_64).
+                if (!latch.await(20, TimeUnit.SECONDS)) {
+                    Slogf.w(TAG, "No keyguard callback after 20 seconds, locking again");
+                    getWindowManager().lockNow(bundle);
+                }
                 if (!latch.await(20, TimeUnit.SECONDS)) {
                     throw new RuntimeException("User controller expected a callback while waiting "
-                            + "to show the keyguard. Timed out after 20 seconds.");
+                            + "to show the keyguard. Timed out after 40 seconds.");
                 }
             } catch (InterruptedException e) {
                 throw new RuntimeException(e);
