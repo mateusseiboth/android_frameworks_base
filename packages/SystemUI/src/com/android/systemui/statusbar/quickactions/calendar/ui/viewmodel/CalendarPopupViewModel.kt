@@ -20,6 +20,7 @@ import android.content.ContentUris
 import android.content.Intent
 import android.provider.CalendarContract
 import com.android.systemui.plugins.ActivityStarter
+import com.android.systemui.settings.UserTracker
 import com.android.systemui.statusbar.quickactions.calendar.data.repository.CalendarEventsRepository
 import com.android.systemui.statusbar.quickactions.calendar.shared.model.CalendarEventModel
 import com.android.systemui.statusbar.quickactions.calendar.shared.model.UpcomingCalendarEvents
@@ -36,6 +37,7 @@ constructor(
     private val eventsRepository: CalendarEventsRepository,
     private val activityStarter: ActivityStarter,
     private val quickActionsInteractor: QuickActionsInteractor,
+    private val userTracker: UserTracker,
 ) : StatusBarPopupViewModel {
 
     /** The next events from now, for the list under the month. */
@@ -70,7 +72,14 @@ constructor(
 
     private fun startAndClose(intent: Intent) {
         quickActionsInteractor.close()
-        activityStarter.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), true)
+        // The calendar app is installed for the user on screen, not for SystemUI's system user.
+        activityStarter.startActivity(
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            /* dismissShade= */ true,
+            /* animationController= */ null,
+            /* showOverLockscreenWhenLocked= */ false,
+            userTracker.userHandle,
+        )
     }
 
     @AssistedFactory

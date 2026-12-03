@@ -26,6 +26,7 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.statusbar.quickactions.calendar.shared.model.CalendarEventModel
+import com.android.systemui.settings.UserTracker
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -43,10 +44,17 @@ class CalendarEventsRepositoryImpl
 constructor(
     @Application private val context: Context,
     @Background private val bgDispatcher: CoroutineDispatcher,
+    private val userTracker: UserTracker,
 ) : CalendarEventsRepository {
 
+    // SystemUI runs in the system user, but the calendar provider and its events belong to the
+    // user on screen (headless system user mode: user 10 or later).
+    private val userContext: Context
+        get() = userTracker.userContext
+
+
     override suspend fun findEvents(beginMillis: Long, endMillis: Long): List<CalendarEventModel> {
-        if (context.checkSelfPermission(READ_CALENDAR) != PERMISSION_GRANTED) return emptyList()
+        if (userContext.checkSelfPermission(READ_CALENDAR) != PERMISSION_GRANTED) return emptyList()
         return withContext(bgDispatcher) { queryInstances(beginMillis, endMillis) }
     }
 
@@ -57,7 +65,7 @@ constructor(
                 .also { ContentUris.appendId(it, endMillis) }
                 .build()
         val cursor =
-            context.contentResolver.query(
+            userContext.contentResolver.query(
                 uri,
                 PROJECTION,
                 "${Instances.VISIBLE} = 1",
