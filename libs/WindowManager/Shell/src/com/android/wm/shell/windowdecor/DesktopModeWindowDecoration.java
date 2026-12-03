@@ -97,7 +97,6 @@ import com.android.wm.shell.common.MultiInstanceHelper;
 import com.android.wm.shell.common.ShellExecutor;
 import com.android.wm.shell.common.SyncTransactionQueue;
 import com.android.wm.shell.desktopmode.CaptionState;
-import com.android.wm.shell.desktopmode.DesktopFullImmersivePolicyFactory;
 import com.android.wm.shell.desktopmode.DesktopModeEventLogger;
 import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger;
 import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger.DesktopUiEventEnum;
@@ -1519,9 +1518,8 @@ public class DesktopModeWindowDecoration extends WindowDecoration<WindowDecorLin
                 mDesktopUserRepositories.getProfile(mTaskInfo.userId)
                             .isTaskInFullImmersiveState(mTaskInfo.taskId),
                 /* showImmersiveOption= */
-                DesktopFullImmersivePolicyFactory.buildDesktopFullImmersivePolicy(
-                        mDecorWindowContext).shouldOfferImmersiveOption(
-                                TaskInfoKt.getRequestingImmersive(mTaskInfo)),
+                /* offered to every window: without immersive it enters fullscreen */
+                true,
                 /* showSnapOptions= */ mTaskInfo.isResizeable,
                 hovered -> {
                     mIsLayoutMenuHovered = hovered;

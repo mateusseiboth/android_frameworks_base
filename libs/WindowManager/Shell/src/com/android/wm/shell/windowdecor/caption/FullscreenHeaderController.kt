@@ -49,7 +49,6 @@ import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger
 import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger.DesktopUiEventEnum
 import com.android.wm.shell.desktopmode.DesktopUserRepositories
 import com.android.wm.shell.desktopmode.WindowDecorCaptionRepository
-import com.android.wm.shell.desktopmode.buildDesktopFullImmersivePolicy
 import com.android.wm.shell.shared.FocusTransitionListener
 import com.android.wm.shell.shared.annotations.ShellBackgroundThread
 import com.android.wm.shell.shared.annotations.ShellMainThread
@@ -79,7 +78,6 @@ import com.android.wm.shell.windowdecor.common.WindowDecorTaskResourceLoader
 import com.android.wm.shell.windowdecor.common.viewhost.WindowDecorViewHost
 import com.android.wm.shell.windowdecor.common.viewhost.WindowDecorViewHostSupplier
 import com.android.wm.shell.windowdecor.extension.isTransparentCaptionBarAppearance
-import com.android.wm.shell.windowdecor.extension.requestingImmersive
 import com.android.wm.shell.windowdecor.viewholder.FullscreenHeaderViewHolder
 import com.android.wm.shell.windowdecor.viewholder.FullscreenHeaderViewHolder.HeaderData
 import com.android.wm.shell.windowdecor.viewholder.WindowDecorationViewHolder
@@ -170,7 +168,6 @@ class FullscreenHeaderController(
 
     private val closeLayoutMenuRunnable = Runnable { closeLayoutMenu() }
     private val dimensions = LargeHeaderDimensions(decorWindowContext.resources)
-    private val fullImmersivePolicy = buildDesktopFullImmersivePolicy(decorWindowContext)
     private val fullscreenHeaderRule = buildFullscreenHeaderRule(decorWindowContext)
 
     /** Whether the app draws its own caption under this header, as in a desktop window. */
@@ -343,10 +340,8 @@ class FullscreenHeaderController(
                 .apply {
                     show(
                         isTaskInImmersiveMode = false,
-                        showImmersiveOption =
-                            fullImmersivePolicy.shouldOfferImmersiveOption(
-                                taskInfo.requestingImmersive
-                            ),
+                        // A fullscreen task is already there: the option only leaves it.
+                        showImmersiveOption = false,
                         showSnapOptions = taskInfo.isResizeable,
                         onHoverListener = { hovered: Boolean ->
                             isLayoutMenuHovered = hovered

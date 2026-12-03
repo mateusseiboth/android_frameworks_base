@@ -108,6 +108,7 @@ import com.android.wm.shell.compatui.CompatUIController;
 import com.android.wm.shell.compatui.api.CompatUIHandler;
 import com.android.wm.shell.compatui.impl.CompatUIRequests;
 import com.android.wm.shell.desktopmode.DesktopActivityOrientationChangeHandler;
+import com.android.wm.shell.desktopmode.DesktopFullImmersivePolicyFactory;
 import com.android.wm.shell.desktopmode.DesktopImmersiveController;
 import com.android.wm.shell.desktopmode.DesktopModeEventLogger;
 import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger;
@@ -154,6 +155,7 @@ import com.android.wm.shell.windowdecor.common.WindowDecorationGestureExclusionT
 import com.android.wm.shell.windowdecor.common.viewhost.WindowDecorViewHost;
 import com.android.wm.shell.windowdecor.common.viewhost.WindowDecorViewHostSupplier;
 import com.android.wm.shell.windowdecor.extension.InsetsStateKt;
+import com.android.wm.shell.windowdecor.extension.TaskInfoKt;
 import com.android.wm.shell.windowdecor.tiling.DesktopTilingDecorViewModel;
 import com.android.wm.shell.windowdecor.tiling.SnapEventHandler;
 import com.android.wm.shell.windowdecor.viewholder.AppHandleViewHolder;
@@ -892,6 +894,14 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
                     DesktopUiEventEnum.DESKTOP_WINDOW_MAXIMIZE_BUTTON_MENU_TAP_TO_RESTORE);
             mDesktopImmersiveController.moveTaskToNonImmersive(decoration.getTaskInfo(),
                     DesktopImmersiveController.ExitReason.USER_INTERACTION);
+        } else if (!TaskInfoKt.getRequestingImmersive(taskInfo)
+                || !DesktopFullImmersivePolicyFactory.buildDesktopFullImmersivePolicy(mContext)
+                        .canEnter()) {
+            // An app that keeps its bars, or a PC without full immersive, gets real fullscreen: the
+            // system bars hide for it and come back with the usual reveal.
+            mDesktopModeUiEventLogger.log(decoration.getTaskInfo(),
+                    DesktopUiEventEnum.DESKTOP_WINDOW_MAXIMIZE_BUTTON_MENU_TAP_TO_IMMERSIVE);
+            moveToFullscreen(taskInfo.taskId);
         } else {
             mDesktopModeUiEventLogger.log(decoration.getTaskInfo(),
                     DesktopUiEventEnum.DESKTOP_WINDOW_MAXIMIZE_BUTTON_MENU_TAP_TO_IMMERSIVE);
