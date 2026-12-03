@@ -132,11 +132,21 @@ public class KeyguardServiceDelegate {
                 }
             };
 
+    /**
+     * The last showing state reported by KeyguardService and the user it was reported for, kept
+     * even when it was ignored because the delegate was still on another user. A report made
+     * before {@link #setCurrentUser} is not repeated when the state does not change afterwards.
+     */
+    private volatile boolean mLastReportedShowing;
+    private volatile int mLastReportedShowingUserId = UserHandle.USER_NULL;
+
     /** Callbacks for KeyguardService to report state changes. */
     private final IKeyguardStateCallback mKeyguardStateCallback =
             new IKeyguardStateCallback.Stub() {
                 @Override
                 public void onShowingStateChanged(boolean showing, @UserIdInt int userId) {
+                    mLastReportedShowing = showing;
+                    mLastReportedShowingUserId = userId;
                     if (userId != mKeyguardState.userId) return;
                     KeyguardServiceDelegate.this.onShowingStateChanged(showing);
                 }
@@ -667,6 +677,9 @@ public class KeyguardServiceDelegate {
             }
         }
         mKeyguardState.userId = userId;
+        if (userId == mLastReportedShowingUserId) {
+            onShowingStateChanged(mLastReportedShowing);
+        }
     }
 
     /**

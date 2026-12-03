@@ -33,6 +33,7 @@ import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 
 /**
@@ -64,7 +65,15 @@ constructor(
         }
 
         applicationScope.launch {
-            wmLockscreenVisibilityInteractor.lockscreenVisibility.collect { (visible, _) ->
+            // The user is part of the report and the system server drops reports for another user,
+            // so report again when the selected user changes even if the visibility did not.
+            combine(
+                    wmLockscreenVisibilityInteractor.lockscreenVisibility,
+                    selectedUserInteractor.selectedUser,
+                ) { (visible, _), _ ->
+                    visible
+                }
+                .collect { visible ->
                 val iterator = callbacks.iterator()
                 withContext(backgroundDispatcher) {
                     while (iterator.hasNext()) {
