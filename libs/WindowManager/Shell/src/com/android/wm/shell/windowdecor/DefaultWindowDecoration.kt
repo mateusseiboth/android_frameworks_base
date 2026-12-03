@@ -535,15 +535,27 @@ constructor(
             !splitScreenController.isLeftRightSplit &&
                 (splitScreenController.getSplitPosition(taskInfo.taskId) ==
                     SPLIT_POSITION_BOTTOM_OR_RIGHT)
+        // The fullscreen header of an app that keeps the status bar is always on screen, opaque
+        // over the top of the app: the app gets its height as a caption inset and lays out below
+        // it. An immersive app only sees the header as a reveal over its content.
+        val isReservingFullscreenHeader =
+            captionType == CaptionController.CaptionType.FULLSCREEN_HEADER &&
+                !taskInfo.requestingImmersive
         val isInsetSource =
             (isAppHeader && !inFullImmersive) ||
                 isPinnedLayer ||
                 isBottomSplit ||
-                isCustomFullscreenHeader
+                isCustomFullscreenHeader ||
+                isReservingFullscreenHeader
         var inputFeatures = 0
         var insetSourceFlags = 0
         var shouldSetAppBounds = false
-        if (isAppHeader || isPinnedLayer || isCustomFullscreenHeader) {
+        if (
+            isAppHeader ||
+                isPinnedLayer ||
+                isCustomFullscreenHeader ||
+                isReservingFullscreenHeader
+        ) {
             if (taskInfo.isTransparentCaptionBarAppearance) {
                 // The app is requesting to customize the caption bar, which means input on
                 // customizable/exclusion regions must go to the app instead of to the system.
