@@ -523,31 +523,6 @@ constructor(
                     }
                 }
         }
-
-        applicationScope.launch {
-            // The wake handler above reads canWakeDirectlyToGone once. When that value becomes true
-            // only after the device is already awake (the suppression check runs in the background
-            // and the keyguard can be disabled or the device unlocked late), nothing else leaves the
-            // Lockscreen scene and the window manager keeps reporting the keyguard as showing.
-            // canWakeDirectlyToGone is only true for an unlocked device, so this never skips auth.
-            combine(
-                    wakeDirectlyToGoneInteractor.canWakeDirectlyToGone,
-                    powerInteractor.isAwake,
-                    ::Pair,
-                )
-                .collect { (canWakeDirectlyToGone, isAwake) ->
-                    if (
-                        canWakeDirectlyToGone &&
-                            isAwake &&
-                            sceneInteractor.currentScene.value == Scenes.Lockscreen
-                    ) {
-                        switchToScene(
-                            targetSceneKey = Scenes.Gone,
-                            loggingReason = "awake and became able to wake directly to gone",
-                        )
-                    }
-                }
-        }
     }
 
     private fun handleDisableFlags() {
