@@ -4147,7 +4147,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 break;
             case KeyGestureEvent.KEY_GESTURE_TYPE_LOCK_SCREEN:
                 if (complete) {
-                    lockNow(null /* options */);
+                    lockOrShowLoginScreen();
                     dismissKeyboardShortcutsMenu();
                 }
                 break;
@@ -6920,6 +6920,30 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     }
 
     final ScreenLockTimeout mScreenLockTimeout = new ScreenLockTimeout();
+
+    /**
+     * Meta+L: a user with a PIN, pattern or password gets the lock screen; a user without one has
+     * no lock screen to show, so the login screen takes its place, as "Switch user" in the power
+     * menu does. The login screen itself (the system user) has nothing to lock.
+     */
+    private void lockOrShowLoginScreen() {
+        if (mCurrentUserId == UserHandle.USER_SYSTEM) {
+            return;
+        }
+        if (mKeyguardDelegate == null || mKeyguardDelegate.isSecure(mCurrentUserId)
+                || !mContext.getResources().getBoolean(
+                        com.android.internal.R.bool.config_userSwitchingMustGoThroughLoginScreen)) {
+            lockNow(null /* options */);
+            return;
+        }
+        mHandler.post(() -> {
+            try {
+                mActivityManagerService.switchUser(UserHandle.USER_SYSTEM);
+            } catch (RemoteException e) {
+                Slog.e(TAG, "Could not show the login screen", e);
+            }
+        });
+    }
 
     @Override
     public void lockNow(Bundle options) {
