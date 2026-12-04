@@ -6813,11 +6813,15 @@ class DesktopTasksController(
         snapController.onUserChange(newUserId)
     }
 
+    /** Desk tasks that asked to hide their bars at their last info change. */
+    private val tasksRequestingImmersive = mutableSetOf<Int>()
+
     /** Called when a task's info changes. */
     fun onTaskInfoChanged(taskInfo: RunningTaskInfo) {
         val repository = userRepositories.getProfile(taskInfo.userId)
         val inImmersive = repository.isTaskInFullImmersiveState(taskInfo.taskId)
         val requestingImmersive = taskInfo.requestingImmersive
+        enterImmersiveOnRequest(taskInfo, inImmersive, requestingImmersive)
         if (
             inImmersive &&
                 !requestingImmersive &&
@@ -6834,6 +6838,27 @@ class DesktopTasksController(
                 DesktopImmersiveController.ExitReason.APP_NOT_IMMERSIVE,
             )
         }
+    }
+
+    /**
+     * A window whose app starts hiding its bars (a video's fullscreen button, a game) fills the screen
+     * over the status bar and the taskbar, as on a desktop. Only when the request starts: a person who
+     * left that state with the header keeps the window until the app asks again.
+     */
+    private fun enterImmersiveOnRequest(
+        taskInfo: RunningTaskInfo,
+        inImmersive: Boolean,
+        requestingImmersive: Boolean,
+    ) {
+        if (!requestingImmersive) {
+            tasksRequestingImmersive.remove(taskInfo.taskId)
+            return
+        }
+        if (!tasksRequestingImmersive.add(taskInfo.taskId)) return
+        if (inImmersive || !taskInfo.isFreeform || !taskInfo.isVisible) return
+        if (RecentsTransitionStateListener.isRunning(recentsTransitionState)) return
+        logV("onTaskInfoChanged taskId=%d requested immersive, entering it", taskInfo.taskId)
+        desktopImmersiveController.moveTaskToImmersive(taskInfo)
     }
 
     private fun dump(pw: PrintWriter, prefix: String) {
