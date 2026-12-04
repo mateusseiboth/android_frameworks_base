@@ -60,7 +60,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -92,8 +91,7 @@ import com.android.systemui.statusbar.phone.StatusIconContainer
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.phone.ui.StatusBarIconController
 import com.android.systemui.statusbar.phone.ui.TintedIconManager
-import com.android.systemui.statusbar.pipeline.battery.ui.composable.UnifiedBattery
-import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
+import com.android.systemui.statusbar.pipeline.battery.ui.composable.BatteryWithPercent
 import com.android.systemui.statusbar.pipeline.shared.ui.model.StartNotificationIcon
 import com.android.systemui.statusbar.pipeline.shared.ui.model.StartNotificationIconsModel
 import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModel
@@ -187,6 +185,8 @@ fun DesktopStatusBar(
                 if (!viewModel.isNotificationsChipAtStart) {
                     NotificationsChip(viewModel = viewModel)
                 }
+
+                NetworkTrafficChip(areaDark = viewModel.barAreaDark())
 
                 LinuxTrayChips(tray = viewModel.linuxTray, areaDark = viewModel.barAreaDark())
 
@@ -319,6 +319,8 @@ private fun SingleBarStatusBar(
         // targets (see DesktopStatusBar).
         Row {
             NotificationsChip(viewModel = viewModel)
+
+            NetworkTrafficChip(areaDark = viewModel.barAreaDark())
 
             LinuxTrayChips(tray = viewModel.linuxTray, areaDark = viewModel.barAreaDark())
 
@@ -655,11 +657,6 @@ private fun QuickSettingsChip(
                 )
             }
 
-            val batteryHeight =
-                with(LocalDensity.current) {
-                    BatteryViewModel.getStatusBarBatteryHeight(LocalContext.current).toDp()
-                }
-
             val isDarkTheme = isSystemInDarkTheme()
             val batteryDarkProvider: IsAreaDark =
                 when (chipHighlightModel) {
@@ -673,10 +670,12 @@ private fun QuickSettingsChip(
                 }
             // A desktop PC has no battery: no icon instead of an empty one with a question mark.
             if (batteryViewModel.isBatteryPresent) {
-                UnifiedBattery(
+                // The percent next to the icon is the "Battery percentage" setting, shown the way
+                // the phone status bar shows it.
+                BatteryWithPercent(
                     viewModel = batteryViewModel,
                     isDarkProvider = { batteryDarkProvider },
-                    modifier = Modifier.height(batteryHeight),
+                    showPercent = batteryViewModel.isBatteryPercentSettingEnabled,
                 )
             }
         }
