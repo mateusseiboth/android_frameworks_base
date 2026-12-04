@@ -3211,7 +3211,11 @@ public class WallpaperManagerService extends IWallpaperManager.Stub
             WallpaperDescription description, boolean allowBackup, Bundle extras, int which,
             IWallpaperManagerCallback completion, int userId) {
 
-        Slog.v(TAG, "setWallpaper: name = " + name + ", which = " + which);
+        // Name the caller: a wallpaper written at boot by an app resets the theme colors, and the
+        // log alone never said which app it was.
+        Slog.v(TAG, "setWallpaper: name = " + name + ", which = " + which
+                + ", callingPackage = " + callingPackage + ", uid = " + getCallingUid()
+                + ", user = " + userId);
         if (DEBUG) {
             List<Integer> screenOrientations = null;
             List<Rect> crops = null;
