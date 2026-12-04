@@ -24,9 +24,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.graphics.RectF
 import android.os.IBinder
 import android.os.UserHandle
 import android.os.UserManager
+import android.view.View
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -45,12 +47,14 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.res.R
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
 import com.android.systemui.shade.ui.composable.ShadeHighlightChip
@@ -64,6 +68,7 @@ private object ClipboardHistory {
     val PANEL = ComponentName(PACKAGE, "$PACKAGE.PanelActivity")
     const val EXTRA_ANCHOR_RIGHT = "anchor_right"
     const val EXTRA_ANCHOR_BOTTOM = "anchor_bottom"
+    const val EXTRA_ANCHOR_TOP = "anchor_top"
 }
 
 /**
@@ -74,8 +79,10 @@ private object ClipboardHistory {
 @Composable
 fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val view = LocalView.current
     val userId = rememberCurrentUser(context)
     if (!isHistoryAvailable(context, userId)) return
+    val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
     KeepHistoryRunning(context, userId)
     var chipBounds by remember { mutableStateOf(Rect.Zero) }
 
@@ -91,7 +98,7 @@ fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
                     .widthIn(min = DesktopStatusBar.Dimensions.ChipHeight)
                     .semantics { contentDescription = description }
                     .sysuiResTag("clipboardHistory"),
-            onClick = { openPanel(context, userId, chipBounds) },
+            onClick = { openPanel(context, userId, view.toScreen(chipBounds), isSingleBar) },
             // Like the notifications chip: the touch target fills the bar's height, so the icon
             // sits on the same line as the status icons, and the spacing to its neighbours is
             // split between their touch targets.
@@ -167,18 +174,29 @@ private fun KeepHistoryRunning(context: Context, userId: Int) {
     }
 }
 
+/** [bounds], measured in this view's window, on the screen: the single bar's window is not at its corner. */
+private fun View.toScreen(bounds: Rect): Rect {
+    if (bounds == Rect.Zero) return bounds
+    val screen = PcSingleBar.toScreen(this, RectF(bounds.left, bounds.top, bounds.right, bounds.bottom))
+    return Rect(screen.left, screen.top, screen.right, screen.bottom)
+}
+
 /**
- * Opens the panel on this display, right under the status bar, its right edge on the button's. The panel
- * places its own window from the two values (PcClipboard's PanelActivity).
+ * Opens the panel on this display, its right edge on the button's: under the status bar, or above the
+ * single bar at the bottom of the screen (#124). The panel places its own window from these values, in
+ * screen pixels (PcClipboard's PanelActivity).
  */
-private fun openPanel(context: Context, userId: Int, chipBounds: Rect) {
+private fun openPanel(context: Context, userId: Int, chipBounds: Rect, isSingleBar: Boolean) {
     val intent =
         Intent()
             .setComponent(ClipboardHistory.PANEL)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (chipBounds != Rect.Zero) {
         intent.putExtra(ClipboardHistory.EXTRA_ANCHOR_RIGHT, chipBounds.right.toInt())
-        intent.putExtra(ClipboardHistory.EXTRA_ANCHOR_BOTTOM, chipBounds.bottom.toInt())
+        when {
+            isSingleBar -> intent.putExtra(ClipboardHistory.EXTRA_ANCHOR_TOP, chipBounds.top.toInt())
+            else -> intent.putExtra(ClipboardHistory.EXTRA_ANCHOR_BOTTOM, chipBounds.bottom.toInt())
+        }
     }
     val options = ActivityOptions.makeBasic().setLaunchDisplayId(context.displayId)
     context.startActivityAsUser(intent, options.toBundle(), UserHandle.of(userId))
