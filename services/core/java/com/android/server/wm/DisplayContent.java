@@ -2928,8 +2928,9 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
         final int len = devices != null ? devices.length : 0;
         for (int i = 0; i < len; i++) {
             InputDevice device = devices[i];
-            // Ignore virtual input device.
-            if (device.isVirtual()) {
+            // Ignore virtual input device, and a disabled one (a PC's tablet mode disables the
+            // built-in keyboard): with no keyboard left, the on-screen keyboard has to show.
+            if (device.isVirtual() || !device.isEnabled()) {
                 continue;
             }
 

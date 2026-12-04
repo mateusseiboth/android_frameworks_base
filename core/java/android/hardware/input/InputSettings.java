@@ -31,6 +31,7 @@ import android.content.Context;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.sysprop.InputProperties;
+import android.view.InputDevice;
 import android.view.ViewConfiguration;
 
 /**
@@ -272,6 +273,48 @@ public class InputSettings {
     public static void setStylusEverUsed(@NonNull Context context, boolean stylusEverUsed) {
         Settings.Global.putInt(context.getContentResolver(),
                 Settings.Global.STYLUS_EVER_USED, stylusEverUsed ? 1 : 0);
+    }
+
+    /**
+     * Settings.Global key of a PC's tablet mode (1 on, 0 off): while it is on, the built-in
+     * keyboard and touchpad are off and hidden from apps, so games show their touch controls.
+     * @hide
+     */
+    public static final String PC_TABLET_MODE = "pc_tablet_mode";
+
+    /**
+     * Whether a PC can use tablet mode: it needs a touchscreen, the input that stays on. Any
+     * touchscreen counts, built-in ones often sit on an internal USB bus that Android reports as
+     * external.
+     * @hide
+     */
+    public static boolean isPcTabletModeAvailable(@NonNull Context context) {
+        final InputManager inputManager = context.getSystemService(InputManager.class);
+        for (int id : inputManager.getInputDeviceIds()) {
+            final InputDevice device = inputManager.getInputDevice(id);
+            if (device != null && device.isEnabled() && !device.isVirtual()
+                    && device.supportsSource(InputDevice.SOURCE_TOUCHSCREEN)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a PC's tablet mode is on ({@link #PC_TABLET_MODE}).
+     * @hide
+     */
+    public static boolean isPcTabletModeEnabled(@NonNull Context context) {
+        return Settings.Global.getInt(context.getContentResolver(), PC_TABLET_MODE, 0) != 0;
+    }
+
+    /**
+     * Turns a PC's tablet mode on or off ({@link #PC_TABLET_MODE}).
+     * @hide
+     */
+    @RequiresPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+    public static void setPcTabletModeEnabled(@NonNull Context context, boolean enabled) {
+        Settings.Global.putInt(context.getContentResolver(), PC_TABLET_MODE, enabled ? 1 : 0);
     }
 
 

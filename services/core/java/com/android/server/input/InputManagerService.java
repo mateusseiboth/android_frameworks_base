@@ -119,6 +119,7 @@ import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.IndentingPrintWriter;
+import android.util.IntArray;
 import android.util.Log;
 import android.util.Slog;
 import android.util.SparseArray;
@@ -386,6 +387,9 @@ public class InputManagerService extends IInputManager.Stub
     // Manages Keyboard microphone mute led
     private final KeyboardLedController mKeyboardLedController;
 
+    // Turns the built-in keyboard and touchpad off in a PC's tablet mode
+    private final PcTabletModeController mPcTabletModeController;
+
     // Manages virtual input devices
     private final VirtualInputDeviceController mVirtualInputDeviceController;
 
@@ -584,6 +588,8 @@ public class InputManagerService extends IInputManager.Stub
                 injector.getIoLooper(), mInputDataStore);
         mKeyboardLedController = new KeyboardLedController(mContext, injector.getLooper(),
                 mNative);
+        mPcTabletModeController = new PcTabletModeController(mContext, injector.getLooper(),
+                mNative);
         mVirtualInputDeviceController = new VirtualInputDeviceController(
                 mContext, mContext.getMainThreadHandler(), this);
         mModifierKeyRemapper = new ModifierKeyRemapper(mContext, mNative, mDataStore,
@@ -713,6 +719,7 @@ public class InputManagerService extends IInputManager.Stub
         mSysfsNodeMonitor.systemRunning();
         mKeyboardBacklightController.systemRunning();
         mKeyboardLedController.systemRunning();
+        mPcTabletModeController.systemRunning();
         mModifierKeyRemapper.systemRunning();
         if (com.android.hardware.input.Flags.controllerRemapping()) {
             mInputDeviceRemapper.systemRunning();
@@ -1140,6 +1147,9 @@ public class InputManagerService extends IInputManager.Stub
      */
     @Override // Binder call
     public InputDevice getInputDevice(int deviceId) {
+        if (isHiddenFromCaller(deviceId)) {
+            return null;
+        }
         synchronized (mInputDevicesLock) {
             for (final InputDevice inputDevice : mInputDevices) {
                 if (inputDevice.getId() == deviceId) {
@@ -1176,14 +1186,27 @@ public class InputManagerService extends IInputManager.Stub
      */
     @Override // Binder call
     public int[] getInputDeviceIds() {
+        final boolean isApp = isAppUid(Binder.getCallingUid());
         synchronized (mInputDevicesLock) {
-            final int count = mInputDevices.length;
-            int[] ids = new int[count];
-            for (int i = 0; i < count; i++) {
-                ids[i] = mInputDevices[i].getId();
+            final IntArray ids = new IntArray(mInputDevices.length);
+            for (InputDevice inputDevice : mInputDevices) {
+                if (!isApp || !mPcTabletModeController.isHiddenFromApps(inputDevice.getId())) {
+                    ids.add(inputDevice.getId());
+                }
             }
-            return ids;
+            return ids.toArray();
         }
+    }
+
+    // A PC's tablet mode hides the built-in keyboard and touchpad from apps, so a game that
+    // looks for them finds only the touchscreen. The system still sees them.
+    private static boolean isAppUid(int uid) {
+        return UserHandle.getAppId(uid) >= Process.FIRST_APPLICATION_UID;
+    }
+
+    private boolean isHiddenFromCaller(int deviceId) {
+        return isAppUid(Binder.getCallingUid())
+                && mPcTabletModeController.isHiddenFromApps(deviceId);
     }
 
     /**
@@ -1208,8 +1231,8 @@ public class InputManagerService extends IInputManager.Stub
                         + "registered an InputDevicesChangedListener.");
             }
 
-            InputDevicesChangedListenerRecord record =
-                    new InputDevicesChangedListenerRecord(callingPid, listener);
+            InputDevicesChangedListenerRecord record = new InputDevicesChangedListenerRecord(
+                    callingPid, isAppUid(Binder.getCallingUid()), listener);
             try {
                 IBinder binder = listener.asBinder();
                 binder.linkToDeath(record, 0);
@@ -1234,6 +1257,7 @@ public class InputManagerService extends IInputManager.Stub
         mTempInputDevicesChangedListenersToNotify.clear();
         final int numListeners;
         final int[] deviceIdAndGeneration;
+        final int[] appDeviceIdAndGeneration;
         synchronized (mInputDevicesLock) {
             if (!mInputDevicesChangedPending) {
                 return;
@@ -1248,21 +1272,29 @@ public class InputManagerService extends IInputManager.Stub
 
             final int numDevices = mInputDevices.length;
             deviceIdAndGeneration = new int[numDevices * 2];
+            final IntArray appDevices = new IntArray(numDevices * 2);
             for (int i = 0; i < numDevices; i++) {
                 final InputDevice inputDevice = mInputDevices[i];
                 deviceIdAndGeneration[i * 2] = inputDevice.getId();
                 deviceIdAndGeneration[i * 2 + 1] = inputDevice.getGeneration();
+                if (!mPcTabletModeController.isHiddenFromApps(inputDevice.getId())) {
+                    appDevices.add(inputDevice.getId());
+                    appDevices.add(inputDevice.getGeneration());
+                }
                 if (DEBUG) {
                     Log.d(TAG, "device " + inputDevice.getId() + " generation "
                             + inputDevice.getGeneration());
                 }
             }
+            appDeviceIdAndGeneration = appDevices.toArray();
         }
 
         // Notify listeners.
         for (int i = 0; i < numListeners; i++) {
-            mTempInputDevicesChangedListenersToNotify.get(i).notifyInputDevicesChanged(
-                    deviceIdAndGeneration);
+            final InputDevicesChangedListenerRecord record =
+                    mTempInputDevicesChangedListenersToNotify.get(i);
+            record.notifyInputDevicesChanged(
+                    record.mIsApp ? appDeviceIdAndGeneration : deviceIdAndGeneration);
         }
         mTempInputDevicesChangedListenersToNotify.clear();
     }
@@ -2384,6 +2416,7 @@ public class InputManagerService extends IInputManager.Stub
         mBatteryController.dump(ipw);
         mKeyboardBacklightController.dump(ipw);
         mKeyboardLedController.dump(ipw);
+        mPcTabletModeController.dump(ipw);
         mKeyboardGlyphManager.dump(ipw);
         mKeyGestureController.dump(ipw);
         mVirtualInputDeviceController.dump(ipw);
@@ -3831,6 +3864,7 @@ public class InputManagerService extends IInputManager.Stub
                     long whenNanos = (args.argi1 & 0xFFFFFFFFL) | ((long) args.argi2 << 32);
                     boolean inTabletMode = (boolean) args.arg1;
                     deliverTabletModeChanged(whenNanos, inTabletMode);
+                    mPcTabletModeController.onTabletModeSwitchChanged(inTabletMode);
                     break;
                 case MSG_CURRENT_USER_CHANGED:
                     handleCurrentUserChanged((int) msg.obj);
@@ -3902,10 +3936,13 @@ public class InputManagerService extends IInputManager.Stub
 
     private final class InputDevicesChangedListenerRecord implements DeathRecipient {
         private final int mPid;
+        private final boolean mIsApp;
         private final IInputDevicesChangedListener mListener;
 
-        public InputDevicesChangedListenerRecord(int pid, IInputDevicesChangedListener listener) {
+        public InputDevicesChangedListenerRecord(int pid, boolean isApp,
+                IInputDevicesChangedListener listener) {
             mPid = pid;
+            mIsApp = isApp;
             mListener = listener;
         }
 
