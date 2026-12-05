@@ -1153,7 +1153,8 @@ public class InputManagerService extends IInputManager.Stub
         synchronized (mInputDevicesLock) {
             for (final InputDevice inputDevice : mInputDevices) {
                 if (inputDevice.getId() == deviceId) {
-                    return inputDevice;
+                    return isAppUid(Binder.getCallingUid())
+                            ? mPcTabletModeController.filterForApp(inputDevice) : inputDevice;
                 }
             }
         }

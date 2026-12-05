@@ -29,12 +29,14 @@ import android.hardware.input.InputManager;
 import android.hardware.input.InputSettings;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcel;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.IndentingPrintWriter;
 import android.util.Slog;
 import android.util.SparseBooleanArray;
 import android.view.InputDevice;
+import android.view.KeyCharacterMap;
 
 import com.android.internal.annotations.GuardedBy;
 
@@ -68,6 +70,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
 
     private InputManager mInputManager;
     private boolean mSystemReady;
+    private volatile boolean mOn;
 
     PcTabletModeController(@NonNull Context context, @NonNull Looper looper,
             @NonNull NativeInputManagerService nativeService) {
@@ -123,6 +126,57 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         }
     }
 
+    /**
+     * What an app sees of the device. In tablet mode a touchscreen is only a touchscreen: the
+     * keyboard, d-pad and gamepad sources of a HID keyboard collection merged into it would
+     * make a game switch to its controller layout. Any thread.
+     */
+    @NonNull
+    InputDevice filterForApp(@NonNull InputDevice device) {
+        if (!mOn || !device.supportsSource(InputDevice.SOURCE_TOUCHSCREEN)) {
+            return device;
+        }
+        return withoutKeySources(device);
+    }
+
+    /**
+     * A copy of the device without its keyboard, d-pad and gamepad sources. InputDevice has no
+     * setter for them, so the copy goes through a parcel, with the two fields rewritten in place:
+     * they follow the key character map and the device's identity, in InputDevice's own order.
+     */
+    @NonNull
+    private static InputDevice withoutKeySources(@NonNull InputDevice device) {
+        final Parcel parcel = Parcel.obtain();
+        try {
+            device.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            KeyCharacterMap.CREATOR.createFromParcel(parcel);
+            parcel.readInt(); // id
+            parcel.readInt(); // generation
+            parcel.readInt(); // controller number
+            parcel.readString(); // name
+            parcel.readInt(); // vendor id
+            parcel.readInt(); // product id
+            parcel.readInt(); // bus
+            parcel.readString(); // descriptor
+            parcel.readInt(); // external
+            parcel.readInt(); // virtual
+            final int position = parcel.dataPosition();
+            final int sources = parcel.readInt();
+            parcel.setDataPosition(position);
+            parcel.writeInt(sources & ~(InputDevice.SOURCE_KEYBOARD | InputDevice.SOURCE_DPAD
+                    | InputDevice.SOURCE_GAMEPAD));
+            parcel.writeInt(InputDevice.KEYBOARD_TYPE_NONE);
+            parcel.setDataPosition(0);
+            final InputDevice copy = InputDevice.CREATOR.createFromParcel(parcel);
+            // Anything off in the layout above shows here, and the app gets the device unchanged.
+            return copy.getId() == device.getId() && copy.supportsSource(InputDevice.SOURCE_TOUCHSCREEN)
+                    ? copy : device;
+        } finally {
+            parcel.recycle();
+        }
+    }
+
     @Override
     public void onInputDeviceAdded(int deviceId) {
         update();
@@ -149,6 +203,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         // waits for one (a touchscreen can drop off the bus for a moment on resume).
         final boolean on = InputSettings.isPcTabletModeEnabled(mContext)
                 && InputSettings.isPcTabletModeAvailable(mContext);
+        mOn = on;
         for (int deviceId : mInputManager.getInputDeviceIds()) {
             final InputDevice device = mInputManager.getInputDevice(deviceId);
             // A device something else disabled stays as it is, tablet mode never enables it.
