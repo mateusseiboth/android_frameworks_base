@@ -136,7 +136,7 @@ fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
  * look again then.
  */
 @Composable
-private fun rememberCurrentUser(context: Context): Pair<Int, Int> {
+internal fun rememberCurrentUser(context: Context): Pair<Int, Int> {
     var userId by remember { mutableIntStateOf(ActivityManager.getCurrentUser()) }
     var unlocks by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
