@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.pipeline.shared.ui.composable
 
+import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.BroadcastReceiver
@@ -69,6 +70,7 @@ private object ClipboardHistory {
     const val EXTRA_ANCHOR_RIGHT = "anchor_right"
     const val EXTRA_ANCHOR_BOTTOM = "anchor_bottom"
     const val EXTRA_ANCHOR_TOP = "anchor_top"
+    const val ACTION_CLOSE_PANEL = "$PACKAGE.action.CLOSE_PANEL"
 }
 
 /**
@@ -98,7 +100,7 @@ fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
                     .widthIn(min = DesktopStatusBar.Dimensions.ChipHeight)
                     .semantics { contentDescription = description }
                     .sysuiResTag("clipboardHistory"),
-            onClick = { openPanel(context, userId, view.toScreen(chipBounds), isSingleBar) },
+            onClick = { togglePanel(context, userId, view.toScreen(chipBounds), isSingleBar) },
             // Like the notifications chip: the touch target fills the bar's height, so the icon
             // sits on the same line as the status icons, and the spacing to its neighbours is
             // split between their touch targets.
@@ -184,6 +186,33 @@ private fun View.toScreen(bounds: Rect): Rect {
     if (bounds == Rect.Zero) return bounds
     val screen = PcSingleBar.toScreen(this, RectF(bounds.left, bounds.top, bounds.right, bounds.bottom))
     return Rect(screen.left, screen.top, screen.right, screen.bottom)
+}
+
+/**
+ * The button's click: closes the panel when it shows, else opens it. The close goes to the running
+ * panel as an ordered broadcast, which it answers; starting the activity again just to close it moved
+ * its task to the front and back, and both bars redrew with each transition.
+ */
+private fun togglePanel(context: Context, userId: Int, chipBounds: Rect, isSingleBar: Boolean) {
+    val close = Intent(ClipboardHistory.ACTION_CLOSE_PANEL).setPackage(ClipboardHistory.PACKAGE)
+    val onAnswer =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (resultCode != Activity.RESULT_OK) {
+                    openPanel(context, userId, chipBounds, isSingleBar)
+                }
+            }
+        }
+    context.sendOrderedBroadcastAsUser(
+        close,
+        UserHandle.of(userId),
+        null,
+        onAnswer,
+        null,
+        Activity.RESULT_CANCELED,
+        null,
+        null,
+    )
 }
 
 /**
