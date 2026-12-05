@@ -926,6 +926,10 @@ final class DefaultPermissionGrantPolicy {
             grantPermissionsToSystemPackage(pm, webAppPackage, userId, NOTIFICATION_PERMISSIONS);
         }
 
+        // SystemUI: the desktop calendar popup reads the events of the user on screen from the
+        // system user's process, and the provider checks the caller's own grant.
+        grantPermissionsToSystemPackage(pm, "com.android.systemui", userId, CALENDAR_PERMISSIONS);
+
         // Print Spooler
         grantSystemFixedPermissionsToSystemPackage(pm, PrintManager.PRINT_SPOOLER_PACKAGE_NAME,
                 userId, ALWAYS_LOCATION_PERMISSIONS, NOTIFICATION_PERMISSIONS);
