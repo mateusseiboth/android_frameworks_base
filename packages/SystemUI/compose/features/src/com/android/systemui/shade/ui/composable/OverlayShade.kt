@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -43,6 +44,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.android.compose.animation.scene.ContentScope
@@ -81,19 +84,32 @@ fun ContentScope.OverlayShade(
     val isFullWidth = LocalSceneContainerPreloadedResources.current.isFullWidthShade
     val panelSpec = rememberShadeExpansionMotion(isFullWidth)
     val panelCornerRadiusPx = with(LocalDensity.current) { panelSpec.radius.toPx() }
-    // The single bar of a PC is at the bottom of the screen: the shade opens from its right end.
+    // The single bar of a PC is at the bottom of the screen: the shade opens from its right end,
+    // and a shade on the start side (the notifications) opens above the bell, as far left as the
+    // bell is, like the clipboard panel opens above its button.
     val context = LocalContext.current
     val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
+    val bellStartPx = PcSingleBar.notificationsChipStartPx
+    val isAboveBell =
+        isSingleBar && !isFullWidth && alignmentOnWideScreens != Alignment.End && !bellStartPx.isNaN()
     val panelAlignment =
         when {
             isSingleBar && isFullWidth -> Alignment.BottomCenter
+            isAboveBell -> Alignment.BottomStart
             isSingleBar -> Alignment.BottomEnd
             isFullWidth -> Alignment.TopCenter
             alignmentOnWideScreens == Alignment.End -> Alignment.TopEnd
             else -> Alignment.TopStart
         }
-    val panelAlignmentOnWideScreens = if (isSingleBar) Alignment.End else alignmentOnWideScreens
+    val panelAlignmentOnWideScreens =
+        when {
+            isAboveBell -> Alignment.CenterHorizontally
+            isSingleBar -> Alignment.End
+            else -> alignmentOnWideScreens
+        }
     val panelStatusBarHeightPx = if (isSingleBar) 0 else statusBarHeightPx
+    val bellStartPadding =
+        if (isAboveBell) rememberBellStartPadding(bellStartPx) else 0.dp
 
     Box(modifier) {
         OverlayScrim(showBackgroundColor = enableTransparency, onClicked = onScrimClicked)
@@ -105,7 +121,8 @@ fun ContentScope.OverlayShade(
                         isFullWidth,
                         panelAlignmentOnWideScreens,
                         panelStatusBarHeightPx,
-                    ),
+                    )
+                    .padding(start = bellStartPadding),
             contentAlignment = panelAlignment,
         ) {
             Panel(
@@ -193,6 +210,15 @@ private fun ContentScope.Panel(
             content()
         }
     }
+}
+
+/** The bell's left edge as a start padding that keeps the panel on the screen. */
+@Composable
+@SuppressLint("ConfigurationScreenWidthHeight")
+private fun rememberBellStartPadding(bellStartPx: Float): Dp {
+    val bellStart = with(LocalDensity.current) { bellStartPx.toDp() }
+    val room = LocalConfiguration.current.screenWidthDp.dp - Dimensions.PanelWidth
+    return bellStart.coerceIn(0.dp, (room - Dimensions.PanelPaddingHorizontal * 2).coerceAtLeast(0.dp))
 }
 
 @Composable

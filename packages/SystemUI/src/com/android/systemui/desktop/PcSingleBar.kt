@@ -58,6 +58,14 @@ object PcSingleBar {
         widthListeners[view.rootView]?.invoke(width)
     }
 
+    /**
+     * Left edge of the notifications chip (the bell) on the screen, in pixels, or NaN before it was
+     * laid out. The notifications shade opens above it, as the clipboard panel opens above its
+     * button. Main thread only.
+     */
+    @JvmStatic
+    var notificationsChipStartPx = Float.NaN
+
     private val taskbarHiddenListeners = mutableListOf<(Boolean) -> Unit>()
 
     /** Whether the window manager has the taskbar (the navigation bar window) hidden. */

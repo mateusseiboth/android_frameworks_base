@@ -371,6 +371,7 @@ private fun NotificationsChip(viewModel: HomeStatusBarViewModel, modifier: Modif
             ChipHighlightModel.Transparent
         }
 
+    val view = LocalView.current
     WithAdaptiveTint(
         highlightModel = chipHighlightModel,
         isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
@@ -391,7 +392,17 @@ private fun NotificationsChip(viewModel: HomeStatusBarViewModel, modifier: Modif
                     .height(DesktopStatusBar.Dimensions.ChipHeight)
                     .widthIn(min = DesktopStatusBar.Dimensions.ChipHeight)
                     .semantics { this.contentDescription = contentDescription }
-                    .sysuiResTag("notificationIcons"),
+                    .sysuiResTag("notificationIcons")
+                    // The single bar's shade opens above the bell: it needs where the bell is.
+                    .onGloballyPositioned {
+                        val bounds = it.boundsInWindow()
+                        PcSingleBar.notificationsChipStartPx =
+                            PcSingleBar.toScreen(
+                                    view,
+                                    RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                                )
+                                .left
+                    },
             onClick = viewModel::onNotificationIconChipClicked,
             clickTargetModifier =
                 Modifier.fillMaxHeight()
