@@ -513,7 +513,7 @@ public final class InputDevice implements Parcelable {
     public static final @android.annotation.NonNull Parcelable.Creator<InputDevice> CREATOR =
             new Parcelable.Creator<InputDevice>() {
         public InputDevice createFromParcel(Parcel in) {
-            return new InputDevice(in);
+            return new InputDevice(in, 0);
         }
         public InputDevice[] newArray(int size) {
             return new InputDevice[size];
@@ -562,7 +562,7 @@ public final class InputDevice implements Parcelable {
         mEnabled = enabled;
     }
 
-    private InputDevice(Parcel in) {
+    private InputDevice(Parcel in, int removedSources) {
         mKeyCharacterMap = KeyCharacterMap.CREATOR.createFromParcel(in);
         mId = in.readInt();
         mGeneration = in.readInt();
@@ -574,8 +574,10 @@ public final class InputDevice implements Parcelable {
         mDescriptor = in.readString();
         mIsExternal = in.readInt() != 0;
         mIsVirtualDevice = in.readInt() != 0;
-        mSources = in.readInt();
-        mKeyboardType = in.readInt();
+        final int sources = in.readInt();
+        final int keyboardType = in.readInt();
+        mSources = sources & ~removedSources;
+        mKeyboardType = removedSources == 0 ? keyboardType : KEYBOARD_TYPE_NONE;
         mKeyboardLanguageTag = in.readString8();
         mKeyboardLayoutType = in.readString8();
         mHasVibrator = in.readInt() != 0;
@@ -599,6 +601,24 @@ public final class InputDevice implements Parcelable {
 
         mViewBehavior.mShouldSmoothScroll = in.readBoolean();
         mViewBehavior.mPrimaryDirectionalMotionAxis = in.readInt();
+    }
+
+    /**
+     * A copy of this device that is not a keyboard, d-pad or gamepad. A touchscreen can carry
+     * those sources from a HID keyboard collection merged into it, and games take that for an
+     * external controller.
+     *
+     * @hide
+     */
+    public InputDevice withoutKeySources() {
+        final Parcel parcel = Parcel.obtain();
+        try {
+            writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            return new InputDevice(parcel, SOURCE_KEYBOARD | SOURCE_DPAD | SOURCE_GAMEPAD);
+        } finally {
+            parcel.recycle();
+        }
     }
 
     /**
