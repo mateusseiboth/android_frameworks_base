@@ -33,6 +33,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -96,7 +97,15 @@ constructor(
      * `config_isFullWidthShade` is `false`. Ignored in all other cases.
      */
     val isNotificationShadeOnTopEnd: Flow<Boolean> =
-        booleanConfigFlow(R.bool.config_notificationShadeOnTopEnd)
+        combine(
+            booleanConfigFlow(R.bool.config_notificationShadeOnTopEnd),
+            booleanConfigFlow(R.bool.config_desktopStatusBarNotificationsAtStart),
+        ) { onTopEnd, isChipAtStart ->
+            // The notifications chip at the start of the desktop status bar opens its shade at the
+            // start, whatever the width qualified default (sw1200dp: top end) says: an overlay's
+            // unqualified value does not replace a qualified one of the overlaid package.
+            onTopEnd && !isChipAtStart
+        }
 
     /**
      * Whether the shade layout should be Split Shade (`true`) or Single Shade (`false`). Only
