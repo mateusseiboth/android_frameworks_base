@@ -80,8 +80,8 @@ private object ClipboardHistory {
 fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val view = LocalView.current
-    val userId = rememberCurrentUser(context)
-    if (!isHistoryAvailable(context, userId)) return
+    val (userId, unlocks) = rememberCurrentUser(context)
+    if (!remember(userId, unlocks) { isHistoryAvailable(context, userId) }) return
     val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
     KeepHistoryRunning(context, userId)
     var chipBounds by remember { mutableStateOf(Rect.Zero) }
@@ -127,25 +127,30 @@ fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
     }
 }
 
-/** The user on screen, updated when another one logs in. */
+/**
+ * The user on screen, updated when another one logs in, and a count of user unlocks. After a
+ * restart the person's user is still locked when the bar is first drawn: the clipboard app is not
+ * direct boot aware, so its service only resolves once the user is unlocked, and the button has to
+ * look again then.
+ */
 @Composable
-private fun rememberCurrentUser(context: Context): Int {
+private fun rememberCurrentUser(context: Context): Pair<Int, Int> {
     var userId by remember { mutableIntStateOf(ActivityManager.getCurrentUser()) }
+    var unlocks by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     userId = ActivityManager.getCurrentUser()
+                    if (intent.action == Intent.ACTION_USER_UNLOCKED) unlocks++
                 }
             }
-        context.registerReceiver(
-            receiver,
-            IntentFilter(Intent.ACTION_USER_SWITCHED),
-            Context.RECEIVER_NOT_EXPORTED,
-        )
+        val filter = IntentFilter(Intent.ACTION_USER_SWITCHED)
+        filter.addAction(Intent.ACTION_USER_UNLOCKED)
+        context.registerReceiverForAllUsers(receiver, filter, null, null, Context.RECEIVER_NOT_EXPORTED)
         onDispose { context.unregisterReceiver(receiver) }
     }
-    return userId
+    return userId to unlocks
 }
 
 private fun isHistoryAvailable(context: Context, userId: Int): Boolean {
