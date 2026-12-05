@@ -271,7 +271,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 mAcceptColorEvents |= mCurrentColors.get(newUser) == null;
             }
 
-            if (DEBUG) Log.d(TAG, "Updating overlays for user switch / profile added.");
+            Log.i(TAG, "User changed to " + newUser + ", applying its theme setting: "
+                    + mSecureSettings.getStringForUser(
+                            Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES, newUser));
             reevaluateSystemTheme(true /* forceReload */);
         }
     };
@@ -397,10 +399,11 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                         (flags == WallpaperManager.FLAG_LOCK) ? COLOR_SOURCE_LOCK
                                 : COLOR_SOURCE_HOME);
                 jsonObject.put(TIMESTAMP_FIELD, System.currentTimeMillis());
-                if (DEBUG) {
-                    Log.d(TAG, "Updating theme setting from "
-                            + overlayPackageJson + " to " + jsonObject.toString());
-                }
+                // Always logged: this is the only place SystemUI rewrites the person's palette,
+                // and a reboot that "forgets" it (#133) can only be told apart from a lost write
+                // with this line in the log.
+                Log.i(TAG, "Rewriting theme setting for user " + currentUser + " (flags " + flags
+                        + ") from " + overlayPackageJson + " to " + jsonObject.toString());
                 mSecureSettings.putStringForUser(
                         Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
                         jsonObject.toString(), UserHandle.USER_CURRENT);
