@@ -68,6 +68,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
 
     private InputManager mInputManager;
     private boolean mSystemReady;
+    private volatile boolean mOn;
 
     PcTabletModeController(@NonNull Context context, @NonNull Looper looper,
             @NonNull NativeInputManagerService nativeService) {
@@ -123,6 +124,19 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         }
     }
 
+    /**
+     * What an app sees of the device. In tablet mode a touchscreen is only a touchscreen: the
+     * keyboard, d-pad and gamepad sources of a HID keyboard collection merged into it would
+     * make a game switch to its controller layout. Any thread.
+     */
+    @NonNull
+    InputDevice filterForApp(@NonNull InputDevice device) {
+        if (!mOn || !device.supportsSource(InputDevice.SOURCE_TOUCHSCREEN)) {
+            return device;
+        }
+        return device.withoutKeySources();
+    }
+
     @Override
     public void onInputDeviceAdded(int deviceId) {
         update();
@@ -149,6 +163,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         // waits for one (a touchscreen can drop off the bus for a moment on resume).
         final boolean on = InputSettings.isPcTabletModeEnabled(mContext)
                 && InputSettings.isPcTabletModeAvailable(mContext);
+        mOn = on;
         for (int deviceId : mInputManager.getInputDeviceIds()) {
             final InputDevice device = mInputManager.getInputDevice(deviceId);
             // A device something else disabled stays as it is, tablet mode never enables it.
