@@ -16,7 +16,6 @@
 
 package com.android.systemui.statusbar.pipeline.shared.ui.composable
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.ContentResolver
 import android.content.ContextWrapper
@@ -32,6 +31,7 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -57,7 +57,11 @@ fun NetworkTrafficChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
     val paddingPx = with(LocalDensity.current) { padding.roundToPx() }
     // SystemUI runs as the headless system user, but the person's settings live in the current
     // user. The view reads its settings through its context's resolver, so hand it one for that user.
-    val host = remember(context) { NetworkTrafficHost(CurrentUserContext(context), paddingPx) }
+    // The bar is composed while the login screen's user is current, so follow user switches and
+    // rebuild the view, with its observers, for the person who logs in.
+    val (userId, _) = rememberCurrentUser(context)
+    val host =
+        remember(context, userId) { NetworkTrafficHost(CurrentUserContext(context, userId), paddingPx) }
 
     DisposableEffect(host) {
         val observer = host.observePosition()
@@ -69,18 +73,20 @@ fun NetworkTrafficChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
         isDarkProvider = areaDark::isDarkTheme,
         modifier = modifier.fillMaxHeight(),
     ) { tint ->
-        AndroidView(
-            factory = { host },
-            update = { it.setTint(tint.toArgb()) },
-            modifier = Modifier.fillMaxHeight(),
-        )
+        key(host) {
+            AndroidView(
+                factory = { host },
+                update = { it.setTint(tint.toArgb()) },
+                modifier = Modifier.fillMaxHeight(),
+            )
+        }
     }
 }
 
 /** A context whose content resolver reads and observes the current user's settings. */
-private class CurrentUserContext(base: Context) : ContextWrapper(base) {
+private class CurrentUserContext(base: Context, userId: Int) : ContextWrapper(base) {
     private val userResolver: ContentResolver =
-        base.createContextAsUser(UserHandle.of(ActivityManager.getCurrentUser()), 0).contentResolver
+        base.createContextAsUser(UserHandle.of(userId), 0).contentResolver
 
     override fun getContentResolver(): ContentResolver = userResolver
 
