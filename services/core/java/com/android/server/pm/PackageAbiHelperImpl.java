@@ -395,9 +395,12 @@ final class PackageAbiHelperImpl implements PackageAbiHelper {
                 // Force the match for these cases
                 // 1. pkg.getTargetSdkVersion >= Build.VERSION_CODES.VANILLA_ICE_CREAM
                 // 2. cpuAbiOverride is null. If it is non-null, it is set via shell for testing
+                // 3. not a system app: an app built into the system was chosen for it. Google's
+                //    desktop Chrome is x86_64 only (a Googlebook runs no 32-bit code), while this
+                //    system also runs x86 apps, and the forced match left it unscanned (#155).
                 final boolean forceMatch =
                         pkg.getTargetSdkVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM
-                        && cpuAbiOverride == null;
+                        && cpuAbiOverride == null && !isSystemApp;
 
                 String[] supported32BitAbis = forceMatch ? getNativelySupported32BitAbis()
                         : Build.SUPPORTED_32_BIT_ABIS;
