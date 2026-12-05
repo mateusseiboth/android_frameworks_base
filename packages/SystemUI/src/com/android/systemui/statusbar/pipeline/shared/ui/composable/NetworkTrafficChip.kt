@@ -16,7 +16,10 @@
 
 package com.android.systemui.statusbar.pipeline.shared.ui.composable
 
+import android.app.ActivityManager
 import android.content.Context
+import android.content.ContentResolver
+import android.content.ContextWrapper
 import android.database.ContentObserver
 import android.graphics.Color
 import android.graphics.Rect
@@ -52,7 +55,9 @@ fun NetworkTrafficChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val padding = DesktopStatusBar.Dimensions.ElementSpacing / 2
     val paddingPx = with(LocalDensity.current) { padding.roundToPx() }
-    val host = remember(context) { NetworkTrafficHost(context, paddingPx) }
+    // SystemUI runs as the headless system user, but the person's settings live in the current
+    // user. The view reads its settings through its context's resolver, so hand it one for that user.
+    val host = remember(context) { NetworkTrafficHost(CurrentUserContext(context), paddingPx) }
 
     DisposableEffect(host) {
         val observer = host.observePosition()
@@ -72,6 +77,16 @@ fun NetworkTrafficChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
     }
 }
 
+/** A context whose content resolver reads and observes the current user's settings. */
+private class CurrentUserContext(base: Context) : ContextWrapper(base) {
+    private val userResolver: ContentResolver =
+        base.createContextAsUser(UserHandle.of(ActivityManager.getCurrentUser()), 0).contentResolver
+
+    override fun getContentResolver(): ContentResolver = userResolver
+
+    override fun getApplicationContext(): Context = this
+}
+
 /**
  * Stands in for the phone status bar's item holder: [NetworkTraffic] only refreshes while a
  * [LineageStatusBarItem.Manager] above it says it is visible, and takes its text color from the
@@ -89,7 +104,8 @@ private class NetworkTrafficHost(context: Context, paddingPx: Int) :
         traffic.gravity = Gravity.CENTER
         traffic.setPadding(paddingPx, 0, paddingPx, 0)
         // The phone bar has three slots (start, center, end) and shows the view in the one the
-        // setting names. The desktop bar has a single slot, so the view follows the setting.
+        // setting names. The desktop bar has one slot, so the view always takes the stored
+        // position and the position preference changes nothing on a PC.
         traffic.setViewPosition(readPosition())
         addView(
             traffic,
