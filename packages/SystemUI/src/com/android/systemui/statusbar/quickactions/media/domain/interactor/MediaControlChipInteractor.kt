@@ -24,6 +24,7 @@ import androidx.compose.runtime.snapshotFlow
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.desktop.PcBarSettings
 import com.android.systemui.media.controls.shared.model.MediaAction
 import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.media.remedia.data.model.MediaDataModel
@@ -127,8 +128,12 @@ constructor(
 
     /** The currently active [MediaControlChipModel] */
     val mediaControlChipModel: StateFlow<MediaControlChipModel?> =
-        combine(_mediaControlChipModel, isEnabled) { mediaControlChipModel, isEnabled ->
-                if (isEnabled) {
+        combine(_mediaControlChipModel, isEnabled, PcBarSettings.mediaChipEnabled(context)) {
+                mediaControlChipModel,
+                isEnabled,
+                isWantedOnBar ->
+                // Settings > System > Media player on the bar turns the chip and its popup off.
+                if (isEnabled && isWantedOnBar) {
                     mediaControlChipModel
                 } else {
                     null

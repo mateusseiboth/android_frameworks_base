@@ -57,6 +57,7 @@ import com.android.systemui.log.MultiDisplayStatusBarLogger;
 import com.android.systemui.log.core.LogLevel;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.data.repository.StatusBarConfigurationController;
+import com.android.systemui.desktop.PcBarSettings;
 import com.android.systemui.desktop.PcSingleBar;
 import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider;
 import com.android.systemui.statusbar.policy.ConfigurationController;
@@ -287,6 +288,12 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         lp.privateFlags |= PRIVATE_FLAG_COLOR_SPACE_AGNOSTIC;
         lp.token = new Binder();
         lp.gravity = mIsSingleBar ? Gravity.BOTTOM | Gravity.END : Gravity.TOP;
+        if (PcBarSettings.isClassicBar(mContext)) {
+            // The classic layout keeps the taskbar's 3 buttons at the right end: this window sits
+            // before them, at an end gravity's distance from the screen's edge.
+            lp.x = Math.round(PcBarSettings.CLASSIC_NAV_RESERVE_DP
+                    * mContext.getResources().getDisplayMetrics().density);
+        }
         lp.setFitInsetsTypes(0 /* types */);
         String titleSuffix =
                 mDisplayId == Display.DEFAULT_DISPLAY ? "" : "(displayId=" + mDisplayId + ")";

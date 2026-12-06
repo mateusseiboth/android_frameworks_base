@@ -51,6 +51,7 @@ import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
+import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.shade.display.domain.interactor.ShadeExpansionTargetDisplayInteractor
 import com.android.systemui.shade.domain.interactor.DisplayAwareShadeElementToggleInteractor
@@ -196,6 +197,12 @@ interface HomeStatusBarViewModel : Activatable {
     /** Notifies that the notification icons container was clicked. */
     fun onNotificationIconChipClicked()
 
+    /**
+     * Notifies that the one button of the single bar was clicked: it opens the quick settings with
+     * the notifications above them, or closes both.
+     */
+    fun onMergedShadeChipClicked() {}
+
     /** Notifies that there is an intent to start expansion of a shade */
     fun onShadeExpansionIntent(eventX: Float, statusBarWidth: Int, isConsumed: Boolean)
 
@@ -326,7 +333,7 @@ constructor(
     statusBarNotificationIconsInteractor: StatusBarNotificationIconsInteractor,
     @DisplayAware statusBarVisibilityInteractor: StatusBarVisibilityInteractor,
     override val operatorNameViewModel: StatusBarOperatorNameViewModel,
-    sceneInteractor: SceneInteractor,
+    private val sceneInteractor: SceneInteractor,
     private val shadeInteractor: ShadeInteractor,
     private val shadeExpansionTargetDisplayInteractor: ShadeExpansionTargetDisplayInteractor,
     private val displayAwareShadeElementToggleInteractor: DisplayAwareShadeElementToggleInteractor,
@@ -589,6 +596,19 @@ constructor(
 
     override fun onQuickSettingsChipClicked() {
         displayAwareShadeElementToggleInteractor.toggleShadeElement(qsShadeElement, thisDisplayId)
+    }
+
+    override fun onMergedShadeChipClicked() {
+        if (isQuickSettingsChipHighlighted || isNotificationsChipHighlighted) {
+            shadeInteractor.collapseEitherShade(loggingReason = "HomeStatusBarViewModel.onMergedShadeChipClicked")
+            return
+        }
+        displayAwareShadeElementToggleInteractor.toggleShadeElement(qsShadeElement, thisDisplayId)
+        // Opening the quick settings hides the notifications: they go back on top of it.
+        sceneInteractor.showOverlay(
+            overlay = Overlays.NotificationsShade,
+            loggingReason = "HomeStatusBarViewModel.onMergedShadeChipClicked",
+        )
     }
 
     override fun onNotificationIconChipClicked() {

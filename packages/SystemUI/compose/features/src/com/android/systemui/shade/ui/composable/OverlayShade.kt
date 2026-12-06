@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.overscroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -75,6 +76,7 @@ fun ContentScope.OverlayShade(
     enableTransparency: Boolean,
     onScrimClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    isNotificationsPanel: Boolean = false,
     onBackgroundPlaced: (bounds: Rect, topCornerRadius: Float, bottomCornerRadius: Float) -> Unit =
         { _, _, _ ->
         },
@@ -110,6 +112,19 @@ fun ContentScope.OverlayShade(
     val panelStatusBarHeightPx = if (isSingleBar) 0 else statusBarHeightPx
     val bellStartPadding =
         if (isAboveBell) rememberBellStartPadding(bellStartPx) else 0.dp
+    // The single bar has one button for the quick settings and the notifications: they open as one
+    // column at the bottom right, the notifications above the quick settings. The quick settings
+    // panel tells how tall it is, and the notifications panel stands on top of it.
+    val isStackedOnQuickSettings = isSingleBar && !isFullWidth && isNotificationsPanel
+    val quickSettingsHeightPx = if (isStackedOnQuickSettings) PcSingleBar.quickSettingsPanelHeightPx else 0f
+    val stackedBottomPadding =
+        with(LocalDensity.current) {
+            if (quickSettingsHeightPx > 0f) quickSettingsHeightPx.toDp() + Dimensions.PanelPaddingHorizontal
+            else 0.dp
+        }
+    if (isSingleBar && !isFullWidth && !isNotificationsPanel) {
+        DisposableEffect(Unit) { onDispose { PcSingleBar.quickSettingsPanelHeightPx = 0f } }
+    }
 
     Box(modifier) {
         OverlayScrim(showBackgroundColor = enableTransparency, onClicked = onScrimClicked)
@@ -122,7 +137,7 @@ fun ContentScope.OverlayShade(
                         panelAlignmentOnWideScreens,
                         panelStatusBarHeightPx,
                     )
-                    .padding(start = bellStartPadding),
+                    .padding(start = bellStartPadding, bottom = stackedBottomPadding),
             contentAlignment = panelAlignment,
         ) {
             Panel(
@@ -150,6 +165,9 @@ fun ContentScope.OverlayShade(
                                     min(panelCornerRadiusPx, bounds.height)
                                 }
                             val topCornerRadius = if (isTopRounded) bottomCornerRadius else 0f
+                            if (isSingleBar && !isNotificationsPanel) {
+                                PcSingleBar.quickSettingsPanelHeightPx = bounds.height
+                            }
                             onBackgroundPlaced(bounds, topCornerRadius, bottomCornerRadius)
                         },
                 header = header.takeIf { isFullWidth },

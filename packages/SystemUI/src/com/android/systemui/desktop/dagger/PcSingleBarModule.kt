@@ -17,6 +17,7 @@
 package com.android.systemui.desktop.dagger
 
 import com.android.systemui.CoreStartable
+import com.android.systemui.desktop.PcMergedShadeStartable
 import com.android.systemui.desktop.PcSingleBarRestartStartable
 import com.android.systemui.desktop.PcSingleBarTaskbarStartable
 import dagger.Binds
@@ -38,4 +39,10 @@ interface PcSingleBarModule {
     @IntoMap
     @ClassKey(PcSingleBarTaskbarStartable::class)
     fun bindPcSingleBarTaskbarStartable(startable: PcSingleBarTaskbarStartable): CoreStartable
+
+    /** Closes the quick settings with the notifications, and the other way, in the single bar. */
+    @Binds
+    @IntoMap
+    @ClassKey(PcMergedShadeStartable::class)
+    fun bindPcMergedShadeStartable(startable: PcMergedShadeStartable): CoreStartable
 }
