@@ -442,10 +442,13 @@ constructor(
                 }
             }
             .combine(
-                isDesktopCardsPlacement,
-                shadeModeInteractor.isFullWidthShade,
-                shadeInteractor.isShadeAnyExpanded,
-            ) { dimensions, isDesktopCards, isFullWidthShade, _ ->
+                // The shade's expansion re-emits the placement, so it is current when the shade opens.
+                combine(
+                    isDesktopCardsPlacement,
+                    shadeModeInteractor.isFullWidthShade,
+                    shadeInteractor.isShadeAnyExpanded,
+                ) { isDesktopCards, isFullWidthShade, _ -> isDesktopCards to isFullWidthShade }
+            ) { dimensions, (isDesktopCards, isFullWidthShade) ->
                 when {
                     isDesktopCards -> buildDesktopCardsDimensions(dimensions)
                     isSingleBar && SceneContainerFlag.isEnabled ->
