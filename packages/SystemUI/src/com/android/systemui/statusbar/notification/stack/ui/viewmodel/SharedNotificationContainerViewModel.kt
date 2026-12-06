@@ -38,6 +38,7 @@ import com.android.systemui.communal.domain.interactor.CommunalInteractor
 import com.android.systemui.communal.domain.interactor.CommunalSceneInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.dump.DumpManager
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
@@ -323,6 +324,38 @@ constructor(
             )
         }
 
+    /**
+     * In the single bar the notifications panel opens at the bottom right, above the bell, so the
+     * stack, a legacy view placed by these dimensions, goes to the panel's column from the first
+     * frame. Without this it takes the start side of the shade (left half) for as long as the
+     * panel's own placement takes to reach it.
+     */
+    private fun buildSingleBarDimensions(
+        dimensions: ConfigurationBasedDimensions,
+        isFullWidthShade: Boolean,
+    ): ConfigurationBasedDimensions =
+        with(context.resources) {
+            if (isFullWidthShade) return dimensions
+            val panelWidth = getDimensionPixelSize(R.dimen.shade_panel_width)
+            val padding = getDimensionPixelSize(R.dimen.shade_panel_margin_horizontal)
+            val screenWidth = displayMetrics.widthPixels
+            val start = PcSingleBar.findNotificationsPanelStartPx(screenWidth, panelWidth, padding)
+            if (start == null) {
+                return dimensions.copy(
+                    horizontalPosition = HorizontalPosition.MiddleToEdge(panelWidth),
+                    marginStart = 0,
+                    marginEnd = padding,
+                )
+            }
+            dimensions.copy(
+                horizontalPosition = HorizontalPosition.EdgeToEdge,
+                marginStart = start,
+                marginEnd = (screenWidth - start - panelWidth).coerceAtLeast(0),
+            )
+        }
+
+    private val isSingleBar: Boolean by lazy { PcSingleBar.isEnabled(context) }
+
     val configurationBasedDimensions: Flow<ConfigurationBasedDimensions> =
         if (SceneContainerFlag.isEnabled) {
                 combine(
@@ -408,8 +441,17 @@ constructor(
                     )
                 }
             }
-            .combine(isDesktopCardsPlacement) { dimensions, isDesktopCards ->
-                buildDesktopCardsDimensions(dimensions).takeIf { isDesktopCards } ?: dimensions
+            .combine(
+                isDesktopCardsPlacement,
+                shadeModeInteractor.isFullWidthShade,
+                shadeInteractor.isShadeAnyExpanded,
+            ) { dimensions, isDesktopCards, isFullWidthShade, _ ->
+                when {
+                    isDesktopCards -> buildDesktopCardsDimensions(dimensions)
+                    isSingleBar && SceneContainerFlag.isEnabled ->
+                        buildSingleBarDimensions(dimensions, isFullWidthShade)
+                    else -> dimensions
+                }
             }
             .distinctUntilChanged()
             .onEach { dimensions ->
