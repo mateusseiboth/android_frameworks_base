@@ -183,6 +183,8 @@ final class InputManagerCallback implements InputManagerService.WindowManagerCal
             newSourceHash = newSourceHash * 31 + device.getAssociatedDisplayId();
             newSourceHash = newSourceHash * 31 + (device.isExternal() ? 1 : 0);
             newSourceHash = newSourceHash * 31 + (device.isEnabled() ? 1 : 0);
+            newSourceHash = newSourceHash * 31
+                    + (mService.mInputManager.isHiddenByPcTabletMode(device.getId()) ? 1 : 0);
             newSources.put(key, newSourceHash);
             if (lastSources != null && !changed) {
                 final int lastSource = lastSources.get(key, 0 /* valueIfKeyNotFound */);

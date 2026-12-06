@@ -1637,7 +1637,8 @@ public class WindowManagerService extends IWindowManager.Stub
     void onInputDevicesChanged() {
         boolean hasMouseOrKeyboard = false;
         for (final InputDevice device : mInputManager.getInputDevices()) {
-            if (!device.isEnabled() || device.isVirtual()) {
+            if (!device.isEnabled() || device.isVirtual()
+                    || mInputManager.isHiddenByPcTabletMode(device.getId())) {
                 continue;
             }
             if (device.supportsSource(InputDevice.SOURCE_MOUSE) || device.isFullKeyboard()) {
