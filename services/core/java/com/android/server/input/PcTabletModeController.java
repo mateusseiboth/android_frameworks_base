@@ -68,12 +68,15 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     // with a switch that has not moved since is kept.
     private static final String SETTING_LAST_SWITCH = "pc_tablet_mode_switch";
 
-    // The keys of a built-in keyboard that stay alive in tablet mode: the tablet's hardware buttons.
+    // The keys of a built-in keyboard that stay alive in tablet mode: the tablet's hardware buttons,
+    // and the volume and brightness keys a folded 2-in-1 still reaches.
     private static final Set<Integer> BUTTON_KEYS = new ArraySet<>(List.of(
             KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
+            KeyEvent.KEYCODE_BRIGHTNESS_UP, KeyEvent.KEYCODE_BRIGHTNESS_DOWN,
             KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_SLEEP, KeyEvent.KEYCODE_WAKEUP));
     private static final int[] BUTTON_KEY_CODES = {KeyEvent.KEYCODE_VOLUME_UP,
-            KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE};
+            KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
+            KeyEvent.KEYCODE_BRIGHTNESS_UP, KeyEvent.KEYCODE_BRIGHTNESS_DOWN};
 
     private final Context mContext;
     private final Handler mHandler;
