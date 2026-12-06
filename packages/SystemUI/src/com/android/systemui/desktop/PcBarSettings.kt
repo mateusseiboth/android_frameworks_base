@@ -42,8 +42,37 @@ object PcBarSettings {
      */
     const val CLASSIC_BAR = "pc_classic_bar"
 
-    /** Width the classic layout leaves free at the right end for the taskbar's 3 buttons, in dp. */
-    const val CLASSIC_NAV_RESERVE_DP = 168
+    /**
+     * Settings.System, written by the launcher's taskbar: width in pixels of the 3 navigation
+     * buttons with the space after them, measured where they are laid out. The classic layout puts
+     * the status window right before them.
+     */
+    const val NAV_WIDTH_PX = "pc_nav_width_px"
+
+    /**
+     * Settings.Secure, written by SystemUI: width in pixels of the status window in the classic
+     * layout. The taskbar keeps its app icons out of that area.
+     */
+    const val STATUS_WIDTH_PX = "pc_status_width_px"
+
+    @JvmStatic
+    fun readNavWidthPx(context: Context): Int =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            NAV_WIDTH_PX,
+            0,
+            UserHandle.USER_CURRENT,
+        )
+
+    @JvmStatic
+    fun writeStatusWidthPx(context: Context, width: Int) {
+        Settings.Secure.putIntForUser(
+            context.contentResolver,
+            STATUS_WIDTH_PX,
+            width,
+            UserHandle.USER_CURRENT,
+        )
+    }
 
     private fun read(context: Context, name: String, default: Int): Boolean =
         Settings.Secure.getIntForUser(
