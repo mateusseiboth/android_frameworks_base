@@ -102,6 +102,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private final boolean mIsSingleBar;
     // The single bar's width in pixels, measured from its contents (0 until the first layout).
     private int mContentWidth;
+    // Classic layout: where the taskbar's 3 buttons begin, counted from the screen's right edge.
+    private int mNavWidthPx;
     // Whether the taskbar, which this window sits on in the single bar, is hidden.
     private boolean mTaskbarHidden;
 
@@ -288,12 +290,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         lp.privateFlags |= PRIVATE_FLAG_COLOR_SPACE_AGNOSTIC;
         lp.token = new Binder();
         lp.gravity = mIsSingleBar ? Gravity.BOTTOM | Gravity.END : Gravity.TOP;
-        if (PcBarSettings.isClassicBar(mContext)) {
-            // The classic layout keeps the taskbar's 3 buttons at the right end: this window sits
-            // before them, at an end gravity's distance from the screen's edge.
-            lp.x = Math.round(PcBarSettings.CLASSIC_NAV_RESERVE_DP
-                    * mContext.getResources().getDisplayMetrics().density);
-        }
+        lp.x = mNavWidthPx;
         lp.setFitInsetsTypes(0 /* types */);
         String titleSuffix =
                 mDisplayId == Display.DEFAULT_DISPLAY ? "" : "(displayId=" + mDisplayId + ")";
@@ -436,10 +433,14 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         PcSingleBar.setContentWidthListener(mStatusBarWindowView, width -> {
             if (width > 0 && width != mContentWidth) {
                 mContentWidth = width;
+                if (PcBarSettings.isClassicBar(mContext)) {
+                    PcBarSettings.writeStatusWidthPx(mContext, width);
+                }
                 apply(mCurrentState);
             }
             return kotlin.Unit.INSTANCE;
         });
+        observeNavWidth();
         // The taskbar hides for a fullscreen app: this half of the bar goes with it, out of sight
         // and out of the way of the app's touches.
         PcSingleBar.addTaskbarHiddenListener(hidden -> {
@@ -448,6 +449,44 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             apply(mCurrentState);
             return kotlin.Unit.INSTANCE;
         });
+    }
+
+    /**
+     * The classic layout sits before the taskbar's 3 buttons: the taskbar says how wide they are
+     * (PcBarSettings.NAV_WIDTH_PX) and this window moves to where they begin.
+     */
+    private void observeNavWidth() {
+        if (!PcBarSettings.isClassicBar(mContext)) {
+            return;
+        }
+        mNavWidthPx = PcBarSettings.readNavWidthPx(mContext);
+        mContext.getContentResolver().registerContentObserver(
+                android.provider.Settings.System.getUriFor(PcBarSettings.NAV_WIDTH_PX),
+                false,
+                new android.database.ContentObserver(new android.os.Handler(
+                        android.os.Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        int width = PcBarSettings.readNavWidthPx(mContext);
+                        if (width == mNavWidthPx) {
+                            return;
+                        }
+                        mNavWidthPx = width;
+                        apply(mCurrentState);
+                    }
+                },
+                android.os.UserHandle.USER_ALL);
+    }
+
+    private void applyNavOffset(State state) {
+        if (!mIsSingleBar) {
+            return;
+        }
+        int x = state.mIsLaunchAnimationRunning ? 0 : mNavWidthPx;
+        mLpChanged.x = x;
+        for (int rot = Surface.ROTATION_0; rot <= Surface.ROTATION_270; rot++) {
+            mLpChanged.paramsForRotation[rot].x = x;
+        }
     }
 
     private void applyTaskbarHidden() {
@@ -522,6 +561,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         applyForceStatusBarVisibleFlag(state);
         applyHeight(state);
         applyWidth(state);
+        applyNavOffset(state);
         applyTaskbarHidden();
         if (mLp != null && mLp.copyFrom(mLpChanged) != 0) {
             mWindowManager.updateViewLayout(mStatusBarWindowView, mLp);
