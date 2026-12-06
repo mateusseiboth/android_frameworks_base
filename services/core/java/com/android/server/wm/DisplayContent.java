@@ -2930,7 +2930,8 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
             InputDevice device = devices[i];
             // Ignore virtual input device, and a disabled one (a PC's tablet mode disables the
             // built-in keyboard): with no keyboard left, the on-screen keyboard has to show.
-            if (device.isVirtual() || !device.isEnabled()) {
+            if (device.isVirtual() || !device.isEnabled()
+                    || mWmService.mInputManager.isHiddenByPcTabletMode(device.getId())) {
                 continue;
             }
 

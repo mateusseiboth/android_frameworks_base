@@ -32,15 +32,19 @@ import android.os.Looper;
 import android.os.Parcel;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.util.ArraySet;
 import android.util.IndentingPrintWriter;
 import android.util.Slog;
 import android.util.SparseBooleanArray;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
 
 import com.android.internal.annotations.GuardedBy;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Tablet mode of a PC with a touchscreen ({@link InputSettings#PC_TABLET_MODE}): the built-in
@@ -49,6 +53,11 @@ import java.util.Objects;
  *
  * <p>Settings and the quick settings tile switch it on any PC with a touchscreen. On a 2-in-1 the
  * kernel's tablet mode switch turns it on when the screen folds back and off when it unfolds.
+ *
+ * <p>A built-in keyboard that also carries the tablet's buttons (the volume keys of a Chuwi UBook
+ * come through the i8042 keyboard) is not disabled: it stays on, hidden from apps, and only its
+ * volume, power, sleep and wake keys get through. Devices that are not keyboards (the power
+ * button, soc_button_array, gpio-keys, Intel HID buttons) are never touched.
  */
 final class PcTabletModeController implements InputManager.InputDeviceListener {
 
@@ -59,21 +68,34 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     // with a switch that has not moved since is kept.
     private static final String SETTING_LAST_SWITCH = "pc_tablet_mode_switch";
 
+    // The keys of a built-in keyboard that stay alive in tablet mode: the tablet's hardware buttons.
+    private static final Set<Integer> BUTTON_KEYS = new ArraySet<>(List.of(
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
+            KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_SLEEP, KeyEvent.KEYCODE_WAKEUP));
+    private static final int[] BUTTON_KEY_CODES = {KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE};
+
     private final Context mContext;
     private final Handler mHandler;
     private final NativeInputManagerService mNative;
+    private final Runnable mOnKeyFilterChanged;
 
     // Written on the handler, read by binder threads that filter what apps see.
     private final Object mLock = new Object();
     @GuardedBy("mLock")
     private final SparseBooleanArray mHiddenDeviceIds = new SparseBooleanArray();
+    // The hidden devices that stay enabled for their buttons, with every other key dropped.
+    @GuardedBy("mLock")
+    private final SparseBooleanArray mKeyFilteredDeviceIds = new SparseBooleanArray();
 
     private InputManager mInputManager;
     private boolean mSystemReady;
     private volatile boolean mOn;
 
     PcTabletModeController(@NonNull Context context, @NonNull Looper looper,
-            @NonNull NativeInputManagerService nativeService) {
+            @NonNull NativeInputManagerService nativeService,
+            @NonNull Runnable onKeyFilterChanged) {
+        mOnKeyFilterChanged = onKeyFilterChanged;
         mContext = context;
         mHandler = new Handler(looper);
         mNative = nativeService;
@@ -123,6 +145,19 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     boolean isHiddenFromApps(int deviceId) {
         synchronized (mLock) {
             return mHiddenDeviceIds.get(deviceId);
+        }
+    }
+
+    /**
+     * Whether the key comes from a built-in keyboard kept on only for its buttons and is not one
+     * of them. Any thread (the input reader's).
+     */
+    boolean isKeyDropped(@NonNull KeyEvent event) {
+        if (!mOn || BUTTON_KEYS.contains(event.getKeyCode())) {
+            return false;
+        }
+        synchronized (mLock) {
+            return mKeyFilteredDeviceIds.get(event.getDeviceId());
         }
     }
 
@@ -186,6 +221,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     public void onInputDeviceRemoved(int deviceId) {
         synchronized (mLock) {
             mHiddenDeviceIds.delete(deviceId);
+            mKeyFilteredDeviceIds.delete(deviceId);
         }
         update();
     }
@@ -232,11 +268,30 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
                 || device.supportsSource(InputDevice.SOURCE_TOUCHPAD);
     }
 
+    /** A keyboard that carries the volume keys: its buttons must outlive tablet mode. */
+    private boolean hasButtonKeys(@NonNull InputDevice device) {
+        if (!device.isFullKeyboard()) {
+            return false;
+        }
+        final boolean[] exists = new boolean[BUTTON_KEY_CODES.length];
+        mNative.hasKeys(device.getId(), InputDevice.SOURCE_KEYBOARD, BUTTON_KEY_CODES, exists);
+        for (boolean found : exists) {
+            if (found) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void setHidden(int deviceId, boolean hidden) {
+        final InputDevice device = mInputManager.getInputDevice(deviceId);
+        final boolean keepEnabled = hidden && device != null && hasButtonKeys(device);
+        final boolean wasKeyFiltered;
         synchronized (mLock) {
             if (mHiddenDeviceIds.get(deviceId) == hidden) {
                 return;
             }
+            wasKeyFiltered = mKeyFilteredDeviceIds.get(deviceId);
             // Before the device is disabled: the device change that follows must already leave
             // it out of what apps see, and bring it back once it is enabled again.
             if (hidden) {
@@ -244,6 +299,19 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
             } else {
                 mHiddenDeviceIds.delete(deviceId);
             }
+            if (keepEnabled) {
+                mKeyFilteredDeviceIds.put(deviceId, true);
+            } else {
+                mKeyFilteredDeviceIds.delete(deviceId);
+            }
+        }
+        if (keepEnabled || wasKeyFiltered) {
+            Slog.i(TAG, (hidden ? "Filtering keys of " : "Unfiltering keys of ")
+                    + "input device " + deviceId);
+            // The device stays enabled, so no device change follows: the window manager has to
+            // count keyboards again by itself.
+            mOnKeyFilterChanged.run();
+            return;
         }
         Slog.i(TAG, (hidden ? "Disabling " : "Enabling ") + "input device " + deviceId);
         if (hidden) {
@@ -258,6 +326,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         ipw.increaseIndent();
         synchronized (mLock) {
             ipw.println("hiddenDeviceIds=" + mHiddenDeviceIds);
+            ipw.println("keyFilteredDeviceIds=" + mKeyFilteredDeviceIds);
         }
         ipw.decreaseIndent();
     }

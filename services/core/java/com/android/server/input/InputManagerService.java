@@ -589,7 +589,7 @@ public class InputManagerService extends IInputManager.Stub
         mKeyboardLedController = new KeyboardLedController(mContext, injector.getLooper(),
                 mNative);
         mPcTabletModeController = new PcTabletModeController(mContext, injector.getLooper(),
-                mNative);
+                mNative, this::notifyPcTabletModeKeyFilterChanged);
         mVirtualInputDeviceController = new VirtualInputDeviceController(
                 mContext, mContext.getMainThreadHandler(), this);
         mModifierKeyRemapper = new ModifierKeyRemapper(mContext, mNative, mDataStore,
@@ -2878,10 +2878,28 @@ public class InputManagerService extends IInputManager.Stub
         }
     }
 
+    // A built-in keyboard kept on in tablet mode for its volume keys does not change as a device,
+    // yet it no longer counts as a keyboard.
+    private void notifyPcTabletModeKeyFilterChanged() {
+        mHandler.post(() -> {
+            if (mWindowManagerCallbacks != null) {
+                mWindowManagerCallbacks.notifyConfigurationChanged();
+            }
+        });
+    }
+
+    /** Whether a PC's tablet mode has the device off or reduced to its buttons. Any thread. */
+    public boolean isHiddenByPcTabletMode(int deviceId) {
+        return mPcTabletModeController.isHiddenFromApps(deviceId);
+    }
+
     // Native callback.
     @SuppressWarnings("unused")
     @VisibleForTesting
     public int interceptKeyBeforeQueueing(KeyEvent event, int policyFlags) {
+        if (mPcTabletModeController.isKeyDropped(event)) {
+            return 0;
+        }
         notifyKeyActivityListeners(event);
         synchronized (mFocusEventDebugViewLock) {
             if (mFocusEventDebugView != null) {
