@@ -32,7 +32,7 @@ import javax.inject.Inject
 
 /**
  * The status bar window and the shade are built once for the layout in use. When the user changes
- * the single bar setting, SystemUI ends its process and the system starts it again with the new
+ * the single bar setting or its classic layout, SystemUI ends its process and the system starts it again with the new
  * layout. The same when another user, with another value, takes the screen: SystemUI starts on the
  * login screen (headless system user), before the person whose setting counts signs in. After the
  * restart it starts with that person's value, so it does not loop.
@@ -48,30 +48,35 @@ constructor(
 ) : CoreStartable {
 
     override fun start() {
-        val startedWith = PcSingleBar.isEnabled(context)
+        val startedWith = layout()
         val observer =
             object : ContentObserver(handler) {
                 override fun onChange(selfChange: Boolean) {
-                    if (PcSingleBar.isEnabled(context) == startedWith) return
+                    if (layout() == startedWith) return
                     Process.killProcess(Process.myPid())
                 }
             }
-        context.contentResolver.registerContentObserver(
-            Settings.Secure.getUriFor(PcSingleBar.SETTING),
-            false,
-            observer,
-            UserHandle.USER_ALL,
-        )
+        listOf(PcSingleBar.SETTING, PcBarSettings.CLASSIC_BAR).forEach {
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(it),
+                false,
+                observer,
+                UserHandle.USER_ALL,
+            )
+        }
         // UserTracker keeps its callbacks weakly: this one lives in a field.
         userCallback =
             object : UserTracker.Callback {
                 override fun onUserChanged(newUser: Int, userContext: Context) {
-                    if (PcSingleBar.isEnabled(context) == startedWith) return
+                    if (layout() == startedWith) return
                     Process.killProcess(Process.myPid())
                 }
             }
         userTracker.addCallback(userCallback!!, mainExecutor)
     }
+
+    /** The two options that shape the bar's window: the single bar and its classic layout. */
+    private fun layout() = PcSingleBar.isEnabled(context) to PcBarSettings.isClassicBar(context)
 
     private var userCallback: UserTracker.Callback? = null
 }

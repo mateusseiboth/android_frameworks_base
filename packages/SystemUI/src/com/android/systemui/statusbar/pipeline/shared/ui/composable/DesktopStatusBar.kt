@@ -318,18 +318,18 @@ private fun SingleBarStatusBar(
         // The wrapper row keeps ElementSpacing off the chips, they allocate it to their touch
         // targets (see DesktopStatusBar).
         Row {
-            NotificationsChip(viewModel = viewModel)
-
             NetworkTrafficChip(areaDark = viewModel.barAreaDark())
 
             LinuxTrayChips(tray = viewModel.linuxTray, areaDark = viewModel.barAreaDark())
 
             ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
 
+            // One button for the notifications and the status icons, like Windows 11.
             QuickSettingsChip(
                 viewModel = viewModel,
                 statusBarIconController = statusBarIconController,
                 iconManagerFactory = iconManagerFactory,
+                isMergedWithNotifications = true,
             )
         }
 
@@ -585,9 +585,13 @@ private fun QuickSettingsChip(
     statusBarIconController: StatusBarIconController,
     iconManagerFactory: TintedIconManager.Factory,
     modifier: Modifier = Modifier,
+    isMergedWithNotifications: Boolean = false,
 ) {
+    val isHighlighted =
+        viewModel.isQuickSettingsChipHighlighted ||
+            (isMergedWithNotifications && viewModel.isNotificationsChipHighlighted)
     val chipHighlightModel =
-        if (viewModel.isQuickSettingsChipHighlighted) {
+        if (isHighlighted) {
             ChipHighlightModel.Strong
         } else {
             ChipHighlightModel.Transparent
@@ -608,7 +612,9 @@ private fun QuickSettingsChip(
         ShadeHighlightChip(
             modifier =
                 modifier.height(DesktopStatusBar.Dimensions.ChipHeight).sysuiResTag("statusIcons"),
-            onClick = viewModel::onQuickSettingsChipClicked,
+            onClick =
+                if (isMergedWithNotifications) viewModel::onMergedShadeChipClicked
+                else viewModel::onQuickSettingsChipClicked,
             clickTargetModifier =
                 Modifier.fillMaxHeight()
                     .padding(
@@ -627,6 +633,15 @@ private fun QuickSettingsChip(
                 ),
             isClickable = viewModel.isQuickSettingsChipClickable,
         ) {
+            if (isMergedWithNotifications) {
+                // The bell, with the unread dot, is the notifications' part of the button.
+                NotificationBell(
+                    isMarked = viewModel.hasStatusBarNotifications,
+                    tint = tint,
+                    chipHighlightModel = chipHighlightModel,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
             if (SystemStatusIconsInCompose.isEnabled) {
                 SystemStatusIcons(
                     viewModelFactory = viewModel.systemStatusIconsViewModelFactory,

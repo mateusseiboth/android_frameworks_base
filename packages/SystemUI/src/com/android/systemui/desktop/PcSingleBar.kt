@@ -21,6 +21,9 @@ import android.graphics.RectF
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import java.util.WeakHashMap
 
 /**
@@ -65,6 +68,12 @@ object PcSingleBar {
      */
     @JvmStatic
     var notificationsChipStartPx = Float.NaN
+
+    /**
+     * Height of the quick settings panel while it is open, in pixels, or 0. The single bar opens
+     * the notifications above it, in the same column.
+     */
+    var quickSettingsPanelHeightPx by mutableFloatStateOf(0f)
 
     private val taskbarHiddenListeners = mutableListOf<(Boolean) -> Unit>()
 
