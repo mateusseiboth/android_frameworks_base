@@ -33,6 +33,7 @@ import com.android.compose.animation.scene.SceneKey
 import com.android.systemui.brightness.domain.interactor.BrightnessMirrorShowingInteractor
 import com.android.systemui.common.ui.ConfigurationState
 import com.android.systemui.common.ui.domain.interactor.ConfigurationInteractor
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.dump.DumpManager
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.lifecycle.ExclusiveActivatable
@@ -349,7 +350,11 @@ constructor(
             shadeModeInteractor.shadeMode
                 .flatMapLatest { shadeMode ->
                     when (shadeMode) {
-                        ShadeMode.Dual -> shadeInteractor.qsExpansion
+                        // The single bar opens the quick settings beside the notifications, not
+                        // over them: nothing to blur out.
+                        ShadeMode.Dual ->
+                            if (PcSingleBar.isEnabled(context)) flowOf(0f)
+                            else shadeInteractor.qsExpansion
                         else -> flowOf(0f)
                     }
                 }
