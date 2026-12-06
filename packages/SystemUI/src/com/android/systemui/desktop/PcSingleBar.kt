@@ -70,6 +70,19 @@ object PcSingleBar {
     var notificationsChipStartPx = Float.NaN
 
     /**
+     * Left edge, in pixels, of the notifications panel that opens above the bell, or null while the
+     * bell was not laid out. The panel keeps [paddingPx] from the screen edges and stays on the
+     * screen. The notification stack, a legacy view, is placed with the same number, so it never
+     * sits at another side than its panel.
+     */
+    @JvmStatic
+    fun findNotificationsPanelStartPx(screenWidthPx: Int, panelWidthPx: Int, paddingPx: Int): Int? {
+        if (notificationsChipStartPx.isNaN()) return null
+        val room = (screenWidthPx - panelWidthPx - paddingPx * 2).coerceAtLeast(0)
+        return paddingPx + notificationsChipStartPx.toInt().coerceIn(0, room)
+    }
+
+    /**
      * Height of the quick settings panel while it is open, in pixels, or 0. The single bar opens
      * the notifications above it, in the same column.
      */
