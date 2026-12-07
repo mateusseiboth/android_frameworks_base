@@ -4654,6 +4654,10 @@ public class InputManagerService extends IInputManager.Stub
         mPointerIconCache.setPointerStrokeStyle(strokeStyle);
     }
 
+    void setPcPointerStyle(int style) {
+        mPointerIconCache.setPcPointerStyle(style);
+    }
+
     void setPointerScale(float scale) {
         mPointerIconCache.setPointerScale(scale);
     }

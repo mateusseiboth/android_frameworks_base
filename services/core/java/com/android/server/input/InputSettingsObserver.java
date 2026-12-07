@@ -48,6 +48,8 @@ class InputSettingsObserver extends ContentObserver {
 
     /** Feature flag name for the deep press feature */
     private static final String DEEP_PRESS_ENABLED = "deep_press_enabled";
+    /** Settings.Secure of the PC: 0 default, 1 default white, 2 tailed, 3 tailed white. */
+    private static final String PC_POINTER_STYLE = "pc_pointer_style";
 
     private final Context mContext;
     private final Handler mHandler;
@@ -131,6 +133,8 @@ class InputSettingsObserver extends ContentObserver {
                         (reason) -> updatePointerFillStyleFromSettings()),
                 Map.entry(Settings.System.getUriFor(Settings.System.POINTER_STROKE_STYLE),
                         (reason) -> updatePointerStrokeStyleFromSettings()),
+                Map.entry(Settings.Secure.getUriFor(PC_POINTER_STYLE),
+                        (reason) -> updatePcPointerStyleFromSettings()),
                 Map.entry(Settings.System.getUriFor(Settings.System.POINTER_SCALE),
                         (reason) -> updatePointerScaleFromSettings()),
                 Map.entry(Settings.System.getUriFor(
@@ -383,6 +387,11 @@ class InputSettingsObserver extends ContentObserver {
                 POINTER_ICON_VECTOR_STYLE_STROKE_WHITE,
                 UserHandle.USER_CURRENT);
         mService.setPointerStrokeStyle(pointerStrokeStyle);
+    }
+
+    private void updatePcPointerStyleFromSettings() {
+        mService.setPcPointerStyle(Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                PC_POINTER_STYLE, 0, UserHandle.USER_CURRENT));
     }
 
     private void updatePointerScaleFromSettings() {

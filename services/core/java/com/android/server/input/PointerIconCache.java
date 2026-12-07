@@ -47,6 +47,11 @@ import java.util.Objects;
 final class PointerIconCache {
     private static final String TAG = PointerIconCache.class.getSimpleName();
 
+    private static final int PC_POINTER_STYLE_DEFAULT_WHITE = 1;
+    private static final int PC_POINTER_STYLE_TAILED = 2;
+    private static final int PC_POINTER_STYLE_TAILED_WHITE = 3;
+    private static final int PC_POINTER_STYLE_DEFAULT = 0;
+
     private final Context mContext;
 
     // Do not hold the lock when calling into native code.
@@ -70,6 +75,10 @@ final class PointerIconCache {
     @GuardedBy("mLoadedPointerIconsByDisplayAndType")
     private @PointerIcon.PointerIconVectorStyleStroke int mPointerIconStrokeStyle =
             POINTER_ICON_VECTOR_STYLE_STROKE_WHITE;
+    // The PC's pointer style (Settings.Secure pc_pointer_style): 0 default, 1 default white,
+    // 2 tailed, 3 tailed white.
+    @GuardedBy("mLoadedPointerIconsByDisplayAndType")
+    private int mPcPointerStyle = PC_POINTER_STYLE_DEFAULT;
     @GuardedBy("mLoadedPointerIconsByDisplayAndType")
     private float mPointerIconScale = DEFAULT_POINTER_SCALE;
     // Note that android doesn't have SparseFloatArray, so this falls back to use double instead.
@@ -142,6 +151,11 @@ final class PointerIconCache {
         mUiThreadHandler.post(() -> handleSetPointerStrokeStyle(strokeStyle));
     }
 
+    /** Set the PC's pointer style: default, default white, tailed or tailed white. */
+    public void setPcPointerStyle(int style) {
+        mUiThreadHandler.post(() -> handleSetPcPointerStyle(style));
+    }
+
     /** Set the scale for vector pointer icons. */
     public void setPointerScale(float scale) {
         mUiThreadHandler.post(() -> handleSetPointerScale(scale));
@@ -173,14 +187,35 @@ final class PointerIconCache {
                         /* force= */ true);
                 theme.applyStyle(PointerIcon.vectorStrokeStyleToResource(mPointerIconStrokeStyle),
                         /* force= */ true);
+                // The white pointers only replace the default colors, so the accessibility
+                // colors the person picked still win.
+                if (isPcWhiteLocked()
+                        && mPointerIconFillStyle == POINTER_ICON_VECTOR_STYLE_FILL_BLACK
+                        && mPointerIconStrokeStyle == POINTER_ICON_VECTOR_STYLE_STROKE_WHITE) {
+                    theme.applyStyle(
+                            com.android.internal.R.style.PointerIconVectorStylePcWhite,
+                            /* force= */ true);
+                }
                 final float scale = mPointerIconScale
                         * (float) mAccessibilityScaleFactorPerDisplay.get(displayId, 1f);
                 icon = PointerIcon.getLoadedSystemIcon(new ContextThemeWrapper(context, theme),
-                        type, mUseLargePointerIcons, scale);
+                        type, mUseLargePointerIcons, scale, isPcTailedLocked());
                 iconsByType.put(type, icon);
             }
             return Objects.requireNonNull(icon);
         }
+    }
+
+    @GuardedBy("mLoadedPointerIconsByDisplayAndType")
+    private boolean isPcWhiteLocked() {
+        return mPcPointerStyle == PC_POINTER_STYLE_DEFAULT_WHITE
+                || mPcPointerStyle == PC_POINTER_STYLE_TAILED_WHITE;
+    }
+
+    @GuardedBy("mLoadedPointerIconsByDisplayAndType")
+    private boolean isPcTailedLocked() {
+        return mPcPointerStyle == PC_POINTER_STYLE_TAILED
+                || mPcPointerStyle == PC_POINTER_STYLE_TAILED_WHITE;
     }
 
     @GuardedBy("mLoadedPointerIconsByDisplayAndType")
@@ -262,6 +297,19 @@ final class PointerIconCache {
                 return;
             }
             mPointerIconStrokeStyle = strokeStyle;
+            // Clear all cached icons on all displays.
+            mLoadedPointerIconsByDisplayAndType.clear();
+        }
+        mNative.reloadPointerIcons();
+    }
+
+    @android.annotation.UiThread
+    private void handleSetPcPointerStyle(int style) {
+        synchronized (mLoadedPointerIconsByDisplayAndType) {
+            if (mPcPointerStyle == style) {
+                return;
+            }
+            mPcPointerStyle = style;
             // Clear all cached icons on all displays.
             mLoadedPointerIconsByDisplayAndType.clear();
         }

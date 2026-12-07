@@ -280,6 +280,17 @@ public final class PointerIcon implements Parcelable {
      */
     public static @NonNull PointerIcon getLoadedSystemIcon(@NonNull Context context, int type,
             boolean useLargeIcons, float pointerScale) {
+        return getLoadedSystemIcon(context, type, useLargeIcons, pointerScale,
+                /* tailedArrow= */ false);
+    }
+
+    /**
+     * Get a system icon with its resources loaded, with the arrow that has a tail when asked
+     * (the vector pointers only).
+     * @hide
+     */
+    public static @NonNull PointerIcon getLoadedSystemIcon(@NonNull Context context, int type,
+            boolean useLargeIcons, float pointerScale, boolean tailedArrow) {
         if (type == TYPE_NOT_SPECIFIED) {
             throw new IllegalStateException("Cannot load icon for type TYPE_NOT_SPECIFIED");
         }
@@ -295,7 +306,9 @@ public final class PointerIcon implements Parcelable {
 
         final int defStyle;
         if (android.view.flags.Flags.enableVectorCursorA11ySettings()) {
-            defStyle = com.android.internal.R.style.VectorPointer;
+            defStyle = tailedArrow
+                    ? com.android.internal.R.style.VectorPointerTailed
+                    : com.android.internal.R.style.VectorPointer;
         } else {
             // TODO(b/346358375): Remove useLargeIcons and the legacy pointer styles when
             //  enableVectorCursorA11ySetting is rolled out.
@@ -317,7 +330,8 @@ public final class PointerIcon implements Parcelable {
             Log.w(TAG, "Missing theme resources for pointer icon type " + type);
             return type == TYPE_DEFAULT
                     ? getSystemIcon(TYPE_NULL)
-                    : getLoadedSystemIcon(context, TYPE_DEFAULT, useLargeIcons, pointerScale);
+                    : getLoadedSystemIcon(context, TYPE_DEFAULT, useLargeIcons, pointerScale,
+                            tailedArrow);
         }
 
         final PointerIcon icon = new PointerIcon(type);
