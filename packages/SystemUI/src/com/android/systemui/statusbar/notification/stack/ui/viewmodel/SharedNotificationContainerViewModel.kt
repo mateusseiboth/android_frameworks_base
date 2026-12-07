@@ -699,21 +699,29 @@ constructor(
                                 }
                             }
                         Dual ->
-                            headsUpNotificationInteractor
-                                .get()
-                                .isHeadsUpOrAnimatingAway
-                                .transformLatestConflated { isHeadsUpOrAnimatingAway ->
-                                    if (isHeadsUpOrAnimatingAway) {
-                                        // Ensure HUNs will be visible in QS shade (at least
-                                        // while unlocked)
-                                        emit(1f)
-                                    } else {
-                                        // On a narrow screen, the QS shade overlaps with
-                                        // lockscreen notifications. Fade them out as the QS
-                                        // shade expands.
-                                        emitAll(shadeInteractor.qsExpansion.map { 1f - it })
+                            if (context.resources.configuration.smallestScreenWidthDp >= 600) {
+                                // A wide screen (a PC's) shows Quick Settings beside or under the
+                                // notifications, never over them, and the desktop opens both at
+                                // once: fading the notifications as Quick Settings expands would
+                                // leave an empty panel.
+                                flowOf(1f)
+                            } else {
+                                headsUpNotificationInteractor
+                                    .get()
+                                    .isHeadsUpOrAnimatingAway
+                                    .transformLatestConflated { isHeadsUpOrAnimatingAway ->
+                                        if (isHeadsUpOrAnimatingAway) {
+                                            // Ensure HUNs will be visible in QS shade (at least
+                                            // while unlocked)
+                                            emit(1f)
+                                        } else {
+                                            // On a narrow screen, the QS shade overlaps with
+                                            // lockscreen notifications. Fade them out as the QS
+                                            // shade expands.
+                                            emitAll(shadeInteractor.qsExpansion.map { 1f - it })
+                                        }
                                     }
-                                }
+                            }
                     }
                 }
             } else {
