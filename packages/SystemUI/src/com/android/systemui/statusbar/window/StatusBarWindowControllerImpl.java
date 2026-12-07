@@ -41,6 +41,7 @@ import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.IWindowManager;
 import android.view.InsetsFrameProvider;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
@@ -77,6 +78,10 @@ import java.util.Optional;
 public class StatusBarWindowControllerImpl implements StatusBarWindowController {
     private static final String TAG = "StatusBarWindowController";
     private static final boolean DEBUG = false;
+    // Auto hide: height of the strip that stays at the screen edge, and how long a shown bar stays.
+    private static final float EDGE_DP = 4f;
+    private static final long HIDE_DELAY_MS = 700;
+    private static final long TOUCH_HIDE_DELAY_MS = 3000;
 
     private final Context mContext;
     private final WindowManager mWindowManager;
@@ -106,6 +111,15 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private int mNavWidthPx;
     // Whether the taskbar, which this window sits on in the single bar, is hidden.
     private boolean mTaskbarHidden;
+    // Auto hide of the bars (Settings.Secure pc_bar_autohide). In the two bars layout this window
+    // is the top bar: it is a thin strip at the screen's top edge until the pointer reaches it,
+    // and it provides no inset either way.
+    private final boolean mIsAutoHide;
+    private boolean mTopRevealed;
+    private final int mEdgeHeight;
+    private final android.os.Handler mHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable mHideTop = () -> setTopRevealed(false);
 
     private final ConfigurationController.ConfigurationListener mConfigurationListener =
             new ConfigurationController.ConfigurationListener() {
@@ -129,6 +143,9 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             MultiDisplayStatusBarLogger multiDisplayLogger) {
         mContext = context;
         mIsSingleBar = PcSingleBar.isEnabled(context);
+        mIsAutoHide = PcBarSettings.isAutoHide(context);
+        mEdgeHeight = Math.max(2, Math.round(
+                EDGE_DP * context.getResources().getDisplayMetrics().density));
         mDisplayId = displayId;
         mWindowManager = windowManager;
         mStatusBarConfigurationController = statusBarConfigurationController;
@@ -141,6 +158,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 R.id.status_bar_launch_animation_container);
         mLpChanged = new WindowManager.LayoutParams();
         fitSingleBarToContent();
+        followPointerAtTopEdge();
 
         if (mBarHeight < 0) {
             mBarHeight = getConfiguredBarHeight();
@@ -278,7 +296,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 mIsSingleBar
                         ? WindowManager.LayoutParams.WRAP_CONTENT
                         : WindowManager.LayoutParams.MATCH_PARENT,
-                height,
+                visibleHeight(height),
                 // The single bar sits on the taskbar, a navigation bar window: a status bar window
                 // is in a lower layer, behind it, and the taskbar would take its touches.
                 mIsSingleBar
@@ -305,7 +323,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             gestureInsetsProvider.setMinimalInsetsSizeInDisplayCutoutSafe(
                     Insets.of(0, safeTouchRegionHeight, 0, 0));
         }
-        if (mIsSingleBar) {
+        if (mIsSingleBar || mIsAutoHide) {
             // No status bar inset, not even an empty one: whoever controls it would hide this
             // window's surface with it, and an empty inset has no animation to show it again. The
             // window hides with the taskbar instead (PcSingleBarTaskbarStartable).
@@ -489,6 +507,67 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         }
     }
 
+    private boolean isAutoHideTopBar() {
+        return mIsAutoHide && !mIsSingleBar;
+    }
+
+    /** The top bar's height: only the edge strip while it is hidden by the auto hide. */
+    private int visibleHeight(int barHeight) {
+        return isAutoHideTopBar() && !mTopRevealed ? mEdgeHeight : barHeight;
+    }
+
+    /**
+     * Auto hide of the top bar: the pointer reaching the edge strip (or a touch on it) shows the
+     * bar, drawn over the apps, and it hides again a moment after the pointer leaves it.
+     */
+    private void followPointerAtTopEdge() {
+        if (!isAutoHideTopBar()) {
+            return;
+        }
+        mStatusBarWindowView.setOnHoverListener((view, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_HOVER_ENTER:
+                case MotionEvent.ACTION_HOVER_MOVE:
+                    setTopRevealed(true);
+                    mHandler.removeCallbacks(mHideTop);
+                    break;
+                case MotionEvent.ACTION_HOVER_EXIT:
+                    // Moving onto a child also exits the window's own view: only leaving counts.
+                    if (event.getX() >= 0 && event.getX() < view.getWidth()
+                            && event.getY() >= 0 && event.getY() < view.getHeight()) {
+                        break;
+                    }
+                    mHandler.removeCallbacks(mHideTop);
+                    mHandler.postDelayed(mHideTop, HIDE_DELAY_MS);
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+        mStatusBarWindowView.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                setTopRevealed(true);
+                mHandler.removeCallbacks(mHideTop);
+                mHandler.postDelayed(mHideTop, TOUCH_HIDE_DELAY_MS);
+            }
+            return false;
+        });
+    }
+
+    private void setTopRevealed(boolean revealed) {
+        // A launch animation or an open shade has the window at full height: it hides afterwards.
+        if (!revealed && mCurrentState.mIsLaunchAnimationRunning) {
+            mHandler.postDelayed(mHideTop, HIDE_DELAY_MS);
+            return;
+        }
+        if (revealed == mTopRevealed) {
+            return;
+        }
+        mTopRevealed = revealed;
+        apply(mCurrentState);
+    }
+
     private void applyTaskbarHidden() {
         if (!mIsSingleBar) {
             return;
@@ -521,11 +600,13 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
 
     private void applyHeight(State state) {
         mLpChanged.height =
-                state.mIsLaunchAnimationRunning ? ViewGroup.LayoutParams.MATCH_PARENT : mBarHeight;
+                state.mIsLaunchAnimationRunning
+                        ? ViewGroup.LayoutParams.MATCH_PARENT : visibleHeight(mBarHeight);
         for (int rot = Surface.ROTATION_0; rot <= Surface.ROTATION_270; rot++) {
             int height = getConfiguredBarHeightForRotation(rot);
             mLpChanged.paramsForRotation[rot].height =
-                    state.mIsLaunchAnimationRunning ? ViewGroup.LayoutParams.MATCH_PARENT : height;
+                    state.mIsLaunchAnimationRunning
+                            ? ViewGroup.LayoutParams.MATCH_PARENT : visibleHeight(height);
             // The status bar height could change at runtime if one display has a cutout while
             // another doesn't (like some foldables). It could also change when using debug cutouts.
             // So, we need to re-fetch the height and re-apply it to the insets each time to avoid
@@ -551,7 +632,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      * re-drawing this window and other windows. This method provides the correct insets.
      */
     private Insets getInsets(int height) {
-        return mIsSingleBar ? Insets.NONE : Insets.of(0, height, 0, 0);
+        return mIsSingleBar || mIsAutoHide ? Insets.NONE : Insets.of(0, height, 0, 0);
     }
 
     private void apply(State state) {

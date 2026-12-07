@@ -32,7 +32,7 @@ import javax.inject.Inject
 
 /**
  * The status bar window and the shade are built once for the layout in use. When the user changes
- * the single bar setting or its classic layout, SystemUI ends its process and the system starts it again with the new
+ * the single bar setting, its classic layout or the auto hide, SystemUI ends its process and the system starts it again with the new
  * layout. The same when another user, with another value, takes the screen: SystemUI starts on the
  * login screen (headless system user), before the person whose setting counts signs in. After the
  * restart it starts with that person's value, so it does not loop.
@@ -56,7 +56,7 @@ constructor(
                     Process.killProcess(Process.myPid())
                 }
             }
-        listOf(PcSingleBar.SETTING, PcBarSettings.CLASSIC_BAR).forEach {
+        listOf(PcSingleBar.SETTING, PcBarSettings.CLASSIC_BAR, PcBarSettings.AUTO_HIDE).forEach {
             context.contentResolver.registerContentObserver(
                 Settings.Secure.getUriFor(it),
                 false,
@@ -75,8 +75,13 @@ constructor(
         userTracker.addCallback(userCallback!!, mainExecutor)
     }
 
-    /** The two options that shape the bar's window: the single bar and its classic layout. */
-    private fun layout() = PcSingleBar.isEnabled(context) to PcBarSettings.isClassicBar(context)
+    /** The options that shape the bar's window: the single bar, its classic layout and auto hide. */
+    private fun layout() =
+        Triple(
+            PcSingleBar.isEnabled(context),
+            PcBarSettings.isClassicBar(context),
+            PcBarSettings.isAutoHide(context),
+        )
 
     private var userCallback: UserTracker.Callback? = null
 }

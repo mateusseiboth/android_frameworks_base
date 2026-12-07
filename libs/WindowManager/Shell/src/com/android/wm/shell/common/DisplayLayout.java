@@ -92,6 +92,8 @@ public class DisplayLayout {
     private boolean mHasStatusBar = false;
     private int mNavBarFrameHeight = 0;
     private int mTaskbarFrameHeight = 0;
+    // A PC's bars auto hide (Settings.Secure pc_bar_autohide): they reserve no space.
+    private boolean mPcBarAutoHide = false;
     private int mCaptionBarHeight = 0;
     private boolean mAllowSeamlessRotationDespiteNavBarMoving = false;
     private boolean mNavigationBarCanMove = false;
@@ -205,8 +207,19 @@ public class DisplayLayout {
         final int displayId = rawDisplay.getDisplayId();
         DisplayInfo info = new DisplayInfo();
         rawDisplay.getDisplayInfo(info);
+        mPcBarAutoHide = isPcBarAutoHide(context);
         init(info, context.getResources(), hasNavigationBar(info, context, displayId),
-                hasStatusBar(displayId) && !isPcSingleBar(context));
+                hasStatusBar(displayId) && !isPcSingleBar(context) && !mPcBarAutoHide);
+    }
+
+    /**
+     * Auto hide of a PC's bars (Settings.Secure pc_bar_autohide): the bars draw over the apps and
+     * reserve nothing, so the desktop's maximize bounds must not leave the taskbar's height out
+     * either. SystemUI, which hosts the shell, restarts when the setting changes.
+     */
+    private static boolean isPcBarAutoHide(Context context) {
+        return Settings.Secure.getIntForUser(context.getContentResolver(), "pc_bar_autohide", 0,
+                UserHandle.USER_CURRENT) != 0;
     }
 
     /**
@@ -239,6 +252,7 @@ public class DisplayLayout {
         mReverseDefaultRotation = dl.mReverseDefaultRotation;
         mNavBarFrameHeight = dl.mNavBarFrameHeight;
         mTaskbarFrameHeight = dl.mTaskbarFrameHeight;
+        mPcBarAutoHide = dl.mPcBarAutoHide;
         mCaptionBarHeight = dl.mCaptionBarHeight;
         mNonDecorInsets.set(dl.mNonDecorInsets);
         mStableInsets.set(dl.mStableInsets);
@@ -281,7 +295,7 @@ public class DisplayLayout {
         }
         mNavBarFrameHeight = getNavigationBarFrameHeight(res, mWidth, mHeight, mRotation,
                 mInsetsState);
-        mTaskbarFrameHeight = SystemBarUtils.getTaskbarHeight(res);
+        mTaskbarFrameHeight = mPcBarAutoHide ? 0 : SystemBarUtils.getTaskbarHeight(res);
         mCaptionBarHeight = res.getDimensionPixelSize(
                 SystemBarUtils.getDesktopViewAppHeaderHeightId());
     }

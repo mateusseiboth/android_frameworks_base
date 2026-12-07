@@ -18,6 +18,11 @@ package com.android.systemui.desktop
 
 import android.app.StatusBarManager
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -42,6 +47,25 @@ constructor(
     override fun start() {
         if (!PcSingleBar.isEnabled(context)) return
         commandQueue.addCallback(this)
+        followAutoHide()
+    }
+
+    /**
+     * With auto hide on, the taskbar says through Settings.System when it is shown over the apps
+     * (PcBarSettings.BAR_REVEALED): this half of the bar shows and hides with it.
+     */
+    private fun followAutoHide() {
+        if (!PcBarSettings.isAutoHide(context)) return
+        val report = { PcSingleBar.reportAutoHidden(!PcBarSettings.isBarRevealed(context)) }
+        report()
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(PcBarSettings.BAR_REVEALED),
+            false,
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) = report()
+            },
+            UserHandle.USER_ALL,
+        )
     }
 
     override fun setWindowState(displayId: Int, window: Int, state: Int) {

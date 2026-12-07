@@ -90,7 +90,10 @@ object PcSingleBar {
 
     private val taskbarHiddenListeners = mutableListOf<(Boolean) -> Unit>()
 
-    /** Whether the window manager has the taskbar (the navigation bar window) hidden. */
+    private var isWindowHidden = false
+    private var isAutoHidden = false
+
+    /** Whether the taskbar is hidden: by the window manager, or by the bar's auto hide. */
     var isTaskbarHidden = false
         private set
 
@@ -106,8 +109,22 @@ object PcSingleBar {
         listener(isTaskbarHidden)
     }
 
+    /** The window manager's state of the taskbar's window. */
     @JvmStatic
     fun reportTaskbarHidden(hidden: Boolean) {
+        isWindowHidden = hidden
+        publishTaskbarHidden()
+    }
+
+    /** The auto hide of the bar: hidden until the pointer reaches the screen edge. */
+    @JvmStatic
+    fun reportAutoHidden(hidden: Boolean) {
+        isAutoHidden = hidden
+        publishTaskbarHidden()
+    }
+
+    private fun publishTaskbarHidden() {
+        val hidden = isWindowHidden || isAutoHidden
         if (hidden == isTaskbarHidden) return
         isTaskbarHidden = hidden
         taskbarHiddenListeners.forEach { it(hidden) }

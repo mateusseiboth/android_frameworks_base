@@ -43,6 +43,18 @@ object PcBarSettings {
     const val CLASSIC_BAR = "pc_classic_bar"
 
     /**
+     * Auto hide of the bars: the taskbar (and the top bar of the two bars layout) hide until the
+     * pointer reaches the screen edge, and reserve no space while hidden. Off when unset.
+     */
+    const val AUTO_HIDE = "pc_bar_autohide"
+
+    /**
+     * Settings.System, written by the launcher's taskbar while auto hide is on: 1 while the taskbar
+     * is shown over the apps, 0 while it is hidden. The status window of the single bar follows it.
+     */
+    const val BAR_REVEALED = "pc_bar_revealed"
+
+    /**
      * Settings.System, written by the launcher's taskbar: width in pixels of the 3 navigation
      * buttons with the space after them, measured where they are laid out. The classic layout puts
      * the status window right before them.
@@ -83,6 +95,17 @@ object PcBarSettings {
         ) != 0
 
     @JvmStatic fun isMediaChipEnabled(context: Context): Boolean = read(context, MEDIA_CHIP, 1)
+
+    @JvmStatic fun isAutoHide(context: Context): Boolean = read(context, AUTO_HIDE, 0)
+
+    @JvmStatic
+    fun isBarRevealed(context: Context): Boolean =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            BAR_REVEALED,
+            0,
+            UserHandle.USER_CURRENT,
+        ) != 0
 
     /** The classic layout is part of the single bar: without it the option does nothing. */
     @JvmStatic
