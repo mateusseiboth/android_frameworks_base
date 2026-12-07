@@ -6576,6 +6576,7 @@ final class ActivityRecord extends WindowToken {
         firstWindowDrawn = true;
         // stop tracking
         mSplashScreenStyleSolidColor = true;
+        if (task != null) task.onFirstWindowDrawn();
 
         if (mStartingWindow != null) {
             ProtoLog.v(WM_DEBUG_STARTING_WINDOW, "Finish starting %s"

@@ -3549,8 +3549,11 @@ class Task extends TaskFragment {
         info.leafTaskBoundsFromOptions = mLeafTaskBoundsFromOptions;
         final WindowState windowState = top != null
                 ? top.findMainWindow(/* includeStartingApp= */ false) : null;
+        // The desktop makes a window that hides its bars fill the screen (WM Shell, immersive).
+        // Until the task has drawn its first window, the request is not reported: the resize
+        // would reach the app before its surface exists and some apps exit (#191).
         info.requestedVisibleTypes =
-                windowState != null
+                windowState != null && (mHasDrawnFirstWindow || top.firstWindowDrawn)
                         ? windowState.getRequestedVisibleTypes()
                         : WindowInsets.Type.defaultVisible();
         AppCompatUtils.fillAppCompatTaskInfo(this, info, top);
@@ -6569,6 +6572,16 @@ class Task extends TaskFragment {
 
     private Rect getRawBounds() {
         return super.getBounds();
+    }
+
+    /** Whether an activity of this task has drawn its first window. Never goes back to false. */
+    private boolean mHasDrawnFirstWindow;
+
+    /** Called when an activity of the task draws its first window; reports the bars request. */
+    void onFirstWindowDrawn() {
+        if (mHasDrawnFirstWindow) return;
+        mHasDrawnFirstWindow = true;
+        dispatchTaskInfoChangedIfNeeded(true /* force */);
     }
 
     void dispatchTaskInfoChangedIfNeeded(boolean force) {
