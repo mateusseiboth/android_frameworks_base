@@ -107,8 +107,12 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private final boolean mIsSingleBar;
     // The single bar's width in pixels, measured from its contents (0 until the first layout).
     private int mContentWidth;
-    // Classic layout: where the taskbar's 3 buttons begin, counted from the screen's right edge.
+    // Where this window ends, counted from the screen's right edge: in the classic layout where the
+    // taskbar's 3 buttons begin, in the dock where its status area ends, else the floating bar's
+    // inset and padding.
     private int mNavWidthPx;
+    // The floating single bar and its dock sit this far above the screen's bottom edge.
+    private int mBottomGapPx;
     // Whether the taskbar, which this window sits on in the single bar, is hidden.
     private boolean mTaskbarHidden;
     // Auto hide of the bars (Settings.Secure pc_bar_autohide). In the two bars layout this window
@@ -309,6 +313,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         lp.token = new Binder();
         lp.gravity = mIsSingleBar ? Gravity.BOTTOM | Gravity.END : Gravity.TOP;
         lp.x = mNavWidthPx;
+        lp.y = mBottomGapPx;
         lp.setFitInsetsTypes(0 /* types */);
         String titleSuffix =
                 mDisplayId == Display.DEFAULT_DISPLAY ? "" : "(displayId=" + mDisplayId + ")";
@@ -428,9 +433,13 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 : SystemBarUtils.getStatusBarHeightForRotation(mContext, rotation);
     }
 
+    /** The height of the bar the launcher draws for the layout in use (PcBarSettings). */
     private int getTaskbarHeight() {
-        return mContext.getResources().getDimensionPixelSize(
-                com.android.internal.R.dimen.taskbar_frame_height);
+        return dpToPx(PcBarSettings.barHeightDp(mContext));
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(dp * mContext.getResources().getDisplayMetrics().density);
     }
 
     /**
@@ -451,7 +460,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         PcSingleBar.setContentWidthListener(mStatusBarWindowView, width -> {
             if (width > 0 && width != mContentWidth) {
                 mContentWidth = width;
-                if (PcBarSettings.isClassicBar(mContext)) {
+                // The classic layout and the dock make room for it in the taskbar.
+                if (PcBarSettings.isClassicBar(mContext) || PcBarSettings.isDock(mContext)) {
                     PcBarSettings.writeStatusWidthPx(mContext, width);
                 }
                 apply(mCurrentState);
@@ -474,7 +484,13 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      * (PcBarSettings.NAV_WIDTH_PX) and this window moves to where they begin.
      */
     private void observeNavWidth() {
+        mBottomGapPx = dpToPx(PcBarSettings.bottomGapDp(mContext));
+        if (PcBarSettings.isDock(mContext)) {
+            observeDockStatusEnd();
+            return;
+        }
         if (!PcBarSettings.isClassicBar(mContext)) {
+            mNavWidthPx = dpToPx(PcBarSettings.SINGLE_BAR_STATUS_END_DP);
             return;
         }
         mNavWidthPx = PcBarSettings.readNavWidthPx(mContext);
@@ -496,14 +512,41 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 android.os.UserHandle.USER_ALL);
     }
 
+    /**
+     * The dock of the single bar is centered and as wide as what it holds: the taskbar says where
+     * its status area ends (PcBarSettings.DOCK_STATUS_END_PX) and this window moves there.
+     */
+    private void observeDockStatusEnd() {
+        mNavWidthPx = PcBarSettings.readDockStatusEndPx(mContext);
+        mContext.getContentResolver().registerContentObserver(
+                android.provider.Settings.System.getUriFor(PcBarSettings.DOCK_STATUS_END_PX),
+                false,
+                new android.database.ContentObserver(new android.os.Handler(
+                        android.os.Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        int end = PcBarSettings.readDockStatusEndPx(mContext);
+                        if (end == mNavWidthPx) {
+                            return;
+                        }
+                        mNavWidthPx = end;
+                        apply(mCurrentState);
+                    }
+                },
+                android.os.UserHandle.USER_ALL);
+    }
+
     private void applyNavOffset(State state) {
         if (!mIsSingleBar) {
             return;
         }
         int x = state.mIsLaunchAnimationRunning ? 0 : mNavWidthPx;
+        int y = state.mIsLaunchAnimationRunning ? 0 : mBottomGapPx;
         mLpChanged.x = x;
+        mLpChanged.y = y;
         for (int rot = Surface.ROTATION_0; rot <= Surface.ROTATION_270; rot++) {
             mLpChanged.paramsForRotation[rot].x = x;
+            mLpChanged.paramsForRotation[rot].y = y;
         }
     }
 

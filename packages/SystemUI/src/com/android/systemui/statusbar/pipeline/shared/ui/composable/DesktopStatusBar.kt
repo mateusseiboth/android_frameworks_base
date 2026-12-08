@@ -19,12 +19,34 @@ package com.android.systemui.statusbar.pipeline.shared.ui.composable
 import android.graphics.RectF
 import android.view.ContextThemeWrapper
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.key
+import com.android.systemui.shade.ui.composable.ChipHighlightModel
+import com.android.systemui.shade.ui.composable.ShadeHighlightChip
+import com.android.systemui.shade.ui.composable.VariableDayDate
+import com.android.systemui.statusbar.pipeline.shared.ui.model.StartNotificationIcon
+import com.android.systemui.statusbar.pipeline.shared.ui.model.StartNotificationIconsModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.sp
+import com.android.systemui.desktop.PcBarColors
+import com.android.systemui.desktop.PcBarSettings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,7 +62,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -80,10 +101,7 @@ import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.desktop.tray.ui.LinuxTrayChips
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
-import com.android.systemui.shade.ui.composable.ChipHighlightModel
 import com.android.systemui.shade.ui.composable.OverlayShade
-import com.android.systemui.shade.ui.composable.ShadeHighlightChip
-import com.android.systemui.shade.ui.composable.VariableDayDate
 import com.android.systemui.statusbar.chips.ui.compose.OngoingActivityChips
 import com.android.systemui.statusbar.notification.icon.ui.viewbinder.NotificationIconContainerViewBinder
 import com.android.systemui.statusbar.phone.StatusBarLocation
@@ -92,8 +110,6 @@ import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.phone.ui.StatusBarIconController
 import com.android.systemui.statusbar.phone.ui.TintedIconManager
 import com.android.systemui.statusbar.pipeline.battery.ui.composable.BatteryWithPercent
-import com.android.systemui.statusbar.pipeline.shared.ui.model.StartNotificationIcon
-import com.android.systemui.statusbar.pipeline.shared.ui.model.StartNotificationIconsModel
 import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModel
 import com.android.systemui.statusbar.quickactions.popups.StatusBarPopupChips
 import com.android.systemui.statusbar.quickactions.ui.compose.QuickActionChipsContainer
@@ -114,8 +130,11 @@ object DesktopStatusBar {
     }
 }
 
-// TODO(b/343358983): Add support for color themes in this composable.
-/** Top level composable responsible for all UI shown for the Status Bar for DesktopMode. */
+/**
+ * Top level composable responsible for all UI shown for the Status Bar for DesktopMode. On a PC the
+ * bars are solid, in the theme's colors (PcBarColors): the two bars layout gets a top bar, the
+ * single bar the status contents at the right of the taskbar.
+ */
 @Composable
 fun DesktopStatusBar(
     viewModel: HomeStatusBarViewModel,
@@ -125,18 +144,66 @@ fun DesktopStatusBar(
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
     modifier: Modifier = Modifier,
 ) {
-    if (rememberIsSingleBar()) {
-        SingleBarStatusBar(
-            viewModel = viewModel,
-            clockViewModelFactory = clockViewModelFactory,
-            statusBarIconController = statusBarIconController,
-            iconManagerFactory = iconManagerFactory,
-            iconViewStore = iconViewStore,
-            modifier = modifier,
-        )
-        return
+    val isDarkTheme = isSystemInDarkTheme()
+    val areaDark = remember(isDarkTheme) { IsAreaDark { isDarkTheme } }
+    CompositionLocalProvider(
+        LocalBarAreaDark provides areaDark,
+        LocalPcBarColors provides PcBarColors.of(isDarkTheme),
+    ) {
+        if (rememberIsSingleBar()) {
+            SingleBarStatusBar(
+                viewModel = viewModel,
+                clockViewModelFactory = clockViewModelFactory,
+                statusBarIconController = statusBarIconController,
+                iconManagerFactory = iconManagerFactory,
+                iconViewStore = iconViewStore,
+                modifier = modifier,
+            )
+        } else {
+            TopBar(
+                viewModel = viewModel,
+                clockViewModelFactory = clockViewModelFactory,
+                statusBarIconController = statusBarIconController,
+                iconManagerFactory = iconManagerFactory,
+                iconViewStore = iconViewStore,
+                modifier = modifier,
+            )
+        }
     }
+}
 
+/**
+ * The bars are solid in the theme's colors (light theme, light bar), whatever the app or wallpaper
+ * under them shows: the area under the status contents is dark exactly when the theme is.
+ */
+private val LocalBarAreaDark = staticCompositionLocalOf<IsAreaDark?> { null }
+
+private val LocalPcBarColors = staticCompositionLocalOf { PcBarColors.of(isDarkTheme = false) }
+
+@Composable
+private fun HomeStatusBarViewModel.barAreaDark(): IsAreaDark = LocalBarAreaDark.current ?: areaDark
+
+@Composable
+private fun rememberIsSingleBar(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { PcSingleBar.isEnabled(context) }
+}
+
+/**
+ * The top bar of the two bars layout, solid in the theme's colors, its items where they were: the
+ * time, the date and the notifications at the left, the chips and the status icons (in a pill) at
+ * the right.
+ */
+@Composable
+private fun TopBar(
+    viewModel: HomeStatusBarViewModel,
+    clockViewModelFactory: ClockViewModel.Factory,
+    statusBarIconController: StatusBarIconController,
+    iconManagerFactory: TintedIconManager.Factory,
+    iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPcBarColors.current
     // TODO(433589833): Update padding values to match UX specs.
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -145,6 +212,16 @@ fun DesktopStatusBar(
             // clickable modifier), so it's included in the click target. Ref: b/494287030.
             modifier
                 .fillMaxSize()
+                // Solid, in the theme's colors, with a line under it: no translucency.
+                .background(colors.surface)
+                .drawBehind {
+                    val line = 1.dp.toPx()
+                    drawRect(
+                        color = colors.line,
+                        topLeft = Offset(0f, size.height - line),
+                        size = Size(size.width, line),
+                    )
+                }
                 .statusBarHover(viewModel)
                 .padding(start = DesktopStatusBar.Dimensions.PaddingHorizontal),
     ) {
@@ -196,8 +273,354 @@ fun DesktopStatusBar(
                     viewModel = viewModel,
                     statusBarIconController = statusBarIconController,
                     iconManagerFactory = iconManagerFactory,
+                    pillColor = colors.chip,
                 )
             }
+        }
+    }
+}
+
+/**
+ * The single bar layout: the status contents at the right end of the taskbar (in the dock, of its
+ * status area): the activity chips, the status icons in a pill, the time over the date and the
+ * notifications. In the classic layout the taskbar's buttons follow.
+ */
+@Composable
+private fun SingleBarStatusBar(
+    viewModel: HomeStatusBarViewModel,
+    clockViewModelFactory: ClockViewModel.Factory,
+    statusBarIconController: StatusBarIconController,
+    iconManagerFactory: TintedIconManager.Factory,
+    iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
+    modifier: Modifier = Modifier,
+) {
+    val view = LocalView.current
+    val context = LocalContext.current
+    val isClassic = remember(context) { PcBarSettings.isClassicBar(context) }
+    // One button for the shade: the status icons and the notifications open the quick settings
+    // with the notifications above them (PcMergedShadeStartable).
+    val isShadeOpen = viewModel.isQuickSettingsChipHighlighted || viewModel.isNotificationsChipHighlighted
+    Row(
+        horizontalArrangement =
+            Arrangement.spacedBy(if (isClassic) 4.dp else 6.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                // Measured without the window's width as a limit: the width it wants goes to the
+                // window (PcSingleBar.reportContentWidth), and while the window is narrower the
+                // contents keep their end, the notifications, in view.
+                .layout { measurable, constraints ->
+                    val placeable =
+                        measurable.measure(
+                            constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
+                        )
+                    val wanted = placeable.width
+                    view.post { PcSingleBar.reportContentWidth(view, wanted) }
+                    val width =
+                        if (constraints.hasBoundedWidth) minOf(wanted, constraints.maxWidth)
+                        else wanted
+                    layout(width, placeable.height) { placeable.place(width - wanted, 0) }
+                }
+                .fillMaxHeight()
+                .padding(end = if (isClassic) 4.dp else 0.dp),
+    ) {
+        ActivityChips(viewModel = viewModel, iconViewStore = iconViewStore)
+        ExtraChips(viewModel = viewModel)
+        StatusTray(
+            viewModel = viewModel,
+            statusBarIconController = statusBarIconController,
+            iconManagerFactory = iconManagerFactory,
+            height = if (isClassic) 36.dp else 38.dp,
+            spacing = if (isClassic) 12.dp else 10.dp,
+            horizontalPadding = 12.dp,
+            isHighlighted = isShadeOpen,
+            onClick = viewModel::onMergedShadeChipClicked,
+        )
+        TwoLineClock(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
+        NotificationsButton(
+            viewModel = viewModel,
+            size = 40.dp,
+            iconSize = 20.dp,
+            badgeSize = 17.dp,
+            badgeOffset = DpOffset((-3).dp, 3.dp),
+            isHighlighted = isShadeOpen,
+            onClick = viewModel::onMergedShadeChipClicked,
+            isShadeAnchor = false,
+        )
+    }
+}
+
+/** The network traffic, the Linux apps' tray and the clipboard, before the status icons. */
+@Composable
+private fun ExtraChips(viewModel: HomeStatusBarViewModel) {
+    // The wrapper row keeps the spacing off the chips: they allocate it to their touch targets.
+    Row {
+        NetworkTrafficChip(areaDark = viewModel.barAreaDark())
+        LinuxTrayChips(tray = viewModel.linuxTray, areaDark = viewModel.barAreaDark())
+        ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
+    }
+}
+
+/**
+ * Reports where the clock is: a click opens the calendar above or below it. In the single bar the
+ * window is not at the screen's corner, so the bounds are moved to the screen.
+ */
+@Composable
+private fun Modifier.reportClockBounds(viewModel: HomeStatusBarViewModel): Modifier {
+    val view = LocalView.current
+    val isSingleBar = rememberIsSingleBar()
+    return onGloballyPositioned { coordinates ->
+        val bounds = coordinates.boundsInWindow()
+        val clockBounds = RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        viewModel.onClockBoundsChanged(
+            if (isSingleBar) PcSingleBar.toScreen(view, clockBounds) else clockBounds
+        )
+    }
+}
+
+@Composable
+private fun rememberClockViewModel(clockViewModelFactory: ClockViewModel.Factory): ClockViewModel =
+    rememberViewModel("HomeStatusBar.Clock") { clockViewModelFactory.create(AmPmStyle.Gone) }
+
+@Composable
+private fun ClockText(clockViewModel: ClockViewModel, color: Color, style: TextStyle) {
+    if (ClockModernization.isEnabled) {
+        Clock(clockViewModel = clockViewModel, textColor = color, textStyle = style)
+    } else {
+        ClockLegacy(textColor = color, onClick = null, textStyle = style)
+    }
+}
+
+/** The single bar's time over the date, at the right. A click opens the calendar. */
+@Composable
+private fun TwoLineClock(
+    viewModel: HomeStatusBarViewModel,
+    clockViewModelFactory: ClockViewModel.Factory,
+) {
+    val colors = LocalPcBarColors.current
+    val clockViewModel = rememberClockViewModel(clockViewModelFactory)
+    val style = MaterialTheme.typography.labelLarge
+    Column(
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.Center,
+        modifier =
+            Modifier.fillMaxHeight()
+                .reportClockBounds(viewModel)
+                .clickable(onClick = viewModel::onClockClicked)
+                .padding(horizontal = 8.dp),
+    ) {
+        ClockText(
+            clockViewModel,
+            colors.text,
+            style.copy(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+        )
+        Text(
+            text = clockViewModel.longerDateText,
+            color = colors.muted,
+            style = style.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal),
+            maxLines = 1,
+        )
+    }
+}
+
+/** The ongoing activity chips (timer, call, recording) and the quick action chips (media). */
+@Composable
+private fun ActivityChips(
+    viewModel: HomeStatusBarViewModel,
+    iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
+) {
+    val chipsVisibilityModel = viewModel.ongoingActivityChips
+    if (chipsVisibilityModel.areChipsAllowed) {
+        OngoingActivityChips(
+            chips = chipsVisibilityModel.chips,
+            iconViewStore = iconViewStore,
+            onChipBoundsChanged = viewModel::onChipBoundsChanged,
+            modifier = Modifier.sysUiResTagContainer(),
+        )
+    }
+
+    if (StatusBarPopupChips.isEnabled) {
+        QuickActionChipsContainer(
+            chips = viewModel.popupChips,
+            isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
+        )
+    }
+}
+
+/**
+ * The notifications button: a bell with the number of notifications in a badge. In the two bars
+ * layout the notifications shade opens below it ([isShadeAnchor]).
+ */
+@Composable
+private fun NotificationsButton(
+    viewModel: HomeStatusBarViewModel,
+    size: Dp,
+    iconSize: Dp,
+    badgeSize: Dp,
+    badgeOffset: DpOffset,
+    isHighlighted: Boolean,
+    onClick: () -> Unit,
+    isShadeAnchor: Boolean,
+) {
+    val colors = LocalPcBarColors.current
+    val view = LocalView.current
+    val notifications = viewModel.startNotificationIcons
+    val count = notifications.icons.size + notifications.overflowCount
+    val contentDescription = stringResource(R.string.accessibility_notification_bell)
+    Box(
+        modifier =
+            Modifier.size(size).then(
+                if (!isShadeAnchor) Modifier
+                else
+                    Modifier.onGloballyPositioned {
+                        val bounds = it.boundsInWindow()
+                        PcSingleBar.notificationsChipStartPx =
+                            PcSingleBar.toScreen(
+                                    view,
+                                    RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                                )
+                                .left
+                    }
+            )
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier.fillMaxSize()
+                    .clip(CircleShape)
+                    .background(if (isHighlighted) colors.chip else Color.Transparent)
+                    .semantics { this.contentDescription = contentDescription }
+                    .sysuiResTag("notificationIcons")
+                    .clickable(enabled = viewModel.isNotificationsChipClickable, onClick = onClick),
+        ) {
+            StatusBarIcon(
+                icon = Icon.Resource(resId = R.drawable.ic_notification_bell, contentDescription = null),
+                tint = colors.text,
+                iconHeightDp = iconSize,
+            )
+        }
+        if (count > 0) {
+            NotificationCountBadge(
+                count = count,
+                size = badgeSize,
+                modifier = Modifier.align(Alignment.TopEnd).offset(badgeOffset.x, badgeOffset.y),
+            )
+        }
+    }
+}
+
+/** How many notifications there are, on an orange badge outlined in the bar's color. */
+@Composable
+private fun NotificationCountBadge(count: Int, size: Dp, modifier: Modifier = Modifier) {
+    val colors = LocalPcBarColors.current
+    val shape = RoundedCornerShape(size / 2)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .heightIn(min = size)
+                .widthIn(min = size)
+                .background(colors.badge, shape)
+                .border(2.dp, colors.surface, shape)
+                .padding(horizontal = 4.dp),
+    ) {
+        Text(
+            text = if (count > MAX_BADGE_COUNT) "$MAX_BADGE_COUNT+" else count.toString(),
+            color = colors.badgeText,
+            style =
+                MaterialTheme.typography.labelSmall.copy(
+                    fontSize = if (size < 16.dp) 10.sp else 11.sp,
+                    lineHeight = if (size < 16.dp) 11.sp else 12.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+            maxLines = 1,
+        )
+    }
+}
+
+private const val MAX_BADGE_COUNT = 99
+
+/**
+ * The status icons and the battery in one pill, in the bar's button color. A click opens the quick
+ * settings ([onClick]).
+ */
+@Composable
+private fun StatusTray(
+    viewModel: HomeStatusBarViewModel,
+    statusBarIconController: StatusBarIconController,
+    iconManagerFactory: TintedIconManager.Factory,
+    height: Dp,
+    spacing: Dp,
+    horizontalPadding: Dp,
+    isHighlighted: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalPcBarColors.current
+    val shape = RoundedCornerShape(height / 2)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.Start),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.height(height)
+                .clip(shape)
+                .background(if (isHighlighted) colors.chipHover else colors.chip)
+                .sysuiResTag("statusIcons")
+                .clickable(enabled = viewModel.isQuickSettingsChipClickable, onClick = onClick)
+                .padding(horizontal = horizontalPadding),
+    ) {
+        if (SystemStatusIconsInCompose.isEnabled) {
+            SystemStatusIcons(
+                viewModelFactory = viewModel.systemStatusIconsViewModelFactory,
+                tint = colors.text,
+                systemStatusIconBlocklistInteractor = viewModel.systemStatusIconBlockListInteractor,
+            )
+        } else {
+            val localContext = LocalContext.current
+            val iconContainer =
+                remember(localContext, iconManagerFactory) {
+                    StatusIconContainer(
+                        ContextThemeWrapper(localContext, R.style.Theme_SystemUI),
+                        null,
+                    )
+                }
+            val iconManager =
+                remember(iconContainer) {
+                    iconManagerFactory.create(iconContainer, StatusBarLocation.HOME)
+                }
+
+            val movableContent =
+                remember(iconManager) { movableSystemStatusIconsLegacyAndroidView(iconManager) }
+
+            SystemStatusIconsLegacy(
+                statusBarIconController = statusBarIconController,
+                iconContainer = iconContainer,
+                iconManager = iconManager,
+                useExpandedFormat = true,
+                foregroundColor = colors.text.toArgb(),
+                backgroundColor = colors.chip.toArgb(),
+                isSingleCarrier = true,
+                isMicCameraIndicationEnabled = true,
+                isPrivacyChipEnabled = true,
+                isTransitioning = false,
+                isLocationIndicationEnabled = true,
+                content = movableContent,
+            )
+        }
+
+        val batteryViewModel =
+            rememberViewModel("DesktopStatusBar.BatteryViewModel") {
+                viewModel.unifiedBatteryViewModel.create()
+            }
+        // A desktop PC has no battery: no icon instead of an empty one with a question mark.
+        if (batteryViewModel.isBatteryPresent) {
+            // The percent next to the icon is the "Battery percentage" setting, shown the way the
+            // phone status bar shows it.
+            val areaDark = viewModel.barAreaDark()
+            BatteryWithPercent(
+                viewModel = batteryViewModel,
+                isDarkProvider = { areaDark },
+                showPercent = batteryViewModel.isBatteryPercentSettingEnabled,
+            )
         }
     }
 }
@@ -255,110 +678,6 @@ private fun ClockAndDate(
                 textStyle = textStyle,
             )
         }
-    }
-}
-
-/**
- * In the single bar the status bar's contents sit on the taskbar, whose background follows the
- * theme (light theme, light taskbar), not on whatever the app or wallpaper at the top shows: the
- * area under them is dark exactly when the theme is.
- */
-private val LocalSingleBarAreaDark = staticCompositionLocalOf<IsAreaDark?> { null }
-
-@Composable
-private fun HomeStatusBarViewModel.barAreaDark(): IsAreaDark =
-    LocalSingleBarAreaDark.current ?: areaDark
-
-@Composable
-private fun rememberIsSingleBar(): Boolean {
-    val context = LocalContext.current
-    return remember(context) { PcSingleBar.isEnabled(context) }
-}
-
-/**
- * The single bar layout: the status bar's contents at the bottom right end of the taskbar, the
- * activity chips, the notifications chip, the Linux tray, the clipboard and the status icons, then
- * the clock and the date at the very end.
- */
-@Composable
-private fun SingleBarStatusBar(
-    viewModel: HomeStatusBarViewModel,
-    clockViewModelFactory: ClockViewModel.Factory,
-    statusBarIconController: StatusBarIconController,
-    iconManagerFactory: TintedIconManager.Factory,
-    iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
-    modifier: Modifier = Modifier,
-) {
-    val view = LocalView.current
-    val isDarkTheme = isSystemInDarkTheme()
-    val areaDark = remember(isDarkTheme) { IsAreaDark { isDarkTheme } }
-    CompositionLocalProvider(LocalSingleBarAreaDark provides areaDark) {
-    Row(
-        horizontalArrangement =
-            Arrangement.spacedBy(DesktopStatusBar.Dimensions.ElementSpacing, Alignment.End),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier
-                // Measured without the window's width as a limit: the width it wants goes to the
-                // window (PcSingleBar.reportContentWidth), and while the window is narrower the
-                // contents keep their end, the clock, in view.
-                .layout { measurable, constraints ->
-                    val placeable =
-                        measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-                    val wanted = placeable.width
-                    view.post { PcSingleBar.reportContentWidth(view, wanted) }
-                    val width = if (constraints.hasBoundedWidth) minOf(wanted, constraints.maxWidth) else wanted
-                    layout(width, placeable.height) { placeable.place(width - wanted, 0) }
-                }
-                .fillMaxHeight()
-                .padding(end = DesktopStatusBar.Dimensions.PaddingHorizontal),
-    ) {
-        ActivityChips(viewModel = viewModel, iconViewStore = iconViewStore)
-
-        // The wrapper row keeps ElementSpacing off the chips, they allocate it to their touch
-        // targets (see DesktopStatusBar).
-        Row {
-            NetworkTrafficChip(areaDark = viewModel.barAreaDark())
-
-            LinuxTrayChips(tray = viewModel.linuxTray, areaDark = viewModel.barAreaDark())
-
-            ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
-
-            // One button for the notifications and the status icons, like Windows 11.
-            QuickSettingsChip(
-                viewModel = viewModel,
-                statusBarIconController = statusBarIconController,
-                iconManagerFactory = iconManagerFactory,
-                isMergedWithNotifications = true,
-            )
-        }
-
-        ClockAndDate(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
-    }
-    }
-}
-
-/** The ongoing activity chips (timer, call, recording) and the quick action chips (media). */
-@Composable
-private fun ActivityChips(
-    viewModel: HomeStatusBarViewModel,
-    iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
-) {
-    val chipsVisibilityModel = viewModel.ongoingActivityChips
-    if (chipsVisibilityModel.areChipsAllowed) {
-        OngoingActivityChips(
-            chips = chipsVisibilityModel.chips,
-            iconViewStore = iconViewStore,
-            onChipBoundsChanged = viewModel::onChipBoundsChanged,
-            modifier = Modifier.sysUiResTagContainer(),
-        )
-    }
-
-    if (StatusBarPopupChips.isEnabled) {
-        QuickActionChipsContainer(
-            chips = viewModel.popupChips,
-            isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
-        )
     }
 }
 
@@ -586,6 +905,8 @@ private fun QuickSettingsChip(
     iconManagerFactory: TintedIconManager.Factory,
     modifier: Modifier = Modifier,
     isMergedWithNotifications: Boolean = false,
+    // The top bar shows the status icons in a pill of this color, when given.
+    pillColor: Color? = null,
 ) {
     val isHighlighted =
         viewModel.isQuickSettingsChipHighlighted ||
@@ -623,7 +944,9 @@ private fun QuickSettingsChip(
                         start = DesktopStatusBar.Dimensions.ElementSpacing / 2,
                         end = DesktopStatusBar.Dimensions.PaddingHorizontal,
                     ),
-            backgroundColor = chipHighlightModel.backgroundColor,
+            backgroundColor =
+                pillColor.takeIf { chipHighlightModel is ChipHighlightModel.Transparent }
+                    ?: chipHighlightModel.backgroundColor,
             hoverBackgroundColor = hoverColor,
             rippleColor = rippleColor,
             horizontalArrangement =

@@ -21,6 +21,7 @@ import android.app.ActivityManager
 import android.app.ActivityManager.RecentTaskInfo
 import android.app.ActivityManager.RunningTaskInfo
 import android.app.ActivityOptions
+import android.app.ActivityTaskManager
 import android.app.ActivityTaskManager.INVALID_TASK_ID
 import android.app.AppOpsManager
 import android.app.KeyguardManager
@@ -207,6 +208,8 @@ import java.util.function.Consumer
 import kotlin.coroutines.suspendCoroutine
 import kotlin.jvm.optionals.getOrNull
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -425,6 +428,8 @@ class DesktopTasksController(
         desktopRepositoryInitializer.deskRootHelper = desksController
     }
 
+    private val isRepositoryInitialized = desktopRepositoryInitializer.isInitialized
+
     private fun onInit() {
         logD("onInit")
         // TODO(b/467367552): Remove when refactoring is completed.
@@ -460,6 +465,12 @@ class DesktopTasksController(
             }
         )
         dragAndDropController.addListener(this)
+        mainScope.launch {
+            isRepositoryInitialized.first { it }
+            // The keyguard state and the restored desk settle right after the restart.
+            delay(ADOPT_PARKED_TASKS_DELAY_MS)
+            adoptParkedDesktopTasks()
+        }
         desksOrganizer.addOnDesktopTaskInfoChangedListener { taskInfo ->
             onTaskInfoChanged(taskInfo)
         }
@@ -5948,6 +5959,49 @@ class DesktopTasksController(
         return immediateDeskId
     }
 
+    /**
+     * LineageOS for PCs: SystemUI restarts when the layout of the PC's bars changes. The desks are
+     * root tasks the window manager removes, with their app windows, when their organizer dies, so
+     * the SystemUI that ended moved the open app windows out of them first (PcSingleBarRestart
+     * Startable): visible freeform root tasks outside any desk. They go back on the default desk
+     * here, bottom first, so they stay open, in their order, and the taskbar brings them up again.
+     */
+    private suspend fun adoptParkedDesktopTasks() {
+        val userId = shellController.currentUserId
+        val tasks =
+            try {
+                ActivityTaskManager.getInstance().getTasks(Int.MAX_VALUE)
+            } catch (e: RuntimeException) {
+                logW("adoptParkedDesktopTasks no tasks: %s", e.message)
+                return
+            }
+        val parked =
+            tasks.filter {
+                it.userId == userId &&
+                    it.isVisible &&
+                    it.displayId == DEFAULT_DISPLAY &&
+                    it.parentTaskId == INVALID_TASK_ID &&
+                    it.windowingMode == WINDOWING_MODE_FREEFORM &&
+                    it.activityType == ACTIVITY_TYPE_STANDARD
+            }
+        logV(
+            "adoptParkedDesktopTasks user=%d tasks=%s parked=%s",
+            userId,
+            tasks.map { "${it.taskId}/${it.parentTaskId}/${it.windowingMode}/${it.isVisible}" },
+            parked.map { it.taskId },
+        )
+        if (parked.isEmpty()) return
+        val deskId = getOrCreateDefaultDeskIdSuspending(DEFAULT_DISPLAY, userId)
+        for (task in parked.asReversed()) {
+            moveTaskToDesk(
+                taskId = task.taskId,
+                deskId = deskId,
+                userId = userId,
+                transitionSource = DesktopModeTransitionSource.TASKBAR,
+            )
+        }
+    }
+
     private suspend fun getOrCreateDefaultDeskIdSuspending(displayId: Int, userId: Int): Int {
         val repository = userRepositories.getProfile(userId)
         return repository.getDefaultDeskId(displayId)
@@ -7184,6 +7238,8 @@ class DesktopTasksController(
     }
 
     companion object {
+        // LineageOS for PCs: see adoptParkedDesktopTasks.
+        private const val ADOPT_PARKED_TASKS_DELAY_MS = 1000L
         // Timeout used for CUJ_DESKTOP_MODE_ENTER_APP_HANDLE_DRAG_HOLD/RELEASE, this is longer than
         // the default timeout to avoid timing out in the middle of a drag action.
         private val APP_HANDLE_DRAG_CUJ_TIMEOUT_MS: Long = TimeUnit.SECONDS.toMillis(10L)

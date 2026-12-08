@@ -94,6 +94,9 @@ public class DisplayLayout {
     private int mTaskbarFrameHeight = 0;
     // A PC's bars auto hide (Settings.Secure pc_bar_autohide): they reserve no space.
     private boolean mPcBarAutoHide = false;
+    // Height in dp of a PC's taskbar as the launcher lays it out (the bar and, when it floats, the
+    // gap under it), or 0 to use the framework's taskbar height.
+    private int mPcTaskbarHeightDp = 0;
     private int mCaptionBarHeight = 0;
     private boolean mAllowSeamlessRotationDespiteNavBarMoving = false;
     private boolean mNavigationBarCanMove = false;
@@ -208,6 +211,7 @@ public class DisplayLayout {
         DisplayInfo info = new DisplayInfo();
         rawDisplay.getDisplayInfo(info);
         mPcBarAutoHide = isPcBarAutoHide(context);
+        mPcTaskbarHeightDp = getPcTaskbarHeightDp(context);
         init(info, context.getResources(), hasNavigationBar(info, context, displayId),
                 hasStatusBar(displayId) && !isPcSingleBar(context) && !mPcBarAutoHide);
     }
@@ -219,6 +223,25 @@ public class DisplayLayout {
      */
     private static boolean isPcBarAutoHide(Context context) {
         return Settings.Secure.getIntForUser(context.getContentResolver(), "pc_bar_autohide", 0,
+                UserHandle.USER_CURRENT) != 0;
+    }
+
+    /**
+     * The height of a PC's taskbar in dp, as Launcher3's PcBarMode has it for the layout in use
+     * (Settings.Secure pc_single_bar, pc_classic_bar, pc_bar_dock): 50 for the classic layout, 52
+     * for the two bars, 56 and a 10 dp gap for the floating ones. The maximize bounds of the
+     * desktop stop above it. SystemUI, which hosts the shell, restarts when one of them changes.
+     */
+    private static int getPcTaskbarHeightDp(Context context) {
+        boolean single = readPcSetting(context, "pc_single_bar");
+        if (single && readPcSetting(context, "pc_classic_bar")) {
+            return 50;
+        }
+        return single || readPcSetting(context, "pc_bar_dock") ? 56 + 10 : 52;
+    }
+
+    private static boolean readPcSetting(Context context, String name) {
+        return Settings.Secure.getIntForUser(context.getContentResolver(), name, 0,
                 UserHandle.USER_CURRENT) != 0;
     }
 
@@ -253,6 +276,7 @@ public class DisplayLayout {
         mNavBarFrameHeight = dl.mNavBarFrameHeight;
         mTaskbarFrameHeight = dl.mTaskbarFrameHeight;
         mPcBarAutoHide = dl.mPcBarAutoHide;
+        mPcTaskbarHeightDp = dl.mPcTaskbarHeightDp;
         mCaptionBarHeight = dl.mCaptionBarHeight;
         mNonDecorInsets.set(dl.mNonDecorInsets);
         mStableInsets.set(dl.mStableInsets);
@@ -295,7 +319,10 @@ public class DisplayLayout {
         }
         mNavBarFrameHeight = getNavigationBarFrameHeight(res, mWidth, mHeight, mRotation,
                 mInsetsState);
-        mTaskbarFrameHeight = mPcBarAutoHide ? 0 : SystemBarUtils.getTaskbarHeight(res);
+        mTaskbarFrameHeight = mPcBarAutoHide ? 0
+                : mPcTaskbarHeightDp > 0
+                        ? Math.round(mPcTaskbarHeightDp * res.getDisplayMetrics().density)
+                        : SystemBarUtils.getTaskbarHeight(res);
         mCaptionBarHeight = res.getDimensionPixelSize(
                 SystemBarUtils.getDesktopViewAppHeaderHeightId());
     }

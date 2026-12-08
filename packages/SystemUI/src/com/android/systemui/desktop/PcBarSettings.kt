@@ -43,6 +43,20 @@ object PcBarSettings {
     const val CLASSIC_BAR = "pc_classic_bar"
 
     /**
+     * Dock mode of the bar: the taskbar floats above the screen edge, centered and as wide as what
+     * it holds (in the single bar, SystemUI's status too). The classic layout ignores it. Off when
+     * unset.
+     */
+    const val DOCK = "pc_bar_dock"
+
+    /**
+     * Settings.System, written by the launcher's taskbar in the single bar's dock: distance in
+     * pixels from the screen's right edge to the end of the dock's status area, where the status
+     * window ends.
+     */
+    const val DOCK_STATUS_END_PX = "pc_dock_status_end_px"
+
+    /**
      * Auto hide of the bars: the taskbar (and the top bar of the two bars layout) hide until the
      * pointer reaches the screen edge, and reserve no space while hidden. Off when unset.
      */
@@ -97,6 +111,44 @@ object PcBarSettings {
     @JvmStatic fun isMediaChipEnabled(context: Context): Boolean = read(context, MEDIA_CHIP, 1)
 
     @JvmStatic fun isAutoHide(context: Context): Boolean = read(context, AUTO_HIDE, 0)
+
+    /** The dock, where the layout uses it: not the classic one. */
+    @JvmStatic
+    fun isDock(context: Context): Boolean = read(context, DOCK, 0) && !isClassicBar(context)
+
+    @JvmStatic
+    fun readDockStatusEndPx(context: Context): Int =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            DOCK_STATUS_END_PX,
+            0,
+            UserHandle.USER_CURRENT,
+        )
+
+    /**
+     * Height in dp of the taskbar's bar, as the launcher draws it (Launcher3's PcBarMode): 50 for
+     * the classic layout, 52 for the two bars' edge to edge taskbar, 56 for the floating ones.
+     */
+    @JvmStatic
+    fun barHeightDp(context: Context): Int =
+        when {
+            isClassicBar(context) -> 50
+            isFloating(context) -> 56
+            else -> 52
+        }
+
+    /** The single bar and the docks float 10 dp above the screen's bottom edge. */
+    @JvmStatic
+    fun bottomGapDp(context: Context): Int = if (isFloating(context)) 10 else 0
+
+    private fun isFloating(context: Context): Boolean =
+        !isClassicBar(context) && (PcSingleBar.isEnabled(context) || isDock(context))
+
+    /**
+     * The single bar (not docked): the status window keeps the bar's 10 dp inset and 8 dp padding
+     * from the screen's right edge.
+     */
+    const val SINGLE_BAR_STATUS_END_DP = 18
 
     @JvmStatic
     fun isBarRevealed(context: Context): Boolean =

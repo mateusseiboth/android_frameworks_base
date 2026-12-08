@@ -16,12 +16,18 @@
 
 package com.android.systemui.desktop
 
+import android.app.ActivityTaskManager
+import android.app.WindowConfiguration
 import android.content.Context
 import android.database.ContentObserver
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import android.util.Log
+import android.window.WindowContainerTransaction
+import android.window.WindowOrganizer
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -32,7 +38,7 @@ import javax.inject.Inject
 
 /**
  * The status bar window and the shade are built once for the layout in use. When the user changes
- * the single bar setting, its classic layout or the auto hide, SystemUI ends its process and the system starts it again with the new
+ * the single bar setting, its classic layout, the auto hide or the dock, SystemUI ends its process and the system starts it again with the new
  * layout. The same when another user, with another value, takes the screen: SystemUI starts on the
  * login screen (headless system user), before the person whose setting counts signs in. After the
  * restart it starts with that person's value, so it does not loop.
@@ -53,35 +59,100 @@ constructor(
             object : ContentObserver(handler) {
                 override fun onChange(selfChange: Boolean) {
                     if (layout() == startedWith) return
-                    Process.killProcess(Process.myPid())
+                    restart()
                 }
             }
-        listOf(PcSingleBar.SETTING, PcBarSettings.CLASSIC_BAR, PcBarSettings.AUTO_HIDE).forEach {
-            context.contentResolver.registerContentObserver(
-                Settings.Secure.getUriFor(it),
-                false,
-                observer,
-                UserHandle.USER_ALL,
+        listOf(
+                PcSingleBar.SETTING,
+                PcBarSettings.CLASSIC_BAR,
+                PcBarSettings.AUTO_HIDE,
+                PcBarSettings.DOCK,
             )
-        }
+            .forEach {
+                context.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(it),
+                    false,
+                    observer,
+                    UserHandle.USER_ALL,
+                )
+            }
         // UserTracker keeps its callbacks weakly: this one lives in a field.
         userCallback =
             object : UserTracker.Callback {
                 override fun onUserChanged(newUser: Int, userContext: Context) {
                     if (layout() == startedWith) return
-                    Process.killProcess(Process.myPid())
+                    restart()
                 }
             }
         userTracker.addCallback(userCallback!!, mainExecutor)
     }
 
-    /** The options that shape the bar's window: the single bar, its classic layout and auto hide. */
+    /**
+     * The options that shape the bar's window: the single bar, its classic layout, auto hide and
+     * the dock (the shell's maximize bounds follow the taskbar's height).
+     */
     private fun layout() =
-        Triple(
+        listOf(
             PcSingleBar.isEnabled(context),
             PcBarSettings.isClassicBar(context),
             PcBarSettings.isAutoHide(context),
+            PcBarSettings.isDock(context),
         )
 
     private var userCallback: UserTracker.Callback? = null
+
+    private var isRestarting = false
+
+    /**
+     * Ends the process; the system starts SystemUI again. The desktop's desks are root tasks the
+     * shell (in this process) created, and the window manager removes them, with every app window
+     * in them, when their organizer dies: the apps closed and the new shell restored them on its
+     * desk from its saved state, so the taskbar showed them open while they could not come back.
+     * The app windows move out of the desks first, freeform where they are, and stay open; the next
+     * shell puts them back on its desk (DesktopTasksController.adoptParkedDesktopTasks).
+     */
+    private fun restart() {
+        if (isRestarting) return
+        isRestarting = true
+        val parked = parkDesktopTasks()
+        // The window manager applies the move before this process ends.
+        handler.postDelayed({ Process.killProcess(Process.myPid()) }, if (parked) PARK_DELAY_MS else 0)
+    }
+
+    private fun parkDesktopTasks(): Boolean {
+        val tasks =
+            try {
+                ActivityTaskManager.getInstance().getTasks(Int.MAX_VALUE)
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "No tasks to keep open", e)
+                return false
+            }
+        val wct = WindowContainerTransaction()
+        var count = 0
+        // Bottom first, each to the top: the windows keep their order.
+        for (task in tasks.asReversed()) {
+            val config = task.configuration.windowConfiguration
+            if (config.windowingMode != WindowConfiguration.WINDOWING_MODE_FREEFORM) continue
+            if (task.parentTaskId == ActivityTaskManager.INVALID_TASK_ID) continue
+            val bounds = Rect(config.bounds)
+            // Minimized windows stay behind, out of sight.
+            wct.reparent(task.token, null, task.isVisible)
+            wct.setWindowingMode(task.token, WindowConfiguration.WINDOWING_MODE_FREEFORM)
+            wct.setBounds(task.token, bounds)
+            count++
+        }
+        if (count == 0) return false
+        return try {
+            WindowOrganizer().applyTransaction(wct)
+            true
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Desktop windows not kept open", e)
+            false
+        }
+    }
+
+    private companion object {
+        const val TAG = "PcSingleBarRestart"
+        const val PARK_DELAY_MS = 400L
+    }
 }
