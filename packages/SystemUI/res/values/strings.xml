@@ -5080,4 +5080,36 @@
     <!-- Name of the desktop status bar's arrow that shows the tray icons of Linux apps that do not fit. [CHAR LIMIT=40] -->
     <string name="accessibility_linux_tray_overflow">More tray icons</string>
     <string name="desktop_status_bar_more_notifications" translatable="false">+<xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <!-- Desktop status bar: the phone panel of CapivaConnect (the phone chip and its popup). -->
+    <string name="accessibility_phone_hub">Phone</string>
+    <string name="phone_hub_battery" translatable="false"><xliff:g id="percent" example="84">%1$d</xliff:g>%%</string>
+    <string name="phone_hub_settings">Settings</string>
+    <string name="phone_hub_disconnected">Not connected</string>
+    <string name="phone_hub_disconnected_hint">Open CapivaConnect on your phone, on the same network as this computer.</string>
+    <string name="phone_hub_install_title">Connect your phone</string>
+    <string name="phone_hub_install_text">Install CapivaConnect on your phone and open it on the same network.</string>
+    <string name="phone_hub_qr_description">QR code to install CapivaConnect on your phone</string>
+    <string name="phone_hub_call_ringing">Call from <xliff:g id="caller" example="Ana">%1$s</xliff:g></string>
+    <string name="phone_hub_call_talking">In a call with <xliff:g id="caller" example="Ana">%1$s</xliff:g></string>
+    <string name="phone_hub_answer">Answer</string>
+    <string name="phone_hub_decline">Decline</string>
+    <string name="phone_hub_silence">Silence</string>
+    <string name="phone_hub_hang_up">Hang up</string>
+    <string name="phone_hub_play">Play</string>
+    <string name="phone_hub_pause">Pause</string>
+    <string name="phone_hub_next">Next</string>
+    <string name="phone_hub_previous">Previous</string>
+    <string name="phone_hub_photos">Recent photos</string>
+    <string name="phone_hub_save_photo">Save</string>
+    <string name="phone_hub_notifications">Notifications</string>
+    <string name="phone_hub_dismiss">Dismiss</string>
+    <string name="phone_hub_reply">Reply</string>
+    <string name="phone_hub_reply_hint">Write a reply</string>
+    <string name="phone_hub_send">Send</string>
+    <string name="phone_hub_ring">Ring phone</string>
+    <string name="phone_hub_send_files">Send files</string>
+    <string name="phone_hub_send_clipboard">Send copied text</string>
+    <string name="phone_hub_open_link">Open last link</string>
+    <string name="phone_hub_messages">Messages</string>
+    <string name="phone_hub_messages_all">See all</string>
 </resources>

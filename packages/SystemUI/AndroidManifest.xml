@@ -342,6 +342,9 @@
     <!-- The tray icons of the Linux apps, from PcWayland's TrayService. -->
     <uses-permission android:name="org.lineageos.pcwayland.permission.TRAY" />
 
+    <!-- The phone panel of the status bar, from CapivaConnect's PhoneHubService. -->
+    <uses-permission android:name="org.lineageos.capivaconnect.permission.PHONE_HUB" />
+
     <!-- Query advanced protection state -->
     <uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />
 

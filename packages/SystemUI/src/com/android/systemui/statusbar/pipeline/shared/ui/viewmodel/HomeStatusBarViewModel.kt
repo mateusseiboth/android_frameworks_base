@@ -28,6 +28,7 @@ import com.android.app.tracing.TrackGroupUtils.trackGroup
 import com.android.systemui.Flags
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.desktop.domain.interactor.DesktopInteractor
+import com.android.systemui.desktop.phonehub.ui.PhoneHubViewModel
 import com.android.systemui.desktop.tray.ui.LinuxTrayViewModel
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayAware
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayId
@@ -289,6 +290,10 @@ interface HomeStatusBarViewModel : Activatable {
     val linuxTray: LinuxTrayViewModel?
         get() = null
 
+    /** The phone of CapivaConnect, for the desktop status bar's phone chip and panel. */
+    val phoneHub: PhoneHubViewModel?
+        get() = null
+
     /** True while any notification is in the shade, silent ones included. */
     val hasAnyNotifications: Boolean
         get() = false
@@ -355,12 +360,15 @@ constructor(
     private val calendarPopupInteractor: CalendarPopupInteractor,
     private val desktopStatusBarPointerInteractor: DesktopStatusBarPointerInteractor,
     linuxTrayViewModel: Lazy<LinuxTrayViewModel>,
+    phoneHubViewModel: Lazy<PhoneHubViewModel>,
 ) : HomeStatusBarViewModel, HydratedActivatable(enableEnqueuedActivations = true) {
 
     val logger = loggerFactory.getOrCreate(logBufferName(thisDisplayId), 60)
     val tableLogger = tableLoggerFactory.getOrCreate(tableLogBufferName(thisDisplayId), 200)
 
     override val linuxTray: LinuxTrayViewModel? by lazy { linuxTrayViewModel.get() }
+
+    override val phoneHub: PhoneHubViewModel? by lazy { phoneHubViewModel.get() }
 
     private val statusBarPopupChips by lazy {
         statusBarPopupChipsViewModelFactory.create(thisDisplayId)

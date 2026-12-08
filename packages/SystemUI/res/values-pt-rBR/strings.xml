@@ -1900,4 +1900,34 @@
     <string name="status_bar_calendar_all_day_event"><xliff:g id="date" example="seg., 24 de nov.">%1$s</xliff:g>, dia inteiro</string>
     <string name="accessibility_clipboard_history">Histórico da área de transferência</string>
     <string name="accessibility_linux_tray_overflow">Mais ícones da bandeja</string>
+    <string name="accessibility_phone_hub">Celular</string>
+    <string name="phone_hub_settings">Configurações</string>
+    <string name="phone_hub_disconnected">Desconectado</string>
+    <string name="phone_hub_disconnected_hint">Abra o CapivaConnect no celular, na mesma rede deste computador.</string>
+    <string name="phone_hub_install_title">Conecte seu celular</string>
+    <string name="phone_hub_install_text">Instale o CapivaConnect no celular e abra-o na mesma rede.</string>
+    <string name="phone_hub_qr_description">Código QR para instalar o CapivaConnect no celular</string>
+    <string name="phone_hub_call_ringing">Chamada de <xliff:g id="caller" example="Ana">%1$s</xliff:g></string>
+    <string name="phone_hub_call_talking">Em chamada com <xliff:g id="caller" example="Ana">%1$s</xliff:g></string>
+    <string name="phone_hub_answer">Atender</string>
+    <string name="phone_hub_decline">Recusar</string>
+    <string name="phone_hub_silence">Silenciar</string>
+    <string name="phone_hub_hang_up">Desligar</string>
+    <string name="phone_hub_play">Reproduzir</string>
+    <string name="phone_hub_pause">Pausar</string>
+    <string name="phone_hub_next">Próxima</string>
+    <string name="phone_hub_previous">Anterior</string>
+    <string name="phone_hub_photos">Fotos recentes</string>
+    <string name="phone_hub_save_photo">Salvar</string>
+    <string name="phone_hub_notifications">Notificações</string>
+    <string name="phone_hub_dismiss">Dispensar</string>
+    <string name="phone_hub_reply">Responder</string>
+    <string name="phone_hub_reply_hint">Escreva uma resposta</string>
+    <string name="phone_hub_send">Enviar</string>
+    <string name="phone_hub_ring">Tocar o celular</string>
+    <string name="phone_hub_send_files">Enviar arquivos</string>
+    <string name="phone_hub_send_clipboard">Enviar o copiado</string>
+    <string name="phone_hub_open_link">Abrir último link</string>
+    <string name="phone_hub_messages">Mensagens</string>
+    <string name="phone_hub_messages_all">Ver todas</string>
 </resources>
