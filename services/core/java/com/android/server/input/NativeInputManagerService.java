@@ -251,6 +251,8 @@ interface NativeInputManagerService {
 
     void setMotionClassifierEnabled(boolean enabled);
 
+    void setKeyMapperHiddenUid(int uid);
+
     void setKeyRepeatConfiguration(int timeoutMs, int delayMs, boolean keyRepeatEnabled);
 
     InputSensorInfo[] getSensorList(int deviceId);
@@ -646,6 +648,9 @@ interface NativeInputManagerService {
 
         @Override
         public native void setMotionClassifierEnabled(boolean enabled);
+
+        @Override
+        public native void setKeyMapperHiddenUid(int uid);
 
         @Override
         public native void setKeyRepeatConfiguration(int timeoutMs, int delayMs,

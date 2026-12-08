@@ -68,6 +68,12 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     // with a switch that has not moved since is kept.
     private static final String SETTING_LAST_SWITCH = "pc_tablet_mode_switch";
 
+    // Secure setting the key mapper writes (WRITE_SECURE_SETTINGS) while it hides the keyboard and
+    // mouse from the game in front: the game's uid, or 0 for none. The devices stay enabled so the
+    // mapper keeps receiving their events; apps are told there is no keyboard or mouse, and the
+    // input dispatcher keeps their events from that uid's windows.
+    static final String SETTING_KEYMAPPER_HIDE_UID = "pc_keymapper_hide_uid";
+
     // The keys of a built-in keyboard that stay alive in tablet mode: the tablet's hardware buttons,
     // and the volume and brightness keys a folded 2-in-1 still reaches.
     private static final Set<Integer> BUTTON_KEYS = new ArraySet<>(List.of(
@@ -82,6 +88,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     private final Handler mHandler;
     private final NativeInputManagerService mNative;
     private final Runnable mOnKeyFilterChanged;
+    private final Runnable mOnAppDevicesChanged;
 
     // Written on the handler, read by binder threads that filter what apps see.
     private final Object mLock = new Object();
@@ -90,15 +97,20 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     // The hidden devices that stay enabled for their buttons, with every other key dropped.
     @GuardedBy("mLock")
     private final SparseBooleanArray mKeyFilteredDeviceIds = new SparseBooleanArray();
+    // The keyboards and mice hidden for the key mapper's game, still enabled.
+    @GuardedBy("mLock")
+    private final SparseBooleanArray mKeyMapperDeviceIds = new SparseBooleanArray();
 
     private InputManager mInputManager;
     private boolean mSystemReady;
     private volatile boolean mOn;
+    private volatile int mKeyMapperUid;
 
     PcTabletModeController(@NonNull Context context, @NonNull Looper looper,
             @NonNull NativeInputManagerService nativeService,
-            @NonNull Runnable onKeyFilterChanged) {
+            @NonNull Runnable onKeyFilterChanged, @NonNull Runnable onAppDevicesChanged) {
         mOnKeyFilterChanged = onKeyFilterChanged;
+        mOnAppDevicesChanged = onAppDevicesChanged;
         mContext = context;
         mHandler = new Handler(looper);
         mNative = nativeService;
@@ -116,6 +128,16 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
                         update();
                     }
                 }, UserHandle.USER_ALL);
+        mContext.getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(SETTING_KEYMAPPER_HIDE_UID), false,
+                new ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        update();
+                    }
+                }, UserHandle.USER_ALL);
+        // A value left by a mapper that died with the system is stale at boot.
+        setKeyMapperUid(0);
         mSystemReady = true;
 
         final int switchState = mNative.getSwitchState(-1, InputDevice.SOURCE_ANY,
@@ -147,8 +169,40 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     /** Whether apps must not see the device: tablet mode has it disabled. Any thread. */
     boolean isHiddenFromApps(int deviceId) {
         synchronized (mLock) {
+            return mHiddenDeviceIds.get(deviceId) || mKeyMapperDeviceIds.get(deviceId);
+        }
+    }
+
+    private boolean isHiddenByTabletMode(int deviceId) {
+        synchronized (mLock) {
             return mHiddenDeviceIds.get(deviceId);
         }
+    }
+
+    /**
+     * The focus moved to a window of this uid (-1: none). The key mapper's hiding ends when the
+     * game is no longer in front; the mapper switches it on again when the game returns.
+     */
+    void onFocusedUidChanged(int uid) {
+        if (mKeyMapperUid == 0 || UserHandle.getAppId(uid) == UserHandle.getAppId(mKeyMapperUid)) {
+            return;
+        }
+        Slog.i(TAG, "Focus left uid " + mKeyMapperUid + ", showing the keyboard and mouse again");
+        setKeyMapperUid(0);
+    }
+
+    private void setKeyMapperUid(int uid) {
+        try {
+            Settings.Secure.putIntForUser(mContext.getContentResolver(),
+                    SETTING_KEYMAPPER_HIDE_UID, uid, UserHandle.USER_CURRENT);
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "Cannot write " + SETTING_KEYMAPPER_HIDE_UID, e);
+        }
+    }
+
+    private int readKeyMapperUid() {
+        return Math.max(0, Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                SETTING_KEYMAPPER_HIDE_UID, 0, UserHandle.USER_CURRENT));
     }
 
     /**
@@ -225,6 +279,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         synchronized (mLock) {
             mHiddenDeviceIds.delete(deviceId);
             mKeyFilteredDeviceIds.delete(deviceId);
+            mKeyMapperDeviceIds.delete(deviceId);
         }
         update();
     }
@@ -247,10 +302,58 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
             final InputDevice device = mInputManager.getInputDevice(deviceId);
             // A device something else disabled stays as it is, tablet mode never enables it.
             if (device != null) {
-                setHidden(deviceId, on && (isHiddenFromApps(deviceId)
+                setHidden(deviceId, on && (isHiddenByTabletMode(deviceId)
                         || (device.isEnabled() && isBuiltIn(device))));
             }
         }
+        updateKeyMapperHidden();
+    }
+
+    /**
+     * Hides every keyboard and mouse from apps while the key mapper asks for it, without
+     * disabling them, and tells the dispatcher which uid's windows stop receiving their events.
+     */
+    private void updateKeyMapperHidden() {
+        final int uid = readKeyMapperUid();
+        mKeyMapperUid = uid;
+        mNative.setKeyMapperHiddenUid(uid > 0 ? uid : -1);
+        final SparseBooleanArray hidden = new SparseBooleanArray();
+        for (int deviceId : mInputManager.getInputDeviceIds()) {
+            final InputDevice device = mInputManager.getInputDevice(deviceId);
+            if (uid > 0 && device != null && isKeyboardOrMouse(device)) {
+                hidden.put(deviceId, true);
+            }
+        }
+        synchronized (mLock) {
+            if (sameIds(hidden, mKeyMapperDeviceIds)) {
+                return;
+            }
+            mKeyMapperDeviceIds.clear();
+            for (int i = 0; i < hidden.size(); i++) {
+                mKeyMapperDeviceIds.put(hidden.keyAt(i), true);
+            }
+        }
+        Slog.i(TAG, "Key mapper hides " + hidden.size() + " keyboards and mice from uid " + uid);
+        mOnKeyFilterChanged.run();
+        mOnAppDevicesChanged.run();
+    }
+
+    private static boolean sameIds(SparseBooleanArray a, SparseBooleanArray b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            if (a.keyAt(i) != b.keyAt(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isKeyboardOrMouse(@NonNull InputDevice device) {
+        return !device.isVirtual() && !device.supportsSource(InputDevice.SOURCE_TOUCHSCREEN)
+                && (device.isFullKeyboard() || device.supportsSource(InputDevice.SOURCE_MOUSE)
+                        || device.supportsSource(InputDevice.SOURCE_TOUCHPAD));
     }
 
     /** A built-in keyboard, touchpad or pointing stick, which tablet mode turns off. */
@@ -331,6 +434,8 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         synchronized (mLock) {
             ipw.println("hiddenDeviceIds=" + mHiddenDeviceIds);
             ipw.println("keyFilteredDeviceIds=" + mKeyFilteredDeviceIds);
+            ipw.println("keyMapperHidesUid=" + mKeyMapperUid
+                    + " devices=" + mKeyMapperDeviceIds);
         }
         ipw.decreaseIndent();
     }

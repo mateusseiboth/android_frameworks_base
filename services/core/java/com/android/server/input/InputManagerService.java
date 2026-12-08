@@ -589,7 +589,8 @@ public class InputManagerService extends IInputManager.Stub
         mKeyboardLedController = new KeyboardLedController(mContext, injector.getLooper(),
                 mNative);
         mPcTabletModeController = new PcTabletModeController(mContext, injector.getLooper(),
-                mNative, this::notifyPcTabletModeKeyFilterChanged);
+                mNative, this::notifyPcTabletModeKeyFilterChanged,
+                this::notifyPcTabletModeAppDevicesChanged);
         mVirtualInputDeviceController = new VirtualInputDeviceController(
                 mContext, mContext.getMainThreadHandler(), this);
         mModifierKeyRemapper = new ModifierKeyRemapper(mContext, mNative, mDataStore,
@@ -2886,6 +2887,24 @@ public class InputManagerService extends IInputManager.Stub
                 mWindowManagerCallbacks.notifyConfigurationChanged();
             }
         });
+    }
+
+    // The key mapper hid or showed the keyboards and mice of the game: apps must be told again.
+    private void notifyPcTabletModeAppDevicesChanged() {
+        mHandler.post(() -> {
+            synchronized (mInputDevicesLock) {
+                if (!mInputDevicesChangedPending) {
+                    mInputDevicesChangedPending = true;
+                    mHandler.obtainMessage(MSG_DELIVER_INPUT_DEVICES_CHANGED,
+                            mInputDevices).sendToTarget();
+                }
+            }
+        });
+    }
+
+    /** The window that has the focus belongs to this uid (-1: none). Any thread. */
+    public void onFocusedUidChanged(int uid) {
+        mHandler.post(() -> mPcTabletModeController.onFocusedUidChanged(uid));
     }
 
     /** Whether a PC's tablet mode has the device off or reduced to its buttons. Any thread. */

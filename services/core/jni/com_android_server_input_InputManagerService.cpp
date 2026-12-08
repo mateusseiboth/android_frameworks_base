@@ -3396,6 +3396,12 @@ static void nativeSetMotionClassifierEnabled(JNIEnv* env, jobject nativeImplObj,
     im->setMotionClassifierEnabled(enabled);
 }
 
+static void nativeSetKeyMapperHiddenUid(JNIEnv* env, jobject nativeImplObj, jint uid) {
+    NativeInputManager* im = getNativeInputManager(env, nativeImplObj);
+
+    im->getInputManager()->getDispatcher().setKeyMapperHiddenUid(uid);
+}
+
 static void nativeSetKeyRepeatConfiguration(JNIEnv* env, jobject nativeImplObj, jint timeoutMs,
                                             jint delayMs, jboolean keyRepeatEnabled) {
     NativeInputManager* im = getNativeInputManager(env, nativeImplObj);
@@ -3780,6 +3786,7 @@ static const JNINativeMethod gInputManagerMethods[] = {
         {"setDisplayEligibilityForPointerCapture", "(IZ)V",
          (void*)nativeSetDisplayEligibilityForPointerCapture},
         {"setMotionClassifierEnabled", "(Z)V", (void*)nativeSetMotionClassifierEnabled},
+        {"setKeyMapperHiddenUid", "(I)V", (void*)nativeSetKeyMapperHiddenUid},
         {"setKeyRepeatConfiguration", "(IIZ)V", (void*)nativeSetKeyRepeatConfiguration},
         {"getSensorList", "(I)[Landroid/hardware/input/InputSensorInfo;",
          (void*)nativeGetSensorList},

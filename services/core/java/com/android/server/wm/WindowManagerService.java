@@ -6188,6 +6188,7 @@ public class WindowManagerService extends IWindowManager.Stub
             mAnrController.onFocusChanged(newFocusedWindow);
             newFocusedWindow.reportFocusChangedSerialized(true);
             notifyFocusChanged(newTarget.getWindowToken());
+            mInputManager.onFocusedUidChanged(newFocusedWindow.getOwningUid());
         }
 
         WindowState lastFocusedWindow = lastTarget != null ? lastTarget.getWindowState() : null;
