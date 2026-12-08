@@ -5036,12 +5036,13 @@ public final class ActiveServices {
         }
     }
 
-    // Chrome 150 declares native only isolated services (nativeService) that the native zygote
-    // starts, and its renderers die at once with the Trichrome library (#196). The services are
-    // refused so Chrome binds its regular sandboxed services. persist.pc.native_services=true opts in.
+    // Chromium (Chrome 150, Brave) declares native only isolated services (nativeService) for its
+    // renderers and has no fallback when bindService() returns false for them: no renderer ever
+    // starts and the page never draws (#167). The services run in the native zygote and work, so
+    // they are on by default. persist.pc.native_services=false turns them off (#196).
     private static boolean isNativeServiceDisabled(ServiceInfo sInfo) {
         return (sInfo.flags & ServiceInfo.FLAG_NATIVE_SERVICE) != 0
-                && !SystemProperties.getBoolean("persist.pc.native_services", false);
+                && !SystemProperties.getBoolean("persist.pc.native_services", true);
     }
 
     private ServiceLookupResult retrieveServiceLocked(Intent service,
@@ -5249,8 +5250,8 @@ public final class ActiveServices {
                     return null;
                 }
                 if (isNativeServiceDisabled(sInfo)) {
-                    Slog.w(TAG_SERVICE, "Native service " + sInfo.name + " is off on this build,"
-                            + " the caller falls back to its regular service");
+                    Slog.w(TAG_SERVICE, "Native service " + sInfo.name + " is off on this build"
+                            + " (persist.pc.native_services=false)");
                     return null;
                 }
                 if (instanceName != null
