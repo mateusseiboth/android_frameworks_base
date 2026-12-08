@@ -19,7 +19,6 @@ package com.android.systemui.statusbar.quickactions.calendar.domain.interactor
 import android.content.applicationContext
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.plugins.activityStarter
-import com.android.systemui.settings.userTracker
 import com.android.systemui.statusbar.quickactions.calendar.data.repository.CalendarEventsRepository
 import com.android.systemui.statusbar.quickactions.calendar.shared.model.CalendarEventModel
 import com.android.systemui.statusbar.quickactions.calendar.ui.viewmodel.CalendarPopupViewModel
@@ -43,7 +42,7 @@ val Kosmos.calendarPopupViewModelFactory by
                     eventsRepository = fakeCalendarEventsRepository,
                     activityStarter = activityStarter,
                     quickActionsInteractor = quickActionsInteractor,
-                    userTracker = userTracker,
+                    context = applicationContext,
                 )
         }
     }

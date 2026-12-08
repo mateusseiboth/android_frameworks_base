@@ -17,16 +17,17 @@
 package com.android.systemui.statusbar.quickactions.calendar.data.repository
 
 import android.Manifest.permission.READ_CALENDAR
+import android.app.ActivityManager
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.database.Cursor
+import android.os.UserHandle
 import android.provider.CalendarContract.Instances
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.statusbar.quickactions.calendar.shared.model.CalendarEventModel
-import com.android.systemui.settings.UserTracker
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -44,21 +45,25 @@ class CalendarEventsRepositoryImpl
 constructor(
     @Application private val context: Context,
     @Background private val bgDispatcher: CoroutineDispatcher,
-    private val userTracker: UserTracker,
 ) : CalendarEventsRepository {
 
     // SystemUI runs in the system user, but the calendar provider and its events belong to the
-    // user on screen (headless system user mode: user 10 or later).
+    // user on screen (headless system user mode: user 10 or later). The bar is composed while the
+    // login screen's user is current, so the user is read at every query, not once.
     private val userContext: Context
-        get() = userTracker.userContext
-
+        get() = context.createContextAsUser(UserHandle.of(ActivityManager.getCurrentUser()), 0)
 
     override suspend fun findEvents(beginMillis: Long, endMillis: Long): List<CalendarEventModel> {
+        val userContext = userContext
         if (userContext.checkSelfPermission(READ_CALENDAR) != PERMISSION_GRANTED) return emptyList()
-        return withContext(bgDispatcher) { queryInstances(beginMillis, endMillis) }
+        return withContext(bgDispatcher) { queryInstances(userContext, beginMillis, endMillis) }
     }
 
-    private fun queryInstances(beginMillis: Long, endMillis: Long): List<CalendarEventModel> {
+    private fun queryInstances(
+        userContext: Context,
+        beginMillis: Long,
+        endMillis: Long,
+    ): List<CalendarEventModel> {
         val uri =
             Instances.CONTENT_URI.buildUpon()
                 .also { ContentUris.appendId(it, beginMillis) }

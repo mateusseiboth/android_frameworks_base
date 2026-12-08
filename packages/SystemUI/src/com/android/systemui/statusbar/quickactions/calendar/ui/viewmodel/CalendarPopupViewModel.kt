@@ -16,11 +16,15 @@
 
 package com.android.systemui.statusbar.quickactions.calendar.ui.viewmodel
 
+import android.app.ActivityManager
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.UserHandle
 import android.provider.CalendarContract
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.plugins.ActivityStarter
-import com.android.systemui.settings.UserTracker
 import com.android.systemui.statusbar.quickactions.calendar.data.repository.CalendarEventsRepository
 import com.android.systemui.statusbar.quickactions.calendar.shared.model.CalendarEventModel
 import com.android.systemui.statusbar.quickactions.calendar.shared.model.UpcomingCalendarEvents
@@ -37,7 +41,7 @@ constructor(
     private val eventsRepository: CalendarEventsRepository,
     private val activityStarter: ActivityStarter,
     private val quickActionsInteractor: QuickActionsInteractor,
-    private val userTracker: UserTracker,
+    @Application private val context: Context,
 ) : StatusBarPopupViewModel {
 
     /** The next events from now, for the list under the month. */
@@ -51,9 +55,12 @@ constructor(
     /** Opens the event in the calendar app. */
     fun onEventClicked(event: CalendarEventModel) {
         startAndClose(
+            // The type is set here: resolving it asks the calendar provider of SystemUI's user (0),
+            // which has none, and calendar apps only take these links with their type.
             Intent(Intent.ACTION_VIEW)
-                .setData(
-                    ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId)
+                .setDataAndType(
+                    ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId),
+                    EVENT_TYPE,
                 )
                 .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMillis)
                 .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endMillis)
@@ -67,20 +74,31 @@ constructor(
                 .appendPath("time")
                 .also { ContentUris.appendId(it, dayMillis) }
                 .build()
-        startAndClose(Intent(Intent.ACTION_VIEW).setData(uri))
+        startAndClose(Intent(Intent.ACTION_VIEW).setDataAndType(uri, TIME_TYPE))
     }
 
     private fun startAndClose(intent: Intent) {
         quickActionsInteractor.close()
         // The calendar app is installed for the user on screen, not for SystemUI's system user.
+        // The bar is composed while the login screen's user is current (the user tracker still
+        // says user 0 then, where nothing resolves the intent), so the user is read on every click.
+        val user = UserHandle.of(ActivityManager.getCurrentUser())
         activityStarter.startActivity(
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            withCalendarApp(intent, user).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             /* dismissShade= */ true,
             /* animationController= */ null,
             /* showOverLockscreenWhenLocked= */ false,
-            userTracker.userHandle,
+            user,
         )
     }
+
+    /** [intent] when a calendar app handles it for [user], else a store search for one. */
+    private fun withCalendarApp(intent: Intent, user: UserHandle): Intent =
+        intent.takeIf { isHandledFor(it, user) }
+            ?: Intent(Intent.ACTION_VIEW, Uri.parse(STORE_SEARCH_URI))
+
+    private fun isHandledFor(intent: Intent, user: UserHandle): Boolean =
+        context.packageManager.resolveActivityAsUser(intent, 0, user.identifier) != null
 
     @AssistedFactory
     interface Factory : StatusBarPopupViewModel.Factory.Calendar {
@@ -90,5 +108,10 @@ constructor(
     private companion object {
         val UPCOMING_WINDOW_MILLIS = TimeUnit.DAYS.toMillis(7)
         const val MAX_EVENTS = 5
+        const val STORE_SEARCH_URI = "market://search?q=calendar&c=apps"
+        /** What the calendar provider reports for a day link (content://com.android.calendar/time/<ms>). */
+        const val TIME_TYPE = "time/epoch"
+        /** What the calendar provider reports for one event. */
+        const val EVENT_TYPE = "vnd.android.cursor.item/event"
     }
 }
