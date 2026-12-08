@@ -1572,6 +1572,7 @@ class DesktopTasksController(
         remoteTransition: RemoteTransition? = null,
         callback: IMoveToDesktopCallback? = null,
         targetTransition: IBinder? = null,
+        bounds: Rect? = null,
     ): Boolean {
         if (lockTaskChangeListener.isTaskLocked) {
             logV("moveTaskToDesk device in lock task mode, not moving")
@@ -1588,6 +1589,7 @@ class DesktopTasksController(
                 remoteTransition = remoteTransition,
                 callback = callback,
                 targetTransition = targetTransition,
+                bounds = bounds,
             )
         }
         val backgroundTask = recentTasksController?.findTaskInBackground(taskId)
@@ -1699,6 +1701,7 @@ class DesktopTasksController(
         remoteTransition: RemoteTransition? = null,
         callback: IMoveToDesktopCallback? = null,
         targetTransition: IBinder? = null,
+        bounds: Rect? = null,
     ): Boolean {
         val userId = task.userId
         val repository = userRepositories.getProfile(userId)
@@ -1719,7 +1722,7 @@ class DesktopTasksController(
             )
 
         val runOnTransitStart =
-            addDeskActivationWithMovingTaskChanges(deskId, wct, task, transitionSource)
+            addDeskActivationWithMovingTaskChanges(deskId, wct, task, transitionSource, bounds)
 
         val transition: IBinder
         if (targetTransition != null) {
@@ -4988,6 +4991,7 @@ class DesktopTasksController(
         wct: WindowContainerTransaction,
         task: RunningTaskInfo,
         transitionSource: DesktopModeTransitionSource,
+        bounds: Rect? = null,
     ): RunOnTransitStart? {
         val runOnTransitStart =
             addDeskActivationChanges(
@@ -4997,7 +5001,8 @@ class DesktopTasksController(
                 userId = task.userId,
                 enterReason = transitionSource.getEnterReason(),
             )
-        val taskBounds = addMoveToDeskTaskChanges(wct = wct, task = task, deskId = deskId)
+        val taskBounds =
+            addMoveToDeskTaskChanges(wct = wct, task = task, deskId = deskId, bounds = bounds)
         if (Flags.updateDesktopScrimOnMoveTaskToDesk() && taskBounds != null) {
             val repository = userRepositories.getProfile(task.userId)
             desktopScrimController.updateDesktopScrimIfNeeded(
@@ -5026,6 +5031,8 @@ class DesktopTasksController(
         wct: WindowContainerTransaction,
         task: RunningTaskInfo,
         deskId: Int,
+        // Bounds the task keeps instead of inherited or initial ones, see adoptParkedDesktopTasks.
+        bounds: Rect? = null,
     ): Rect? {
         val repository = userRepositories.getProfile(task.userId)
         val targetDisplayId = repository.getDisplayForDesk(deskId)
@@ -5040,7 +5047,8 @@ class DesktopTasksController(
         // Inherit bounds from closing task instance whenever applicable to prevent application
         // jumping different cascading positions.
         val taskBounds =
-            getInheritedExistingTaskBounds(repository, shellTaskOrganizer, task, deskId)
+            bounds
+                ?: getInheritedExistingTaskBounds(repository, shellTaskOrganizer, task, deskId)
                 ?: getInitialBounds(displayLayout, task, deskId)
         wct.setBounds(task.token, taskBounds)
         desksOrganizer.moveTaskToDesk(wct = wct, deskId = deskId, task = task)
@@ -5963,8 +5971,9 @@ class DesktopTasksController(
      * LineageOS for PCs: SystemUI restarts when the layout of the PC's bars changes. The desks are
      * root tasks the window manager removes, with their app windows, when their organizer dies, so
      * the SystemUI that ended moved the open app windows out of them first (PcSingleBarRestart
-     * Startable): visible freeform root tasks outside any desk. They go back on the default desk
-     * here, bottom first, so they stay open, in their order, and the taskbar brings them up again.
+     * Startable): freeform root tasks outside any desk. They go back on the default desk here: the
+     * visible ones bottom first, in their order, and the minimized ones still minimized, all with
+     * their bounds, so they stay open and the taskbar brings them up again.
      */
     private suspend fun adoptParkedDesktopTasks() {
         val userId = shellController.currentUserId
@@ -5975,31 +5984,62 @@ class DesktopTasksController(
                 logW("adoptParkedDesktopTasks no tasks: %s", e.message)
                 return
             }
-        val parked =
+        val allParked =
             tasks.filter {
                 it.userId == userId &&
-                    it.isVisible &&
                     it.displayId == DEFAULT_DISPLAY &&
                     it.parentTaskId == INVALID_TASK_ID &&
                     it.windowingMode == WINDOWING_MODE_FREEFORM &&
                     it.activityType == ACTIVITY_TYPE_STANDARD
             }
+        val (parked, parkedMinimized) = allParked.partition { it.isVisible }
         logV(
-            "adoptParkedDesktopTasks user=%d tasks=%s parked=%s",
+            "adoptParkedDesktopTasks user=%d tasks=%s parked=%s minimized=%s",
             userId,
             tasks.map { "${it.taskId}/${it.parentTaskId}/${it.windowingMode}/${it.isVisible}" },
             parked.map { it.taskId },
+            parkedMinimized.map { it.taskId },
         )
-        if (parked.isEmpty()) return
+        if (allParked.isEmpty()) return
         val deskId = getOrCreateDefaultDeskIdSuspending(DEFAULT_DISPLAY, userId)
+        adoptParkedMinimizedTasks(parkedMinimized, deskId, userId)
         for (task in parked.asReversed()) {
+            // Each window keeps its place and size: entering a desk would give it the initial
+            // bounds, the same for all of them.
             moveTaskToDesk(
                 taskId = task.taskId,
                 deskId = deskId,
                 userId = userId,
                 transitionSource = DesktopModeTransitionSource.TASKBAR,
+                bounds = Rect(task.configuration.windowConfiguration.bounds),
             )
         }
+    }
+
+    /**
+     * The windows that were minimized when SystemUI restarted (see [adoptParkedDesktopTasks]) go
+     * back into the desk's minimization container, minimized, with their bounds: they stay out of
+     * sight and the taskbar lists them as before.
+     */
+    private fun adoptParkedMinimizedTasks(tasks: List<RunningTaskInfo>, deskId: Int, userId: Int) {
+        if (tasks.isEmpty()) return
+        val repository = userRepositories.getProfile(userId)
+        val displayId = repository.getDisplayForDesk(deskId)
+        val wct = WindowContainerTransaction()
+        for (task in tasks) {
+            val bounds = Rect(task.configuration.windowConfiguration.bounds)
+            wct.setBounds(task.token, bounds)
+            desksOrganizer.moveTaskToDesk(wct, deskId, task, minimized = true)
+            repository.addTaskToDesk(
+                displayId = displayId,
+                deskId = deskId,
+                taskId = task.taskId,
+                isVisible = false,
+                taskBounds = bounds,
+            )
+            repository.minimizeTaskInDesk(displayId = displayId, deskId = deskId, taskId = task.taskId)
+        }
+        shellTaskOrganizer.applyTransaction(wct)
     }
 
     private suspend fun getOrCreateDefaultDeskIdSuspending(displayId: Int, userId: Int): Int {
