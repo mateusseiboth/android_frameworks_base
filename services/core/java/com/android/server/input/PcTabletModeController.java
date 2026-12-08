@@ -271,13 +271,14 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
                 || device.supportsSource(InputDevice.SOURCE_TOUCHPAD);
     }
 
-    /** A keyboard that carries the volume keys: its buttons must outlive tablet mode. */
+    /**
+     * A built-in device that carries the volume keys: its buttons must outlive tablet mode. Not
+     * only full keyboards: a touchpad or pointing stick that shares its device node with the
+     * tablet's buttons would otherwise take the volume keys down with it.
+     */
     private boolean hasButtonKeys(@NonNull InputDevice device) {
-        if (!device.isFullKeyboard()) {
-            return false;
-        }
         final boolean[] exists = new boolean[BUTTON_KEY_CODES.length];
-        mNative.hasKeys(device.getId(), InputDevice.SOURCE_KEYBOARD, BUTTON_KEY_CODES, exists);
+        mNative.hasKeys(device.getId(), InputDevice.SOURCE_ANY, BUTTON_KEY_CODES, exists);
         for (boolean found : exists) {
             if (found) {
                 return true;
