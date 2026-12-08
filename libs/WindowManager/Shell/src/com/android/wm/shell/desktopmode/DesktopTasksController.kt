@@ -6822,6 +6822,19 @@ class DesktopTasksController(
         val inImmersive = repository.isTaskInFullImmersiveState(taskInfo.taskId)
         val requestingImmersive = taskInfo.requestingImmersive
         enterImmersiveOnRequest(taskInfo, inImmersive, requestingImmersive)
+        if (inImmersive && !taskInfo.isFreeform) {
+            // The task left the desk while immersive (an app's own fullscreen request, #205). It has
+            // no desktop bounds to restore, and moveTaskToNonImmersive requires a freeform task:
+            // calling it threw and the return to the desk never ran. Drop the stale state so the
+            // task comes back from fullscreen as a normal freeform window.
+            repository.setTaskInFullImmersiveState(
+                displayId = taskInfo.displayId,
+                taskId = taskInfo.taskId,
+                immersive = false,
+            )
+            repository.removeBoundsBeforeFullImmersive(taskInfo.taskId)
+            return
+        }
         if (
             inImmersive &&
                 !requestingImmersive &&

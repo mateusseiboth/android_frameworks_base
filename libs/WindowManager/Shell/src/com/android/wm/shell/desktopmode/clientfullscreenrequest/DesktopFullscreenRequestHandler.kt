@@ -151,7 +151,11 @@ open class DesktopFullscreenRequestHandler(
             restorableState =
                 RestorableState.Desktop(
                     originalDeskId = requireNotNull(activeDesk),
-                    bounds = task.configuration.windowConfiguration.bounds,
+                    // An immersive window fills the screen: coming back must restore the bounds it had
+                    // before that, not the full screen (#205).
+                    bounds =
+                        repository.removeBoundsBeforeFullImmersive(task.taskId)
+                            ?: task.configuration.windowConfiguration.bounds,
                 ),
         )
     }
