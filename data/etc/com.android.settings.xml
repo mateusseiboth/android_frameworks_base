@@ -16,6 +16,8 @@
   -->
 <permissions>
     <privapp-permissions package="com.android.settings">
+        <!-- Settings > Display > Font installs and resets system fonts (FontManager). -->
+        <permission name="android.permission.UPDATE_FONTS"/>
         <permission name="android.permission.ACCESS_CHECKIN_PROPERTIES"/>
         <permission name="android.permission.ACCESS_NOTIFICATIONS"/>
         <permission name="android.permission.BACKUP"/>
