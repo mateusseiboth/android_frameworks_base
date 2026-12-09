@@ -91,6 +91,8 @@
 #if defined(__BIONIC__)
 #include <android/dlext_private.h>
 extern "C" void android_reset_stack_guards();
+// libdl_android: the target SDK the dynamic linker (and the native bridge, which asks it) applies.
+extern "C" void android_set_application_target_sdk_version(int target);
 #endif
 
 namespace {
@@ -356,7 +358,19 @@ enum RuntimeFlags : uint32_t {
     DEBUG_ENABLE_PTRACE = 1 << 25,
     ENABLE_PAGE_SIZE_APP_COMPAT = 1 << 26,
     AUDIT_OUTGOING_TRANSACTIONS = 1 << 27,
+    ALLOW_TEXT_RELOCATIONS = 1 << 28,
 };
+
+// Houdini's ARM linker asks the host linker for the app's target SDK and refuses libraries with
+// text relocations from 23 on (#208). An ARM app the user let in through Install old apps
+// (ALLOW_TEXT_RELOCATIONS) reports 22 to the linker only; ART keeps the real target SDK.
+static constexpr int kTextRelocationsTargetSdk = 22;
+static bool gTextRelocationsAllowed = false;
+
+static void ApplyTextRelocationsTargetSdk() {
+    if (!gTextRelocationsAllowed) return;
+    android_set_application_target_sdk_version(kTextRelocationsTargetSdk);
+}
 
 enum UnsolicitedZygoteMessageTypes : uint32_t {
     UNSOLICITED_ZYGOTE_MESSAGE_TYPE_RESERVED = 0,
@@ -2166,6 +2180,13 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids, 
         runtime_flags &= ~RuntimeFlags::ENABLE_PAGE_SIZE_APP_COMPAT;
     }
 
+    if ((runtime_flags & RuntimeFlags::ALLOW_TEXT_RELOCATIONS) != 0) {
+        gTextRelocationsAllowed = true;
+        // Before the post-fork hooks start the native bridge, in case it reads the value once.
+        ApplyTextRelocationsTargetSdk();
+        runtime_flags &= ~RuntimeFlags::ALLOW_TEXT_RELOCATIONS;
+    }
+
     __android_log_close();
     AStatsSocket_close();
 
@@ -3121,6 +3142,10 @@ static void com_android_internal_os_Zygote_nativeMarkOpenedFilesBeforePreload(JN
     gPreloadFds = GetOpenFds(fail_fn).release();
 }
 
+static void com_android_internal_os_Zygote_nativeApplyTextRelocationsTargetSdk(JNIEnv*, jclass) {
+    ApplyTextRelocationsTargetSdk();
+}
+
 static void com_android_internal_os_Zygote_nativeAllowFilesOpenedByPreload(JNIEnv* env, jclass) {
     // Ignore invocations when too early or too late.
     if (!gPreloadFds || gPreloadFdsExtracted) {
@@ -3190,6 +3215,8 @@ static const JNINativeMethod gMethods[] = {
          (void*)com_android_internal_os_Zygote_nativeMarkOpenedFilesBeforePreload},
         {"nativeAllowFilesOpenedByPreload", "()V",
          (void*)com_android_internal_os_Zygote_nativeAllowFilesOpenedByPreload},
+        {"nativeApplyTextRelocationsTargetSdk", "()V",
+         (void*)com_android_internal_os_Zygote_nativeApplyTextRelocationsTargetSdk},
 };
 
 int register_com_android_internal_os_Zygote(JNIEnv* env) {

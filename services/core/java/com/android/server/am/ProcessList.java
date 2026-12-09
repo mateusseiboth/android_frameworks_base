@@ -2066,6 +2066,11 @@ public final class ProcessList extends ProcessListInternal
                 runtimeFlags |= Zygote.AUDIT_OUTGOING_TRANSACTIONS;
             }
 
+            if (isTextRelocationsAllowed(app.info, instructionSet)) {
+                runtimeFlags |= Zygote.ALLOW_TEXT_RELOCATIONS;
+                Slog.i(TAG_PROCESSES, app + ": ARM libraries with text relocations allowed");
+            }
+
             // the per-user SELinux context must be set
             if (TextUtils.isEmpty(app.info.seInfoUser)) {
                 Slog.wtf(ActivityManagerService.TAG, "SELinux tag not defined",
@@ -2120,6 +2125,19 @@ public final class ProcessList extends ProcessListInternal
                     + (TextUtils.isEmpty(app.info.seInfoUser) ? "" : app.info.seInfoUser)
                     + extraInfo;
         }
+    }
+
+    /**
+     * Whether a 32-bit ARM app (run through the native bridge) may load libraries with text
+     * relocations (#208): the user turned on Settings > System > Install old apps
+     * (Settings.Global.PC_ALLOW_OLD_APPS) and the app targets 23 or later, where the linker refuses
+     * them. Older targets already load them; x86, x86_64 and arm64 processes never get the flag.
+     */
+    private boolean isTextRelocationsAllowed(ApplicationInfo info, String instructionSet) {
+        if (!"arm".equals(instructionSet)) return false;
+        if (info.targetSdkVersion < Build.VERSION_CODES.M) return false;
+        return android.provider.Settings.Global.getInt(mService.mContext.getContentResolver(),
+                android.provider.Settings.Global.PC_ALLOW_OLD_APPS, 0) != 0;
     }
 
     /**

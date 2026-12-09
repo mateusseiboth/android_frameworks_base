@@ -17522,6 +17522,14 @@ public final class Settings {
                 "art_verifier_verify_debuggable";
 
         /**
+         * Settings > System > Install old apps. 1 = apps targeting an SDK below the installable
+         * minimum install (as adb install --bypass-low-target-sdk-block), and 32-bit ARM apps may
+         * load libraries with text relocations (Zygote.ALLOW_TEXT_RELOCATIONS). Off when unset.
+         * @hide
+         */
+        public static final String PC_ALLOW_OLD_APPS = "pc_allow_old_apps";
+
+        /**
          * Power manager specific settings.
          * This is encoded as a key=value list, separated by commas. Ex:
          *

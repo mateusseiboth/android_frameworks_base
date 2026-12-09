@@ -207,6 +207,13 @@ public final class Zygote {
     /** Whether this process sends a copy of its binder transactions to the PCC audit log. */
     public static final int AUDIT_OUTGOING_TRANSACTIONS = 1 << 27;
 
+    /**
+     * 32-bit ARM app let in through Install old apps (Settings.Global.PC_ALLOW_OLD_APPS): the
+     * dynamic linker, and the native bridge that asks it, see target SDK 22, so libraries with
+     * text relocations load (#208). ART keeps the app's real target SDK.
+     */
+    public static final int ALLOW_TEXT_RELOCATIONS = 1 << 28;
+
     /** No external storage should be mounted. */
     public static final int MOUNT_EXTERNAL_NONE = IVold.REMOUNT_MODE_NONE;
     /** Default external storage should be mounted. */
@@ -483,6 +490,13 @@ public final class Zygote {
      * Called to do any initialization before starting an application.
      */
     static native void nativePreApplicationInit();
+
+    /**
+     * Tells the dynamic linker target SDK 22 again when this process got
+     * {@link #ALLOW_TEXT_RELOCATIONS}; VMRuntime.setTargetSdkVersion() overwrites it. No-op
+     * otherwise.
+     */
+    static native void nativeApplyTextRelocationsTargetSdk();
 
     /**
      * Special method to start the system server process. In addition to the

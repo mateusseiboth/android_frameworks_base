@@ -379,6 +379,9 @@ public class RuntimeInit {
         nativeSetExitWithoutCleanup(true);
 
         VMRuntime.getRuntime().setTargetSdkVersion(targetSdkVersion);
+        // setTargetSdkVersion() also told the linker the real target; an ARM app allowed text
+        // relocations (Zygote.ALLOW_TEXT_RELOCATIONS) needs 22 there again.
+        Zygote.nativeApplyTextRelocationsTargetSdk();
         VMRuntime.getRuntime().setDisabledCompatChanges(disabledCompatChanges);
 
         // For apps started via Zygote, we install AppCompatCallbacks here early
