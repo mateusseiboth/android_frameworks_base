@@ -22,6 +22,7 @@ import com.android.systemui.communal.domain.interactor.CommunalInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
 import com.android.systemui.keyguard.shared.model.KeyguardState.PRIMARY_BOUNCER
@@ -102,9 +103,13 @@ constructor(
      */
     val isBlurCurrentlySupported: StateFlow<Boolean> = repository.isBlurSupported
 
-    /** Whether the blurred wallpaper is supported. This feature is disabled on desktop. */
+    /**
+     * Whether the blurred wallpaper is supported. This feature is disabled on desktop, and on a PC:
+     * its shade panels float, and only the screen behind each panel is blurred (#248), not the
+     * whole screen under a veil.
+     */
     val isBlurredWallpaperOnShadeSupported: Boolean =
-        resources.getBoolean(R.bool.config_supportBlurredWallpaper)
+        resources.getBoolean(R.bool.config_supportBlurredWallpaper) && !PcSingleBar.isPcDevice()
 
     /** Radius of blur to be applied on the window root view. */
     val blurRadiusRequestedByShade: StateFlow<Float> = repository.blurRequestedByShade.asStateFlow()

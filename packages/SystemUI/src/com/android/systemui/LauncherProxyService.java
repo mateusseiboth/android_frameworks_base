@@ -78,6 +78,7 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.InputMethodManager;
@@ -89,6 +90,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.app.AssistUtils;
 import com.android.internal.app.IVoiceInteractionSessionListener;
 import com.android.internal.logging.UiEventLogger;
+import com.android.internal.policy.SystemBarUtils;
 import com.android.internal.util.ScreenshotHelper;
 import com.android.internal.util.ScreenshotRequest;
 import com.android.systemui.LauncherProxyService.LauncherProxyListener;
@@ -96,6 +98,7 @@ import com.android.systemui.broadcast.BroadcastDispatcher;
 import com.android.systemui.contextualeducation.GestureType;
 import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.Main;
+import com.android.systemui.desktop.PcSingleBar;
 import com.android.systemui.display.data.repository.DisplayRepository;
 import com.android.systemui.dump.DumpManager;
 import com.android.systemui.keyguard.KeyguardUnlockAnimationController;
@@ -111,6 +114,7 @@ import com.android.systemui.navigationbar.views.NavigationBarView;
 import com.android.systemui.navigationbar.views.buttons.KeyButtonView;
 import com.android.systemui.process.ProcessWrapper;
 import com.android.systemui.recents.ScreenPinningRequest;
+import com.android.systemui.res.R;
 import com.android.systemui.scene.domain.interactor.SceneInteractor;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.settings.DisplayTracker;
@@ -213,6 +217,8 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
     private boolean mIsSystemOrVisibleBgUser;
     private int mCurrentBoundedUserId = -1;
     private int mNavBarMode = NAV_BAR_MODE_3BUTTON;
+    // A PC's top edge swipe from the launcher: how far below the top it started.
+    private float mPcSwipeLiftY;
 
     @VisibleForTesting
     public ISystemUiProxy mSysUiProxy = new ISystemUiProxy.Stub() {
@@ -235,6 +241,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
 
         @Override
         public void onStatusBarTouchEvent(MotionEvent event) {
+            liftPcTopEdgeSwipe(event);
             moveShadeWindowIfNeeded(event);
             if (shouldIgnoreEvent(event)) {
                 Log.d(TAG_OPS, "Ignoring launcher swipe event for legacy shade due to touch event"
@@ -265,10 +272,46 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
             // TODO: b/407496148 - Refactor to use DisplayMetricsRepository instead
             final DisplayInfo displayInfo = new DisplayInfo();
             mDisplayTracker.getDisplay(event.getDisplayId()).getDisplayInfo(displayInfo);
-            // Gestures on the launcher homescreen always open the notifications shade.
-            mShadeExpansionTargetDisplayInteractor.setExpansionIntentForNotificationElement(
-                    event.getDisplayId());
+            if (isPcDualShade()) {
+                // A PC's launcher forwards only swipes from the top edge (#243), where the single
+                // bar and the classic layout have no status bar: like the status bar of the two
+                // bars, the start side opens the notifications and the end side quick settings.
+                mShadeExpansionTargetDisplayInteractor.setExpansionIntentFromStatusBarEvent(
+                        event.getX(), event.getDisplayId(), displayInfo.logicalWidth,
+                        mContext.getResources().getFloat(
+                                R.dimen.config_invocationGestureSplitRatio),
+                        mContext.getResources().getConfiguration().getLayoutDirection()
+                                == View.LAYOUT_DIRECTION_RTL);
+            } else {
+                // Gestures on the launcher homescreen always open the notifications shade.
+                mShadeExpansionTargetDisplayInteractor.setExpansionIntentForNotificationElement(
+                        event.getDisplayId());
+            }
             Trace.endSection();
+        }
+
+        /**
+         * A PC's dual shade picks the panel by where the swipe starts on the top edge
+         * (SceneContainerSwipeDetector): the end side opens quick settings. The launcher's swipe
+         * starts within a status bar's height of the top, and only once it moved past the touch
+         * slop: the whole gesture moves up by the start's height, so the shade always sees it
+         * start on the top edge, at the same distance from the start as the finger.
+         */
+        private void liftPcTopEdgeSwipe(MotionEvent event) {
+            if (!isPcDualShade()) {
+                return;
+            }
+            if (event.getActionMasked() == ACTION_DOWN) {
+                // A touchpad's scroll comes from anywhere on the screen: it stays where it is.
+                float y = event.getY();
+                mPcSwipeLiftY = y <= SystemBarUtils.getStatusBarHeight(mContext) ? y : 0f;
+            }
+            event.offsetLocation(0f, -mPcSwipeLiftY);
+        }
+
+        private boolean isPcDualShade() {
+            return SceneContainerFlag.isEnabled() && PcSingleBar.isPc(mContext)
+                    && mShadeModeInteractor.isDualShade();
         }
 
         @VisibleForTesting

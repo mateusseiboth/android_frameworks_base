@@ -17,12 +17,15 @@
 package com.android.systemui.window.data.repository
 
 import android.app.ActivityManager
+import android.content.Context
 import android.os.SystemProperties
 import android.view.CrossWindowBlurListeners
 import com.android.systemui.common.coroutine.ChannelExt.trySendWithFailureLogging
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.desktop.PcBarSettings
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.utils.coroutines.flow.conflatedCallbackFlow
 import com.android.systemui.window.data.repository.WindowRootViewBlurRepository.Companion.isDisableBlurSysPropSet
 import java.util.concurrent.Executor
@@ -33,6 +36,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 typealias BlurAppliedListener = Consumer<Int>
@@ -70,6 +75,7 @@ constructor(
     crossWindowBlurListeners: CrossWindowBlurListeners,
     @Main private val executor: Executor,
     @Application private val scope: CoroutineScope,
+    @Application private val context: Context,
 ) : WindowRootViewBlurRepository {
 
     override val trackingShadeMotion = MutableStateFlow(false)
@@ -92,8 +98,15 @@ constructor(
                 sendUpdate.accept(crossWindowBlurListeners.isCrossWindowBlurEnabled)
 
                 awaitClose { crossWindowBlurListeners.removeListener(sendUpdate) }
-            } // stateIn because this is backed by a binder call.
+            }
+            // A PC's Transparency and blur switch: off, the shade and the other blurred surfaces
+            // are opaque, as without blur support.
+            .combine(pcUiBlur()) { supported, pcUiBlur -> supported && pcUiBlur }
+            // stateIn because this is backed by a binder call.
             .stateIn(scope, SharingStarted.Eagerly, false)
+
+    private fun pcUiBlur() =
+        if (PcSingleBar.isPc(context)) PcBarSettings.uiBlur(context) else flowOf(true)
 
     override var blurAppliedListener: BlurAppliedListener? = null
 

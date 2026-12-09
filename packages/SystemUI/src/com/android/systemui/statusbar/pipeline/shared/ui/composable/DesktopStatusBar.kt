@@ -33,9 +33,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
@@ -103,6 +100,9 @@ import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.desktop.PcSingleBar
+import com.android.systemui.desktop.pcGlass
+import com.android.systemui.desktop.pcGlassColor
+import com.android.systemui.desktop.rememberPcGlass
 import com.android.systemui.desktop.tray.ui.LinuxTrayChips
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
@@ -141,8 +141,8 @@ object DesktopStatusBar {
 
 /**
  * Top level composable responsible for all UI shown for the Status Bar for DesktopMode. On a PC the
- * bars are solid, in the theme's colors (PcBarColors): the two bars layout gets a top bar, the
- * single bar the status contents at the right of the taskbar.
+ * two bars layout gets a top bar over the wallpaper or the app, and the single bar the status
+ * contents at the right of the taskbar, in the theme's colors (PcBarColors).
  */
 @Composable
 fun DesktopStatusBar(
@@ -155,11 +155,15 @@ fun DesktopStatusBar(
 ) {
     val isDarkTheme = isSystemInDarkTheme()
     val areaDark = remember(isDarkTheme) { IsAreaDark { isDarkTheme } }
+    val isSingleBar = rememberIsSingleBar()
+    val isGlass = rememberPcGlass().value
+    val colors = PcBarColors.of(isDarkTheme).let { if (isGlass) it.asGlass() else it }
     CompositionLocalProvider(
-        LocalBarAreaDark provides areaDark,
-        LocalPcBarColors provides PcBarColors.of(isDarkTheme),
+        // On the frosted top bar the contents follow the theme too, as on the taskbar.
+        LocalBarAreaDark provides areaDark.takeIf { isSingleBar || isGlass },
+        LocalPcBarColors provides colors,
     ) {
-        if (rememberIsSingleBar()) {
+        if (isSingleBar) {
             SingleBarStatusBar(
                 viewModel = viewModel,
                 clockViewModelFactory = clockViewModelFactory,
@@ -175,6 +179,7 @@ fun DesktopStatusBar(
                 statusBarIconController = statusBarIconController,
                 iconManagerFactory = iconManagerFactory,
                 iconViewStore = iconViewStore,
+                isGlass = isGlass,
                 modifier = modifier,
             )
         }
@@ -182,8 +187,10 @@ fun DesktopStatusBar(
 }
 
 /**
- * The bars are solid in the theme's colors (light theme, light bar), whatever the app or wallpaper
- * under them shows: the area under the status contents is dark exactly when the theme is.
+ * In the single bar the status contents sit on the taskbar, whose color follows the theme (light
+ * theme, light taskbar), not on what the app or wallpaper at the top shows: the area under them is
+ * dark exactly when the theme is. The top bar has no background of its own (#248): its contents
+ * follow what is under them, like the phone's status bar.
  */
 private val LocalBarAreaDark = staticCompositionLocalOf<IsAreaDark?> { null }
 
@@ -199,9 +206,11 @@ private fun rememberIsSingleBar(): Boolean {
 }
 
 /**
- * The top bar of the two bars layout, solid in the theme's colors, its items where they were: the
- * time, the date and the notifications at the left, the chips and the status icons (in a pill) at
- * the right. The media chip can sit in the middle instead (PcBarSettings.MEDIA_CHIP_CENTERED).
+ * The top bar of the two bars layout, without a background of its own: the wallpaper or the app
+ * shows through and the contents take a light or dark tint for what is under them (#248). With
+ * Transparency and blur on ([isGlass]) it is frosted, and its contents follow the theme. The time,
+ * the date and the notifications at the left, the chips and the status icons at the right. The
+ * media chip can sit in the middle instead (PcBarSettings.MEDIA_CHIP_CENTERED).
  */
 @Composable
 private fun TopBar(
@@ -210,25 +219,23 @@ private fun TopBar(
     statusBarIconController: StatusBarIconController,
     iconManagerFactory: TintedIconManager.Factory,
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
+    isGlass: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalPcBarColors.current
     val isMediaChipCentered = rememberIsMediaChipCentered()
+    // Transparency and blur: a frosted bar in the palette's tone, the screen behind it blurred.
+    val glass =
+        if (isGlass) {
+            Modifier.pcGlass(pcGlassColor(LocalContext.current, isSystemInDarkTheme()), 0.dp)
+        } else {
+            Modifier
+        }
     TopBarWithCenteredChip(
         isFallbackAtStart = viewModel.isNotificationsChipAtStart,
         modifier =
             modifier
                 .fillMaxSize()
-                // Solid, in the theme's colors, with a line under it: no translucency.
-                .background(colors.surface)
-                .drawBehind {
-                    val line = 1.dp.toPx()
-                    drawRect(
-                        color = colors.line,
-                        topLeft = Offset(0f, size.height - line),
-                        size = Size(size.width, line),
-                    )
-                }
+                .then(glass)
                 .statusBarHover(viewModel),
         bar = {
             TopBarRow(
@@ -258,7 +265,6 @@ private fun TopBarRow(
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
     isMediaChipIncluded: Boolean,
 ) {
-    val colors = LocalPcBarColors.current
     // TODO(433589833): Update padding values to match UX specs.
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -328,7 +334,6 @@ private fun TopBarRow(
                     viewModel = viewModel,
                     statusBarIconController = statusBarIconController,
                     iconManagerFactory = iconManagerFactory,
-                    pillColor = colors.chip,
                 )
             }
         }
@@ -1070,8 +1075,6 @@ private fun QuickSettingsChip(
     iconManagerFactory: TintedIconManager.Factory,
     modifier: Modifier = Modifier,
     isMergedWithNotifications: Boolean = false,
-    // The top bar shows the status icons in a pill of this color, when given.
-    pillColor: Color? = null,
 ) {
     val isHighlighted =
         viewModel.isQuickSettingsChipHighlighted ||
@@ -1109,9 +1112,7 @@ private fun QuickSettingsChip(
                         start = DesktopStatusBar.Dimensions.ElementSpacing / 2,
                         end = DesktopStatusBar.Dimensions.PaddingHorizontal,
                     ),
-            backgroundColor =
-                pillColor.takeIf { chipHighlightModel is ChipHighlightModel.Transparent }
-                    ?: chipHighlightModel.backgroundColor,
+            backgroundColor = chipHighlightModel.backgroundColor,
             hoverBackgroundColor = hoverColor,
             rippleColor = rippleColor,
             horizontalArrangement =

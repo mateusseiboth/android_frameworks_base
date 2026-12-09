@@ -16,15 +16,21 @@
 
 package com.android.systemui.desktop
 
+import android.app.ActivityManager
 import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemProperties
 import android.os.UserHandle
 import android.provider.Settings
+import android.view.CrossWindowBlurListeners
+import java.util.concurrent.Executor
+import java.util.function.Consumer
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -185,6 +191,45 @@ object PcBarSettings {
     @JvmStatic
     fun isClassicBar(context: Context): Boolean =
         PcSingleBar.isEnabled(context) && read(context, CLASSIC_BAR, 0)
+
+    /**
+     * Transparency and blur of a PC's bars and panels (Settings > System > Taskbar): translucent
+     * surfaces with what is behind them blurred, only behind them. On when unset. Launcher3 reads
+     * it too (Modules.provideWindowBlurState): change both together.
+     */
+    const val UI_BLUR = "pc_ui_blur"
+
+    @JvmStatic fun isUiBlur(context: Context): Boolean = read(context, UI_BLUR, 1)
+
+    /** [isUiBlur], again on every change of the setting. */
+    fun uiBlur(context: Context): Flow<Boolean> = observe(context, UI_BLUR) { isUiBlur(context) }
+
+    /**
+     * Whether a PC's bars and panels are translucent over a blur: [isUiBlur], and the system
+     * renders window blurs (ro.surface_flinger.supports_background_blur, not turned off by Reduce
+     * blur effects, battery saver or the thermal state). Again on every change of either.
+     */
+    fun glass(context: Context): Flow<Boolean> =
+        combine(uiBlur(context), windowBlursEnabled()) { setting, blurs -> setting && blurs }
+            .distinctUntilChanged()
+
+    /** Whether the system renders window blurs now, again on every change. */
+    private fun windowBlursEnabled(): Flow<Boolean> =
+        callbackFlow {
+                val listeners = CrossWindowBlurListeners.getInstance()
+                val listener = Consumer<Boolean> { trySend(it && isBlurAllowed()) }
+                listeners.addListener(Executor { it.run() }, listener)
+                trySend(listeners.isCrossWindowBlurEnabled && isBlurAllowed())
+                awaitClose { listeners.removeListener(listener) }
+            }
+            .conflate()
+            .distinctUntilChanged()
+
+    // As SystemUI's own blurs (WindowRootViewBlurRepository): not on low end graphics, nor in tests.
+    private fun isBlurAllowed(): Boolean =
+        CrossWindowBlurListeners.CROSS_WINDOW_BLUR_SUPPORTED &&
+            ActivityManager.isHighEndGfx() &&
+            !SystemProperties.getBoolean("persist.sysui.disableBlur", false)
 
     /** [isMediaChipEnabled], again on every change of the setting. */
     fun mediaChipEnabled(context: Context): Flow<Boolean> =

@@ -16,12 +16,34 @@
 
 package com.android.systemui.desktop
 
+import android.content.Context
+import android.graphics.Canvas
+import android.view.View
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * Colors of a PC's bars, the same as the launcher's taskbar (Launcher3's pc_bar_colors.xml), so the
- * status contents sit on the bar without a seam. Solid surfaces: the bars are never translucent
- * nor blurred, which would cost a full screen pass per frame.
+ * Colors of what sits on a PC's bars, the same as the launcher's taskbar (Launcher3's
+ * pc_bar_colors.xml), so the status contents match the taskbar's buttons. The bars themselves are
+ * not drawn in [surface]: the taskbar takes its own color, from the wallpaper, and the top bar has
+ * no background (#248). With Transparency and blur on ([PcBarSettings.glass]) the bars and the shade
+ * panels are frosted instead ([pcGlass]): only the screen behind them is blurred.
  */
 data class PcBarColors(
     val surface: Color,
@@ -60,5 +82,87 @@ data class PcBarColors(
 
         /** The colors of the system's theme. */
         fun of(isDarkTheme: Boolean): PcBarColors = if (isDarkTheme) Dark else Light
+    }
+
+    /**
+     * On a frosted bar ([pcGlass]) the lines and pills are the text color, see through, so the
+     * bar's tone shows in them: the same as Launcher3's PcBar (GLASS_*_ALPHA).
+     */
+    fun asGlass(): PcBarColors =
+        copy(
+            line = text.copy(alpha = 0x29 / 255f),
+            chip = text.copy(alpha = 0x14 / 255f),
+            chipHover = text.copy(alpha = 0x24 / 255f),
+        )
+}
+
+/**
+ * A PC's frosted surface (#248): the palette's secondary tone, translucent, over the screen behind.
+ * Light and dark like the theme. Launcher3's taskbar uses the same tones (PcBar.glassColor): change
+ * both together.
+ */
+fun pcGlassColor(context: Context, isDarkTheme: Boolean): Color {
+    val tone =
+        if (isDarkTheme) android.R.color.system_accent2_900 else android.R.color.system_accent2_50
+    val alpha = if (isDarkTheme) PC_GLASS_ALPHA_DARK else PC_GLASS_ALPHA_LIGHT
+    return Color(context.getColor(tone)).copy(alpha = alpha)
+}
+
+private const val PC_GLASS_ALPHA_LIGHT = 0.80f
+private const val PC_GLASS_ALPHA_DARK = 0.76f
+
+/** Blur radius behind a PC's frosted surfaces, the taskbar's too. */
+val PcGlassBlurRadius = 30.dp
+
+/** [PcBarSettings.glass] as a state: whether a PC's bars and panels are frosted now. */
+@Composable
+fun rememberPcGlass(): State<Boolean> {
+    val context = LocalContext.current
+    val glass = remember(context) { PcBarSettings.glass(context) }
+    return glass.collectAsState(initial = false)
+}
+
+/**
+ * Draws [color] behind the element in a rounded rectangle of [cornerRadius], with the screen behind
+ * that rectangle blurred: a background blur region of the window (BackgroundBlurDrawable), so
+ * nothing else on the screen is blurred and nothing in the window gets slower to touch.
+ */
+@Composable
+fun Modifier.pcGlass(color: Color, cornerRadius: Dp): Modifier {
+    val view = LocalView.current
+    val blur = remember(view) { GlassBlur(view) }
+    DisposableEffect(blur) { onDispose { blur.release() } }
+    val blurPx = with(LocalDensity.current) { PcGlassBlurRadius.roundToPx() }
+    return drawBehind {
+        val radius = min(cornerRadius.toPx(), size.minDimension / 2f)
+        blur.draw(
+            drawContext.canvas.nativeCanvas,
+            size.width.roundToInt(),
+            size.height.roundToInt(),
+            radius,
+            blurPx,
+        )
+        drawRoundRect(color = color, cornerRadius = CornerRadius(radius))
+    }
+}
+
+/** The blur region of one frosted element, made once its window has a view root. */
+private class GlassBlur(private val view: View) {
+    private var drawable: BackgroundBlurDrawable? = null
+
+    fun draw(canvas: Canvas, width: Int, height: Int, cornerRadius: Float, blurPx: Int) {
+        val blur =
+            drawable ?: view.viewRootImpl?.createBackgroundBlurDrawable()?.also { drawable = it }
+        blur ?: return
+        blur.setVisible(true, false)
+        blur.setBlurRadius(blurPx)
+        blur.setCornerRadius(cornerRadius)
+        blur.setBounds(0, 0, width, height)
+        blur.draw(canvas)
+    }
+
+    fun release() {
+        drawable?.setVisible(false, false)
+        drawable = null
     }
 }

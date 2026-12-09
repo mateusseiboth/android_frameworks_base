@@ -17,6 +17,7 @@
 package com.android.systemui.shade.ui.composable
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,6 +58,8 @@ import com.android.mechanics.behavior.VerticalExpandContainerSpec
 import com.android.mechanics.behavior.verticalExpandContainerBackground
 import com.android.mechanics.compose.modifier.motionDriver
 import com.android.systemui.desktop.PcSingleBar
+import com.android.systemui.desktop.pcGlass
+import com.android.systemui.desktop.pcGlassColor
 import com.android.systemui.qs.ui.composable.TileRevealFlag
 import com.android.systemui.res.R
 import com.android.systemui.scene.ui.composable.LocalSceneContainerPreloadedResources
@@ -91,6 +94,7 @@ fun ContentScope.OverlayShade(
     // bell is, like the clipboard panel opens above its button.
     val context = LocalContext.current
     val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
+    val isPc = remember(context) { PcSingleBar.isPc(context) }
     val bellStartPx = PcSingleBar.notificationsChipStartPx
     val isAboveBell =
         isSingleBar && !isFullWidth && alignmentOnWideScreens != Alignment.End && !bellStartPx.isNaN()
@@ -127,7 +131,9 @@ fun ContentScope.OverlayShade(
     }
 
     Box(modifier) {
-        OverlayScrim(showBackgroundColor = enableTransparency, onClicked = onScrimClicked)
+        // A PC's panels float over the desktop: no veil over the whole screen, only the screen
+        // behind each panel is blurred (#248).
+        OverlayScrim(showBackgroundColor = enableTransparency && !isPc, onClicked = onScrimClicked)
 
         Box(
             modifier =
@@ -142,6 +148,7 @@ fun ContentScope.OverlayShade(
         ) {
             Panel(
                 enableTransparency = enableTransparency,
+                isPc = isPc,
                 spec = panelSpec,
                 modifier =
                     Modifier.overscroll(verticalOverscrollEffect)
@@ -212,16 +219,25 @@ fun ContentScope.OverlayShade(
 @Composable
 private fun ContentScope.Panel(
     enableTransparency: Boolean,
+    isPc: Boolean,
     spec: VerticalExpandContainerSpec,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)?,
     content: @Composable () -> Unit,
 ) {
+    // A PC's frosted panel: the bars' translucent tone, with only the screen behind the panel
+    // blurred (a blur region of the window, which leaves the panel's contents interactive).
+    val isPcGlass = isPc && enableTransparency
+    val background =
+        if (isPcGlass) pcGlassColor(LocalContext.current, isSystemInDarkTheme())
+        else Colors.panelBackground(enableTransparency)
+    val glass = if (isPcGlass) Modifier.pcGlass(Color.Transparent, spec.radius) else Modifier
     Box(
         modifier =
             modifier
                 .disableSwipesWhenScrolling()
-                .verticalExpandContainerBackground(Colors.panelBackground(enableTransparency), spec)
+                .then(glass)
+                .verticalExpandContainerBackground(background, spec)
     ) {
         Column {
             header?.invoke()
