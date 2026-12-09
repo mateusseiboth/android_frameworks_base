@@ -35,12 +35,12 @@ import com.android.systemui.statusbar.phone.create
 import com.android.systemui.util.Assert
 import javax.inject.Inject
 
-/** The phone chip on the screen: what the panel opens next to. [bounds] are the screen's. */
+/** The taskbar's CapivaConnect button: what the panel opens next to. [bounds] are the screen's. */
 data class PhoneHubAnchor(val display: Display, val bounds: Rect)
 
 /**
- * The phone panel's window: a dialog under the chip, or above it when the bar is at the bottom of
- * the screen (the single bar). A dialog, not the quick actions overlay, because the panel takes
+ * The phone panel's window: a dialog above the taskbar's button, or under it if the button is in
+ * the screen's upper half. A dialog, not the quick actions overlay, because the panel takes
  * text: the inline reply needs a window that can hold the keyboard's focus.
  */
 @SysUISingleton
@@ -57,8 +57,9 @@ constructor(
         get() = currentDialog?.isShowing == true
 
     /**
-     * Opens the panel, or closes it when it shows. A click on the chip while the panel shows first
-     * reaches the panel as a touch outside, which closes it: that click must not open it again.
+     * Opens the panel, or closes it when it shows. A click on the button while the panel shows
+     * first reaches the panel as a touch outside, which closes it: that click must not open it
+     * again.
      */
     fun toggle(anchor: PhoneHubAnchor, content: @Composable (dismiss: () -> Unit) -> Unit): Boolean {
         Assert.isMainThread()
@@ -120,7 +121,7 @@ constructor(
         val isAtBottom = bounds.centerY() > screen.centerY()
         val gap = (PANEL_GAP_DP * context.resources.displayMetrics.density).toInt()
         val width = (PANEL_WIDTH_DP * context.resources.displayMetrics.density).toInt()
-        // Centered on the chip, kept on the screen.
+        // Centered on the button, kept on the screen.
         val left = (bounds.centerX() - width / 2).coerceIn(gap, maxOf(gap, screen.right - width - gap))
         gravity = (if (isAtBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.LEFT
         x = left

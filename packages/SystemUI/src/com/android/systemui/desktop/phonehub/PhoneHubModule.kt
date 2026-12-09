@@ -17,6 +17,7 @@
 package com.android.systemui.desktop.phonehub
 
 import com.android.systemui.CoreStartable
+import com.android.systemui.desktop.phonehub.ui.PhoneHubViewModel
 import dagger.Binds
 import dagger.Module
 import dagger.multibindings.ClassKey
@@ -30,4 +31,10 @@ interface PhoneHubModule {
     @IntoMap
     @ClassKey(PhoneHubRepository::class)
     fun bindPhoneHubRepository(repository: PhoneHubRepository): CoreStartable
+
+    /** Opens the phone panel when the taskbar's CapivaConnect button is clicked. */
+    @Binds
+    @IntoMap
+    @ClassKey(PhoneHubViewModel::class)
+    fun bindPhoneHubViewModel(viewModel: PhoneHubViewModel): CoreStartable
 }

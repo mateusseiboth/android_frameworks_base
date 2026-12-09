@@ -38,6 +38,7 @@ import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.desktop.PcBarSettings
 import com.android.systemui.settings.UserTracker
 import java.io.PrintWriter
 import java.util.concurrent.Executor
@@ -66,10 +67,16 @@ constructor(
     /** Null while CapivaConnect is off, not installed, or before its first answer. */
     val state: StateFlow<PhoneHubState?> = _state.asStateFlow()
 
+    private val _isEnabled = MutableStateFlow(false)
+
+    /** CapivaConnect's main switch is on for the user on screen: the taskbar shows its button. */
+    val isEnabled: StateFlow<Boolean> = _isEnabled.asStateFlow()
+
     private val executor = Executor { handler.post(it) }
     private val rebind = Runnable { bind() }
     private var connection: Connection? = null
     private var retriesLeft = MAX_RETRIES
+    private var publishedBadge: Pair<Int, Int>? = null
 
     // UserTracker keeps its callbacks weakly: this one lives in a field.
     private val userCallback =
@@ -113,6 +120,11 @@ constructor(
         handler.post { connection?.sendCommand(args) }
     }
 
+    /** A click came before the service answered: bind again if the retries gave up. */
+    fun reconnect() {
+        handler.post { if (connection == null) bindAnew() }
+    }
+
     /** The user the panel's activities open in. */
     val userId: Int
         get() = userTracker.userId
@@ -125,9 +137,10 @@ constructor(
     private fun bind() {
         unbind()
         val userId = userTracker.userId
-        // The login screen: nobody's apps run there.
-        if (UserManager.isHeadlessSystemUserMode() && userId == UserHandle.USER_SYSTEM) return
-        if (!isSwitchOn(userId)) return
+        _isEnabled.value = isAvailable(userId)
+        if (!_isEnabled.value) return
+        // What the taskbar's button showed last time is old news.
+        publishBadge(userId, null)
         val newConnection = Connection(userId)
         connection = newConnection
         if (newConnection.bind()) return
@@ -135,15 +148,41 @@ constructor(
         retryLater()
     }
 
+    // The login screen runs nobody's apps.
+    private fun isAvailable(userId: Int): Boolean =
+        !(UserManager.isHeadlessSystemUserMode() && userId == UserHandle.USER_SYSTEM) && isSwitchOn(userId)
+
     private fun isSwitchOn(userId: Int): Boolean =
         Settings.Secure.getIntForUser(context.contentResolver, PhoneHubContract.SETTING_ENABLED, 0, userId) == 1
 
     private fun unbind() {
         handler.removeCallbacks(rebind)
-        connection?.unbind()
+        connection?.let {
+            it.unbind()
+            publishBadge(it.userId, null)
+        }
         connection = null
         _state.value = null
     }
+
+    /**
+     * The phone as the taskbar's CapivaConnect button shows it, for the launcher of [userId]
+     * (PcBarSettings.PHONE_HUB_BADGE). Written only when it changes: the state comes often.
+     */
+    private fun publishBadge(userId: Int, state: PhoneHubState?) {
+        val badge = userId to badgeOf(state)
+        if (badge == publishedBadge) return
+        publishedBadge = badge
+        Settings.Secure.putIntForUser(context.contentResolver, PcBarSettings.PHONE_HUB_BADGE, badge.second, userId)
+    }
+
+    private fun badgeOf(state: PhoneHubState?): Int =
+        when {
+            state == null || !state.hasPhone -> PcBarSettings.PHONE_BADGE_NONE
+            !state.isConnected -> PcBarSettings.PHONE_BADGE_AWAY
+            state.battery in 0..100 -> state.battery
+            else -> PcBarSettings.PHONE_BADGE_CONNECTED
+        }
 
     private fun retryLater() {
         if (retriesLeft == 0) return
@@ -159,8 +198,8 @@ constructor(
             PhoneHubContract.MSG_PHOTOS to { data, current -> current.copy(photos = PhoneHubParser.parsePhotos(data)) },
         )
 
-    // The panel shows once the state came: until then the chip does not know if a phone is paired.
-    private fun onMessage(what: Int, data: Bundle) {
+    // The panel's content shows once the state came: until then nobody knows if a phone is paired.
+    private fun onMessage(userId: Int, what: Int, data: Bundle) {
         val update = updates[what] ?: return
         val isFirst = _state.value == null
         if (isFirst && what != PhoneHubContract.MSG_STATE) return
@@ -169,11 +208,13 @@ constructor(
         } catch (e: RuntimeException) {
             Log.w(TAG, "phone panel message $what not read: ${e.javaClass.simpleName}")
         }
+        publishBadge(userId, _state.value)
     }
 
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         val current = connection
-        pw.println("user=${current?.userId} connected=${current?.service != null}")
+        pw.println("enabled=${_isEnabled.value} user=${current?.userId} connected=${current?.service != null}")
+        pw.println("badge=$publishedBadge")
         pw.println("state=${_state.value?.let { "phone=${it.hasPhone} connected=${it.isConnected}" }}")
     }
 
@@ -186,7 +227,7 @@ constructor(
             Messenger(
                 object : Handler(handler.looper) {
                     override fun handleMessage(msg: Message) {
-                        if (isCurrent) onMessage(msg.what, msg.data)
+                        if (isCurrent) onMessage(userId, msg.what, msg.data)
                     }
                 }
             )
@@ -241,7 +282,9 @@ constructor(
         // The system binds it again when the service comes back.
         override fun onServiceDisconnected(name: ComponentName) {
             service = null
-            if (isCurrent) _state.value = null
+            if (!isCurrent) return
+            _state.value = null
+            publishBadge(userId, null)
         }
 
         // An update of the app, or too many crashes: only a new binding works.

@@ -402,6 +402,15 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
                     onRecentsButtonPositionChanged(position));
         }
 
+        @Override
+        public void togglePhoneHub(int displayId, Rect bounds) {
+            if (bounds == null) {
+                return;
+            }
+            verifyCallerAndClearCallingIdentityPostMain("togglePhoneHub", () ->
+                    onPhoneHubToggled(displayId, bounds));
+        }
+
         private boolean sendEvent(int action, int code, int displayId, int repeat, int flags) {
             long when = SystemClock.uptimeMillis();
             final KeyEvent ev = new KeyEvent(when, when, action, code, repeat,
@@ -1219,6 +1228,12 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         }
     }
 
+    private void onPhoneHubToggled(int displayId, Rect bounds) {
+        for (int i = mConnectionCallbacks.size() - 1; i >= 0; --i) {
+            mConnectionCallbacks.get(i).onPhoneHubToggled(displayId, bounds);
+        }
+    }
+
     private void notifyConnectionChanged() {
         for (int i = mConnectionCallbacks.size() - 1; i >= 0; --i) {
             mConnectionCallbacks.get(i).onConnectionChanged(mLauncherProxy != null);
@@ -1423,6 +1438,8 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         default void onAssistantProgress(@FloatRange(from = 0.0, to = 1.0) float progress) {}
         default void onAssistantGestureCompletion(float velocity) {}
         default void onRecentsButtonPositionChanged(Rect position) {}
+        /** The taskbar's CapivaConnect button, at {@code bounds} on the screen, was clicked. */
+        default void onPhoneHubToggled(int displayId, Rect bounds) {}
         default void startAssistant(Bundle bundle) {}
         default void setAssistantOverridesRequested(int[] invocationTypes) {}
         default void animateNavBarLongPress(boolean isTouchDown, boolean shrink, long durationMs) {}

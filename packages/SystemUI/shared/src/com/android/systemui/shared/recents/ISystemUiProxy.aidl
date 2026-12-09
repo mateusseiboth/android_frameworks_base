@@ -212,5 +212,11 @@ interface ISystemUiProxy {
      */
     oneway void onSleepEvent(in MotionEvent event) = 63;
 
-    // Next id = 64
+    /**
+     * LineageOS for PCs: the taskbar's CapivaConnect button was clicked. Opens the phone panel next
+     * to {@param bounds} (the button, in screen pixels) on {@param displayId}, or closes it.
+     */
+    oneway void togglePhoneHub(int displayId, in Rect bounds) = 64;
+
+    // Next id = 65
 }

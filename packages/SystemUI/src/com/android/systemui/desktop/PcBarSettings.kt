@@ -81,6 +81,18 @@ object PcBarSettings {
      */
     const val STATUS_WIDTH_PX = "pc_status_width_px"
 
+    /**
+     * Settings.Secure, written by SystemUI while CapivaConnect's switch is on: the phone as the
+     * taskbar's CapivaConnect button shows it. [PHONE_BADGE_NONE] without a paired phone (or before
+     * CapivaConnect answered), [PHONE_BADGE_AWAY] while the paired phone is out of reach,
+     * [PHONE_BADGE_CONNECTED] while connected with an unknown battery, else the phone's battery
+     * from 0 to 100. Launcher3's PcPhoneButton keeps a copy of these values: change both together.
+     */
+    const val PHONE_HUB_BADGE = "pc_phone_hub_badge"
+    const val PHONE_BADGE_NONE = -1
+    const val PHONE_BADGE_AWAY = -2
+    const val PHONE_BADGE_CONNECTED = -3
+
     @JvmStatic
     fun readNavWidthPx(context: Context): Int =
         Settings.System.getIntForUser(

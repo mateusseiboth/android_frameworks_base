@@ -5080,12 +5080,12 @@
     <!-- Name of the desktop status bar's arrow that shows the tray icons of Linux apps that do not fit. [CHAR LIMIT=40] -->
     <string name="accessibility_linux_tray_overflow">More tray icons</string>
     <string name="desktop_status_bar_more_notifications" translatable="false">+<xliff:g id="count" example="3">%1$d</xliff:g></string>
-    <!-- Desktop status bar: the phone panel of CapivaConnect (the phone chip and its popup). -->
-    <string name="accessibility_phone_hub">Phone</string>
+    <!-- PC: the phone panel of CapivaConnect, opened by its button in the taskbar. -->
     <string name="phone_hub_battery" translatable="false"><xliff:g id="percent" example="84">%1$d</xliff:g>%%</string>
     <string name="phone_hub_settings">Settings</string>
     <string name="phone_hub_disconnected">Not connected</string>
     <string name="phone_hub_disconnected_hint">Open CapivaConnect on your phone, on the same network as this computer.</string>
+    <string name="phone_hub_connecting">Connecting to CapivaConnect…</string>
     <string name="phone_hub_install_title">Connect your phone</string>
     <string name="phone_hub_install_text">Install CapivaConnect on your phone and open it on the same network.</string>
     <string name="phone_hub_qr_description">QR code to install CapivaConnect on your phone</string>

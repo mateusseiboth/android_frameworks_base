@@ -16,19 +16,26 @@
 
 package com.android.systemui.desktop.phonehub.ui
 
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Bundle
+import com.android.systemui.CoreStartable
+import com.android.systemui.LauncherProxyService
+import com.android.systemui.LauncherProxyService.LauncherProxyListener
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.desktop.phonehub.PhoneHubContract as C
 import com.android.systemui.desktop.phonehub.PhoneHubRepository
 import com.android.systemui.desktop.phonehub.PhoneHubState
 import com.android.systemui.desktop.phonehub.PhoneNotification
 import com.android.systemui.desktop.phonehub.PhonePhoto
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The phone chip of the status bars and its panel. Every click becomes a command to CapivaConnect,
- * which does the work in the person's user. Main thread only.
+ * The phone panel, opened by the taskbar's CapivaConnect button (Launcher3's PcPhoneButton, through
+ * ISystemUiProxy.togglePhoneHub). Every click becomes a command to CapivaConnect, which does the
+ * work in the person's user. Main thread only.
  */
 @SysUISingleton
 class PhoneHubViewModel
@@ -36,12 +43,29 @@ class PhoneHubViewModel
 constructor(
     private val repository: PhoneHubRepository,
     private val popup: PhoneHubPopup,
-) {
-    /** Null while CapivaConnect is off: no chip then. */
+    private val launcherProxyService: LauncherProxyService,
+    private val keyguardStateController: KeyguardStateController,
+    private val displayManager: DisplayManager,
+) : CoreStartable, LauncherProxyListener {
+    /** Null while CapivaConnect is off, or before it answered. */
     val state: StateFlow<PhoneHubState?> = repository.state
 
-    fun onChipClicked(anchor: PhoneHubAnchor) {
-        val isOpened = popup.toggle(anchor) { dismiss -> PhoneHubPanel(phoneHub = this, onDismiss = dismiss) }
+    /** CapivaConnect's main switch, for the user on screen. */
+    val isEnabled: StateFlow<Boolean> = repository.isEnabled
+
+    override fun start() {
+        launcherProxyService.addCallback(this)
+    }
+
+    /**
+     * The taskbar's button, at [bounds] of the screen [displayId], was clicked. Never over the lock
+     * screen: the panel shows the phone's messages.
+     */
+    override fun onPhoneHubToggled(displayId: Int, bounds: Rect) {
+        if (!isEnabled.value || keyguardStateController.isShowing) return
+        val display = displayManager.getDisplay(displayId) ?: return
+        if (state.value == null) repository.reconnect()
+        val isOpened = popup.toggle(PhoneHubAnchor(display, Rect(bounds))) { dismiss -> PhoneHubPanel(phoneHub = this, onDismiss = dismiss) }
         // The newest photos, in case one was taken while the panel was closed.
         if (isOpened) repository.send(C.CMD_REFRESH_PHOTOS)
     }

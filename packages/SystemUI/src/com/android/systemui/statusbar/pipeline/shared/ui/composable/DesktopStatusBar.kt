@@ -98,7 +98,6 @@ import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.desktop.PcSingleBar
-import com.android.systemui.desktop.phonehub.ui.PhoneHubChip
 import com.android.systemui.desktop.tray.ui.LinuxTrayChips
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
@@ -541,8 +540,6 @@ private fun NotificationCountBadge(count: Int, size: Dp, modifier: Modifier = Mo
 
 private const val MAX_BADGE_COUNT = 99
 
-private const val PHONE_CHIP_HOVER_ALPHA = 0.1f
-
 /**
  * The status icons and the battery in one pill, in the bar's button color. A click opens the quick
  * settings ([onClick]).
@@ -571,13 +568,6 @@ private fun StatusTray(
                 .clickable(enabled = viewModel.isQuickSettingsChipClickable, onClick = onClick)
                 .padding(horizontal = horizontalPadding),
     ) {
-        // The phone of CapivaConnect, first in the pill; its own click opens the phone panel.
-        PhoneHubChip(
-            phoneHub = viewModel.phoneHub,
-            tint = colors.text,
-            hoverColor = colors.text.copy(alpha = PHONE_CHIP_HOVER_ALPHA),
-            height = height - 8.dp,
-        )
         if (SystemStatusIconsInCompose.isEnabled) {
             SystemStatusIcons(
                 viewModelFactory = viewModel.systemStatusIconsViewModelFactory,
@@ -966,14 +956,6 @@ private fun QuickSettingsChip(
                 ),
             isClickable = viewModel.isQuickSettingsChipClickable,
         ) {
-            // The phone of CapivaConnect, first in the pill; its own click opens the phone panel.
-            PhoneHubChip(
-                phoneHub = viewModel.phoneHub,
-                tint = tint,
-                hoverColor = tint.copy(alpha = PHONE_CHIP_HOVER_ALPHA),
-                height = DesktopStatusBar.Dimensions.ChipHeight,
-                modifier = Modifier.align(Alignment.CenterVertically),
-            )
             if (isMergedWithNotifications) {
                 // The bell, with the unread dot, is the notifications' part of the button.
                 NotificationBell(

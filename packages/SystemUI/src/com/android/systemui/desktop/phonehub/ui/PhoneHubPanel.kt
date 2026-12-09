@@ -153,10 +153,10 @@ private val LocalColors = staticCompositionLocalOf { PcBarColors.of(isDarkTheme 
 @Composable
 fun PhoneHubPanel(phoneHub: PhoneHubViewModel, onDismiss: () -> Unit) {
     val state by phoneHub.state.collectAsStateWithLifecycle()
+    val isEnabled by phoneHub.isEnabled.collectAsStateWithLifecycle()
     val current = state
-    // CapivaConnect went off or away while the panel was open.
-    LaunchedEffect(current == null) { if (current == null) onDismiss() }
-    if (current == null) return
+    // CapivaConnect was switched off while the panel was open.
+    LaunchedEffect(isEnabled) { if (!isEnabled) onDismiss() }
     val colors = PcBarColors.of(androidx.compose.foundation.isSystemInDarkTheme())
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * MAX_SCREEN_FRACTION
     val appear = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -186,7 +186,8 @@ fun PhoneHubPanel(phoneHub: PhoneHubViewModel, onDismiss: () -> Unit) {
 
 /** What the panel shows, by the phone's situation. */
 @Composable
-private fun ColumnScope.PanelContent(phoneHub: PhoneHubViewModel, state: PhoneHubState) {
+private fun ColumnScope.PanelContent(phoneHub: PhoneHubViewModel, state: PhoneHubState?) {
+    if (state == null) return Connecting()
     if (!state.hasPhone) return InstallPhoneApp(phoneHub)
     Header(phoneHub, state)
     if (!state.isConnected) return Disconnected()
@@ -294,6 +295,18 @@ private fun Disconnected() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(Icons.Filled.PhonelinkOff, contentDescription = null, tint = colors.muted, modifier = Modifier.size(28.dp))
             Text(stringResource(R.string.phone_hub_disconnected_hint), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** CapivaConnect did not answer yet: it is starting, or coming back. */
+@Composable
+private fun Connecting() {
+    val colors = LocalColors.current
+    Tile {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(Icons.Filled.Smartphone, contentDescription = null, tint = colors.muted, modifier = Modifier.size(28.dp))
+            Text(stringResource(R.string.phone_hub_connecting), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

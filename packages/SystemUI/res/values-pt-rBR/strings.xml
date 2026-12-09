@@ -1900,10 +1900,10 @@
     <string name="status_bar_calendar_all_day_event"><xliff:g id="date" example="seg., 24 de nov.">%1$s</xliff:g>, dia inteiro</string>
     <string name="accessibility_clipboard_history">Histórico da área de transferência</string>
     <string name="accessibility_linux_tray_overflow">Mais ícones da bandeja</string>
-    <string name="accessibility_phone_hub">Celular</string>
     <string name="phone_hub_settings">Configurações</string>
     <string name="phone_hub_disconnected">Desconectado</string>
     <string name="phone_hub_disconnected_hint">Abra o CapivaConnect no celular, na mesma rede deste computador.</string>
+    <string name="phone_hub_connecting">Conectando ao CapivaConnect…</string>
     <string name="phone_hub_install_title">Conecte seu celular</string>
     <string name="phone_hub_install_text">Instale o CapivaConnect no celular e abra-o na mesma rede.</string>
     <string name="phone_hub_qr_description">Código QR para instalar o CapivaConnect no celular</string>
