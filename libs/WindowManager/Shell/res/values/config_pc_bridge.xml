@@ -19,4 +19,8 @@
          header of the immersive task under the pointer shows: the task whose horizontal span holds
          the pointer and whose top edge is under the status bar. -->
     <bool name="config_fullscreenHeaderFollowsStatusBarHover">false</bool>
+
+    <!-- Whether the layout menu of a window header shows the row of windowing mode icons
+         (fullscreen, split screen, desktop) under its Immersive, Maximize and Resize options. -->
+    <bool name="config_layoutMenuShowsWindowingPill">false</bool>
 </resources>

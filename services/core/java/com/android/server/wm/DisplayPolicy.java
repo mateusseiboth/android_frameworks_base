@@ -496,6 +496,7 @@ public class DisplayPolicy {
                 private Runnable mOnSwipeFromTop = this::onSwipeFromTop;
                 private Runnable mOnSwipeFromRight = this::onSwipeFromRight;
                 private Runnable mOnSwipeFromBottom = this::onSwipeFromBottom;
+                private Runnable mOnMouseAtTop = this::onMouseAtTop;
 
                 private Insets getControllableInsets(WindowState win) {
                     if (win == null) {
@@ -515,6 +516,20 @@ public class DisplayPolicy {
                     synchronized (mLock) {
                         requestTransientBars(mTopGestureHost,
                                 getControllableInsets(mTopGestureHost).top > 0);
+                    }
+                }
+
+                /**
+                 * The mouse resting at the top edge reveals the hidden bars as a swipe from the
+                 * top does, and with them the header of a window in full screen, its way out
+                 * (#240). With no bar at the top (the single bar keeps the status bar at the
+                 * bottom) it still reveals the status bar, which the header follows.
+                 */
+                private void onMouseAtTop() {
+                    synchronized (mLock) {
+                        final WindowState host =
+                                mTopGestureHost != null ? mTopGestureHost : mStatusBar;
+                        requestTransientBars(host, getControllableInsets(host).top > 0);
                     }
                 }
 
@@ -604,8 +619,8 @@ public class DisplayPolicy {
 
                 @Override
                 public void onMouseHoverAtTop() {
-                    mHandler.removeCallbacks(mOnSwipeFromTop);
-                    mHandler.postDelayed(mOnSwipeFromTop, mouseGestureDelayMs);
+                    mHandler.removeCallbacks(mOnMouseAtTop);
+                    mHandler.postDelayed(mOnMouseAtTop, mouseGestureDelayMs);
                 }
 
                 @Override
@@ -628,7 +643,7 @@ public class DisplayPolicy {
 
                 @Override
                 public void onMouseLeaveFromTop() {
-                    mHandler.removeCallbacks(mOnSwipeFromTop);
+                    mHandler.removeCallbacks(mOnMouseAtTop);
                 }
 
                 @Override

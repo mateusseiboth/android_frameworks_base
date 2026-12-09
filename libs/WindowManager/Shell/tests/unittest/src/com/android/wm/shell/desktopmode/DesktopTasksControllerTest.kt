@@ -6252,6 +6252,8 @@ class DesktopTasksControllerTest : ShellTestCase() {
         task1.isFocused = false
         task2.isFocused = true
         task3.isFocused = false
+        // An app that keeps its bars leaves the desk; one hiding them would enter full immersive.
+        task2.requestedVisibleTypes = WindowInsets.Type.statusBars()
 
         controller.toggleFocusedTaskFullscreenState(DEFAULT_DISPLAY, transitionSource = UNKNOWN)
 

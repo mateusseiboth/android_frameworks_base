@@ -448,6 +448,10 @@ class LayoutMenu(
             immersiveToggleContainer.isGone = immersiveConfig is ImmersiveConfig.Hidden
             sizeToggleContainer.isVisible = true
             snapContainer.isGone = !showSnapOptions
+            // Its unlabeled icons sat right under the labels of the options above and read as
+            // theirs (#240). Immersive and snap already cover fullscreen and split on a PC.
+            windowingPillView?.isGone =
+                !context.resources.getBoolean(R.bool.config_layoutMenuShowsWindowingPill)
 
             menuButtons.forEach {
                 it.setOnClickListener(this)

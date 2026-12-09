@@ -1200,6 +1200,19 @@ final class KeyGestureController {
                             focusedToken, /* flags = */0, /* appLaunchData = */null);
                 }
                 return true;
+            case KeyEvent.KEYCODE_F11:
+                // A PC: F11 enters and leaves full screen like the fullscreen key, also for a
+                // window whose header is hidden (#240). A window capturing the keyboard keeps it.
+                if (hasModifiers) {
+                    break;
+                }
+                if (firstDown) {
+                    handleKeyGesture(deviceId, new int[]{keyCode}, /* modifierState = */0,
+                            KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_FULLSCREEN,
+                            KeyGestureEvent.ACTION_GESTURE_COMPLETE, displayId,
+                            focusedToken, /* flags = */0, /* appLaunchData = */null);
+                }
+                return true;
             // Ensure system keys are fully captured (in before key capture stage, we only capture
             // system keys if no modifier is pressed, to allow custom shortcuts using top row keys)
             // So, fully capture them here after custom shortcuts are executed (if any).
