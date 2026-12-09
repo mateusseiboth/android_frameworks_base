@@ -63,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +79,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.VerticalAlignmentLine
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
@@ -112,12 +117,16 @@ import com.android.systemui.statusbar.phone.ui.TintedIconManager
 import com.android.systemui.statusbar.pipeline.battery.ui.composable.BatteryWithPercent
 import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModel
 import com.android.systemui.statusbar.quickactions.popups.StatusBarPopupChips
+import com.android.systemui.statusbar.quickactions.shared.model.QuickActionChipId
+import com.android.systemui.statusbar.quickactions.shared.model.QuickActionChipModel
 import com.android.systemui.statusbar.quickactions.ui.compose.QuickActionChipsContainer
 import com.android.systemui.statusbar.shared.ui.compose.StatusBarIcon
 import com.android.systemui.statusbar.systemstatusicons.SystemStatusIconsInCompose
 import com.android.systemui.statusbar.systemstatusicons.ui.compose.SystemStatusIcons
 import com.android.systemui.statusbar.systemstatusicons.ui.compose.SystemStatusIconsLegacy
 import com.android.systemui.statusbar.systemstatusicons.ui.compose.movableSystemStatusIconsLegacyAndroidView
+import kotlin.math.max
+import kotlin.math.min
 
 object DesktopStatusBar {
     object Dimensions {
@@ -192,7 +201,7 @@ private fun rememberIsSingleBar(): Boolean {
 /**
  * The top bar of the two bars layout, solid in the theme's colors, its items where they were: the
  * time, the date and the notifications at the left, the chips and the status icons (in a pill) at
- * the right.
+ * the right. The media chip can sit in the middle instead (PcBarSettings.MEDIA_CHIP_CENTERED).
  */
 @Composable
 private fun TopBar(
@@ -204,12 +213,10 @@ private fun TopBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalPcBarColors.current
-    // TODO(433589833): Update padding values to match UX specs.
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    val isMediaChipCentered = rememberIsMediaChipCentered()
+    TopBarWithCenteredChip(
+        isFallbackAtStart = viewModel.isNotificationsChipAtStart,
         modifier =
-            // TODO(b/478352392): Move this padding to clickable Row below (after applying the
-            // clickable modifier), so it's included in the click target. Ref: b/494287030.
             modifier
                 .fillMaxSize()
                 // Solid, in the theme's colors, with a line under it: no translucency.
@@ -222,8 +229,43 @@ private fun TopBar(
                         size = Size(size.width, line),
                     )
                 }
-                .statusBarHover(viewModel)
-                .padding(start = DesktopStatusBar.Dimensions.PaddingHorizontal),
+                .statusBarHover(viewModel),
+        bar = {
+            TopBarRow(
+                viewModel = viewModel,
+                clockViewModelFactory = clockViewModelFactory,
+                statusBarIconController = statusBarIconController,
+                iconManagerFactory = iconManagerFactory,
+                iconViewStore = iconViewStore,
+                isMediaChipIncluded = !isMediaChipCentered,
+            )
+        },
+        centeredChip = {
+            if (isMediaChipCentered) {
+                MediaChip(viewModel = viewModel)
+            }
+        },
+    )
+}
+
+/** The top bar's items in a row, with the media chip ([isMediaChipIncluded]) or without it. */
+@Composable
+private fun TopBarRow(
+    viewModel: HomeStatusBarViewModel,
+    clockViewModelFactory: ClockViewModel.Factory,
+    statusBarIconController: StatusBarIconController,
+    iconManagerFactory: TintedIconManager.Factory,
+    iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
+    isMediaChipIncluded: Boolean,
+) {
+    val colors = LocalPcBarColors.current
+    // TODO(433589833): Update padding values to match UX specs.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            // TODO(b/478352392): Move this padding to clickable Row below (after applying the
+            // clickable modifier), so it's included in the click target. Ref: b/494287030.
+            Modifier.fillMaxSize().padding(start = DesktopStatusBar.Dimensions.PaddingHorizontal),
     ) {
         ClockAndDate(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
         if (viewModel.isNotificationsChipAtStart) {
@@ -236,10 +278,19 @@ private fun TopBar(
                 modifier = Modifier.padding(start = DesktopStatusBar.Dimensions.ChipInternalSpacing),
             ) {
                 StartNotificationsChip(viewModel = viewModel)
-                ActivityChips(viewModel = viewModel, iconViewStore = iconViewStore)
+                ActivityChips(
+                    viewModel = viewModel,
+                    iconViewStore = iconViewStore,
+                    isMediaChipIncluded = isMediaChipIncluded,
+                )
             }
         }
-        Spacer(modifier = Modifier.weight(1f).clickable(onClick = viewModel::onSpacerClicked))
+        Spacer(
+            modifier =
+                Modifier.weight(1f)
+                    .markTopBarGap()
+                    .clickable(onClick = viewModel::onSpacerClicked)
+        )
 
         Row(
             horizontalArrangement =
@@ -251,7 +302,11 @@ private fun TopBar(
             }
 
             if (!viewModel.isNotificationsChipAtStart) {
-                ActivityChips(viewModel = viewModel, iconViewStore = iconViewStore)
+                ActivityChips(
+                    viewModel = viewModel,
+                    iconViewStore = iconViewStore,
+                    isMediaChipIncluded = isMediaChipIncluded,
+                )
             }
 
             // The wrapper row prevents application of ElementSpacing between the chips. Instead,
@@ -278,6 +333,100 @@ private fun TopBar(
             }
         }
     }
+}
+
+/** Settings > System > Taskbar > Center the media player, followed live. */
+@Composable
+private fun rememberIsMediaChipCentered(): Boolean {
+    val context = LocalContext.current
+    val isCentered = remember(context) { PcBarSettings.mediaChipCentered(context) }
+    val initial = remember(context) { PcBarSettings.isMediaChipCentered(context) }
+    return isCentered.collectAsState(initial = initial).value
+}
+
+/** Where the free space between the top bar's left and right groups starts, in the bar. */
+private val TopBarGapStart = VerticalAlignmentLine(::min)
+
+/** Where the free space between the top bar's left and right groups ends, in the bar. */
+private val TopBarGapEnd = VerticalAlignmentLine(::max)
+
+/** Marks this element as the top bar's free space: [TopBarGapStart] to [TopBarGapEnd]. */
+private fun Modifier.markTopBarGap(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(
+        placeable.width,
+        placeable.height,
+        mapOf(TopBarGapStart to 0, TopBarGapEnd to placeable.width),
+    ) {
+        placeable.place(0, 0)
+    }
+}
+
+/**
+ * The top bar ([bar]) with [centeredChip] over it, centered on the display, which the bar spans.
+ * The chip never covers the bar's left and right groups: without room for it in the middle it goes
+ * next to the left group ([isFallbackAtStart]) or the right one, where the bar has it otherwise.
+ */
+@Composable
+private fun TopBarWithCenteredChip(
+    isFallbackAtStart: Boolean,
+    modifier: Modifier,
+    bar: @Composable () -> Unit,
+    centeredChip: @Composable () -> Unit,
+) {
+    Layout(
+        content = {
+            Box(Modifier.layoutId(TopBarSlot.Bar)) { bar() }
+            Box(Modifier.layoutId(TopBarSlot.CenteredChip)) { centeredChip() }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val bar = measurables.first { it.layoutId == TopBarSlot.Bar }.measure(constraints)
+        val spacing = DesktopStatusBar.Dimensions.ElementSpacing.roundToPx()
+        val gapStart = bar[TopBarGapStart]
+        val gapEnd = bar[TopBarGapEnd]
+        val isGapKnown =
+            gapStart != AlignmentLine.Unspecified && gapEnd != AlignmentLine.Unspecified
+        val room = if (isGapKnown) (gapEnd - gapStart - 2 * spacing).coerceAtLeast(0) else 0
+        val chip =
+            measurables
+                .first { it.layoutId == TopBarSlot.CenteredChip }
+                .measure(Constraints(maxWidth = room, maxHeight = bar.height))
+        layout(bar.width, bar.height) {
+            bar.place(0, 0)
+            if (!isGapKnown) return@layout
+            val x =
+                centeredChipX(bar.width, chip.width, gapStart, gapEnd, spacing, isFallbackAtStart)
+            chip.place(x, (bar.height - chip.height) / 2)
+        }
+    }
+}
+
+/**
+ * Where a chip [chipWidth] wide starts: centered on the bar when that keeps it [spacing] away from
+ * both ends of the gap between the bar's groups, else next to the group it falls back to.
+ */
+private fun centeredChipX(
+    barWidth: Int,
+    chipWidth: Int,
+    gapStart: Int,
+    gapEnd: Int,
+    spacing: Int,
+    isFallbackAtStart: Boolean,
+): Int {
+    val centered = (barWidth - chipWidth) / 2
+    val isRoomInTheMiddle =
+        centered >= gapStart + spacing && centered + chipWidth <= gapEnd - spacing
+    return when {
+        isRoomInTheMiddle -> centered
+        isFallbackAtStart -> gapStart + spacing
+        else -> gapEnd - spacing - chipWidth
+    }
+}
+
+private enum class TopBarSlot {
+    Bar,
+    CenteredChip,
 }
 
 /**
@@ -423,11 +572,15 @@ private fun TwoLineClock(
     }
 }
 
-/** The ongoing activity chips (timer, call, recording) and the quick action chips (media). */
+/**
+ * The ongoing activity chips (timer, call, recording) and the quick action chips (media, unless
+ * [isMediaChipIncluded] is false).
+ */
 @Composable
 private fun ActivityChips(
     viewModel: HomeStatusBarViewModel,
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
+    isMediaChipIncluded: Boolean = true,
 ) {
     val chipsVisibilityModel = viewModel.ongoingActivityChips
     if (chipsVisibilityModel.areChipsAllowed) {
@@ -441,11 +594,23 @@ private fun ActivityChips(
 
     if (StatusBarPopupChips.isEnabled) {
         QuickActionChipsContainer(
-            chips = viewModel.popupChips,
+            chips = viewModel.popupChips.filter { isMediaChipIncluded || !it.isMediaChip() },
             isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
         )
     }
 }
+
+/** The media chip alone, for the middle of the top bar. */
+@Composable
+private fun MediaChip(viewModel: HomeStatusBarViewModel) {
+    if (!StatusBarPopupChips.isEnabled) return
+    QuickActionChipsContainer(
+        chips = viewModel.popupChips.filter { it.isMediaChip() },
+        isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
+    )
+}
+
+private fun QuickActionChipModel.isMediaChip(): Boolean = chipId == QuickActionChipId.MediaControl
 
 /**
  * The notifications button: a bell with the number of notifications in a badge. In the two bars

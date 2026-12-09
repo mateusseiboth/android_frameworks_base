@@ -37,6 +37,13 @@ object PcBarSettings {
     const val MEDIA_CHIP = "pc_media_chip"
 
     /**
+     * The media chip in the middle of the two bars layout's top bar, centered on the display,
+     * instead of next to the date. Where the middle has no room for it, it stays next to the date.
+     * Off when unset.
+     */
+    const val MEDIA_CHIP_CENTERED = "pc_media_chip_centered"
+
+    /**
      * The classic layout of the single bar: the apps button and the icons start at the left edge,
      * the status contents sit before the 3 navigation buttons at the right end. Off when unset.
      */
@@ -122,6 +129,9 @@ object PcBarSettings {
 
     @JvmStatic fun isMediaChipEnabled(context: Context): Boolean = read(context, MEDIA_CHIP, 1)
 
+    @JvmStatic
+    fun isMediaChipCentered(context: Context): Boolean = read(context, MEDIA_CHIP_CENTERED, 0)
+
     @JvmStatic fun isAutoHide(context: Context): Boolean = read(context, AUTO_HIDE, 0)
 
     /** The dock, where the layout uses it: not the classic one. */
@@ -178,20 +188,28 @@ object PcBarSettings {
 
     /** [isMediaChipEnabled], again on every change of the setting. */
     fun mediaChipEnabled(context: Context): Flow<Boolean> =
+        observe(context, MEDIA_CHIP) { isMediaChipEnabled(context) }
+
+    /** [isMediaChipCentered], again on every change of the setting. */
+    fun mediaChipCentered(context: Context): Flow<Boolean> =
+        observe(context, MEDIA_CHIP_CENTERED) { isMediaChipCentered(context) }
+
+    /** [current] value of the Settings.Secure [name], again on every change of it. */
+    private fun observe(context: Context, name: String, current: () -> Boolean): Flow<Boolean> =
         callbackFlow {
                 val observer =
                     object : ContentObserver(Handler(Looper.getMainLooper())) {
                         override fun onChange(selfChange: Boolean) {
-                            trySend(isMediaChipEnabled(context))
+                            trySend(current())
                         }
                     }
                 context.contentResolver.registerContentObserver(
-                    Settings.Secure.getUriFor(MEDIA_CHIP),
+                    Settings.Secure.getUriFor(name),
                     false,
                     observer,
                     UserHandle.USER_ALL,
                 )
-                trySend(isMediaChipEnabled(context))
+                trySend(current())
                 awaitClose { context.contentResolver.unregisterContentObserver(observer) }
             }
             .conflate()
