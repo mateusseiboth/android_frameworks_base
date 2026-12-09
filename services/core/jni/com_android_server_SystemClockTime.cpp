@@ -17,8 +17,11 @@
 #define LOG_TAG "SystemClockTime"
 
 #include <android-base/file.h>
+#include <android-base/properties.h>
 #include <android-base/unique_fd.h>
 #include <linux/rtc.h>
+#include <sys/time.h>
+#include <time.h>
 #include <nativehelper/JNIHelp.h>
 #include <utils/Log.h>
 #include <utils/String8.h>
@@ -27,11 +30,22 @@
 
 namespace android {
 
+// pc (#252): Windows keeps the hardware clock (RTC) in local time, Android in UTC, so a PC that also starts Windows
+// shows a clock off by the time zone. persist.sys.pc.rtc_local=1 (Settings > System > Date & time) keeps the RTC in
+// local time; until Settings writes it, androidboot.pc.rtc_local=1 on the kernel command line does the same.
+static bool isRtcLocal() {
+    return android::base::GetBoolProperty("persist.sys.pc.rtc_local",
+                                          android::base::GetBoolProperty("ro.boot.pc.rtc_local",
+                                                                         false));
+}
+
 class SystemClockImpl {
 public:
     SystemClockImpl(const std::string &rtc_dev) : rtc_dev{rtc_dev} {}
 
     int setTime(struct timeval *tv);
+    int writeRtc(time_t seconds);
+    int setTimeFromLocalRtc();
 
 private:
     std::string rtc_dev;
@@ -43,15 +57,21 @@ int SystemClockImpl::setTime(struct timeval *tv) {
         return -1;
     }
 
+    return writeRtc(tv->tv_sec);
+}
+
+// The RTC gets the time in UTC, or in the time zone's local time (DST included) when it keeps local time.
+int SystemClockImpl::writeRtc(time_t seconds) {
     android::base::unique_fd fd{open(rtc_dev.c_str(), O_RDWR)};
     if (!fd.ok()) {
         ALOGE("Unable to open %s: %s", rtc_dev.c_str(), strerror(errno));
         return -1;
     }
 
+    const bool local = isRtcLocal();
     struct tm tm;
-    if (!gmtime_r(&tv->tv_sec, &tm)) {
-        ALOGV("gmtime_r() failed: %s", strerror(errno));
+    if (!(local ? localtime_r : gmtime_r)(&seconds, &tm)) {
+        ALOGV("%s() failed: %s", local ? "localtime_r" : "gmtime_r", strerror(errno));
         return -1;
     }
 
@@ -71,6 +91,62 @@ int SystemClockImpl::setTime(struct timeval *tv) {
     }
 
     return 0;
+}
+
+// pc (#252): the kernel (CONFIG_RTC_HCTOSYS) set the system clock from the RTC as if it held UTC. When the RTC keeps
+// local time, the clock is moved by the time zone's offset at the RTC's time. Only while the clock still matches the
+// RTC read as UTC: a system_server restart, or a clock already set from the network, leaves it alone.
+// Returns 1 when the clock moved, 0 when there was nothing to do, -1 on error.
+int SystemClockImpl::setTimeFromLocalRtc() {
+    if (!isRtcLocal()) {
+        return 0;
+    }
+
+    android::base::unique_fd fd{open(rtc_dev.c_str(), O_RDONLY)};
+    if (!fd.ok()) {
+        ALOGE("Unable to open %s: %s", rtc_dev.c_str(), strerror(errno));
+        return -1;
+    }
+
+    struct rtc_time rtc = {};
+    if (ioctl(fd, RTC_RD_TIME, &rtc) == -1) {
+        ALOGE("RTC_RD_TIME ioctl failed: %s", strerror(errno));
+        return -1;
+    }
+
+    struct tm tm = {};
+    tm.tm_sec = rtc.tm_sec;
+    tm.tm_min = rtc.tm_min;
+    tm.tm_hour = rtc.tm_hour;
+    tm.tm_mday = rtc.tm_mday;
+    tm.tm_mon = rtc.tm_mon;
+    tm.tm_year = rtc.tm_year;
+    struct tm local_tm = tm;
+    // The RTC does not say whether DST was on: the time zone decides for that date.
+    local_tm.tm_isdst = -1;
+    const time_t as_utc = timegm(&tm);
+    const time_t as_local = mktime(&local_tm);
+    if (as_utc == -1 || as_local == -1) {
+        ALOGE("The RTC holds a time that cannot be read");
+        return -1;
+    }
+
+    struct timeval now;
+    if (gettimeofday(&now, NULL) == -1) {
+        return -1;
+    }
+    const time_t drift = now.tv_sec > as_utc ? now.tv_sec - as_utc : as_utc - now.tv_sec;
+    if (drift > 2 || as_local == as_utc) {
+        return 0;
+    }
+
+    now.tv_sec += as_local - as_utc;
+    if (settimeofday(&now, NULL) == -1) {
+        ALOGE("settimeofday() failed: %s", strerror(errno));
+        return -1;
+    }
+    ALOGI("The RTC keeps local time: system clock moved by %ld s", (long)(as_local - as_utc));
+    return 1;
 }
 
 static jlong com_android_server_SystemClockTime_init(JNIEnv *, jobject) {
@@ -112,10 +188,24 @@ static jint com_android_server_SystemClockTime_setTime(JNIEnv *, jobject, jlong 
     return ret;
 }
 
+static jint com_android_server_SystemClockTime_writeRtc(JNIEnv *, jobject, jlong nativeData) {
+    SystemClockImpl *impl = reinterpret_cast<SystemClockImpl *>(nativeData);
+    return impl->writeRtc(time(NULL));
+}
+
+static jint com_android_server_SystemClockTime_setTimeFromLocalRtc(JNIEnv *, jobject,
+                                                                   jlong nativeData) {
+    SystemClockImpl *impl = reinterpret_cast<SystemClockImpl *>(nativeData);
+    return impl->setTimeFromLocalRtc();
+}
+
 static const JNINativeMethod sMethods[] = {
         /* name, signature, funcPtr */
         {"init", "()J", (void *)com_android_server_SystemClockTime_init},
         {"setTime", "(JJ)I", (void *)com_android_server_SystemClockTime_setTime},
+        {"writeRtc", "(J)I", (void *)com_android_server_SystemClockTime_writeRtc},
+        {"setTimeFromLocalRtc", "(J)I",
+         (void *)com_android_server_SystemClockTime_setTimeFromLocalRtc},
 };
 
 int register_com_android_server_SystemClockTime(JNIEnv *env) {

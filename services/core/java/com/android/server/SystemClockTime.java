@@ -90,6 +90,14 @@ public final class SystemClockTime {
      * device has a time that is better than a default like 1970-01-01.
      */
     public static void initializeIfRequired() {
+        // pc (#252): an RTC that keeps local time (dual boot with Windows) is read as local time.
+        if (setTimeFromLocalRtc(sNativeData) > 0) {
+            String logMsg = "The RTC keeps local time, system clock moved to "
+                    + getCurrentTimeMillis();
+            Slog.i(TAG, logMsg);
+            sTimeDebugLog.log(logMsg);
+        }
+
         // Use the most recent of Build.TIME, the root file system's timestamp, and the
         // value of the ro.build.date.utc system property (which is in seconds).
         final long systemBuildTime = Long.max(
@@ -118,6 +126,21 @@ public final class SystemClockTime {
         synchronized (SystemClockTime.class) {
             setTime(sNativeData, unixEpochMillis);
             sTimeConfidence = confidence;
+            sTimeDebugLog.log(logMsg);
+        }
+    }
+
+    /**
+     * Writes the current system clock time to the RTC again, without changing the system clock: in
+     * local time when the RTC keeps local time (persist.sys.pc.rtc_local, dual boot with Windows,
+     * #252), in UTC otherwise. Used at shutdown, so the RTC follows changes of the setting, the time
+     * zone and DST made while running.
+     *
+     * @param logMsg a log message that can be included in bug reports that explains the update
+     */
+    public static void syncRtc(@NonNull String logMsg) {
+        synchronized (SystemClockTime.class) {
+            writeRtc(sNativeData);
             sTimeDebugLog.log(logMsg);
         }
     }
@@ -171,4 +194,6 @@ public final class SystemClockTime {
 
     private static native long init();
     private static native int setTime(long nativeData, @CurrentTimeMillisLong long millis);
+    private static native int writeRtc(long nativeData);
+    private static native int setTimeFromLocalRtc(long nativeData);
 }

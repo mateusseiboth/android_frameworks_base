@@ -63,6 +63,7 @@ import android.widget.Button;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.LocalServices;
 import com.android.server.PackageWatchdog;
+import com.android.server.SystemClockTime;
 import com.android.server.power.feature.flags.Flags;
 import com.android.server.statusbar.StatusBarManagerInternal;
 
@@ -674,6 +675,10 @@ public final class ShutdownThread extends Thread {
         shutdownTimingLog.traceEnd(); // SystemServerShutdown
         metricEnded(METRIC_SYSTEM_SERVER);
         saveMetrics(mReboot, mReason);
+        // pc (#252): the RTC gets the time once more, in local time when it keeps local time for a
+        // dual boot with Windows (Settings > System > Date & time): the setting, the time zone and
+        // DST changes made while running reach the next start, in this system or in Windows.
+        SystemClockTime.syncRtc("Shutdown");
         // Remaining work will be done by init, including vold shutdown
         rebootOrShutdown(mContext, mReboot, mReason);
     }
