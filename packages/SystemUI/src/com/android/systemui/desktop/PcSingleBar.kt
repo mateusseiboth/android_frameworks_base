@@ -16,7 +16,9 @@
 
 package com.android.systemui.desktop
 
+import android.app.ActivityThread
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.RectF
 import android.os.UserHandle
 import android.provider.Settings
@@ -42,6 +44,19 @@ object PcSingleBar {
             0,
             UserHandle.USER_CURRENT,
         ) != 0
+
+    /**
+     * Whether this is a PC (android.hardware.type.pc), whatever the bar layout. Not the screen
+     * width: the display size setting moves smallestScreenWidthDp below 600 on a PC's own screen
+     * (a Surface Pro 9 at a large display size), and the PC's panels stay where they are.
+     */
+    @JvmStatic
+    fun isPc(context: Context): Boolean =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_PC)
+
+    /** [isPc] for code that has no context at hand: SystemUI's own application. */
+    @JvmStatic
+    fun isPcDevice(): Boolean = ActivityThread.currentApplication()?.let(::isPc) == true
 
     private val widthListeners = WeakHashMap<View, (Int) -> Unit>()
 

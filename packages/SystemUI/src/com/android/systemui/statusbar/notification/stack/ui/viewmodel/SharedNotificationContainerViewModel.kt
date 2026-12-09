@@ -52,8 +52,10 @@ import com.android.systemui.keyguard.shared.model.KeyguardState.GONE
 import com.android.systemui.keyguard.shared.model.KeyguardState.LOCKSCREEN
 import com.android.systemui.keyguard.shared.model.KeyguardState.OCCLUDED
 import com.android.systemui.keyguard.shared.model.KeyguardState.PRIMARY_BOUNCER
+import com.android.systemui.keyguard.shared.model.KeyguardState.UNDEFINED
 import com.android.systemui.keyguard.shared.model.StatusBarState.SHADE
 import com.android.systemui.keyguard.shared.model.StatusBarState.SHADE_LOCKED
+import com.android.systemui.keyguard.shared.model.TransitionState
 import com.android.systemui.keyguard.ui.transitions.BlurConfig
 import com.android.systemui.keyguard.ui.transitions.PrimaryBouncerTransition
 import com.android.systemui.keyguard.ui.viewmodel.AlternateBouncerToGoneTransitionViewModel
@@ -699,11 +701,12 @@ constructor(
                                 }
                             }
                         Dual ->
-                            if (context.resources.configuration.smallestScreenWidthDp >= 600) {
-                                // A wide screen (a PC's) shows Quick Settings beside or under the
-                                // notifications, never over them, and the desktop opens both at
-                                // once: fading the notifications as Quick Settings expands would
-                                // leave an empty panel.
+                            if (PcSingleBar.isPc(context)) {
+                                // A PC shows Quick Settings beside or under the notifications,
+                                // never over them, and the desktop opens both at once: fading the
+                                // notifications as Quick Settings expands would leave an empty
+                                // panel. A PC, not a wide screen: the display size setting takes a
+                                // PC's screen below 600dp.
                                 flowOf(1f)
                             } else {
                                 headsUpNotificationInteractor
@@ -870,7 +873,7 @@ constructor(
             toAodEndStateTransitionViewModel.lockscreenAlpha to "toAodEndState",
             toDozingEndStateTransitionViewModel.notificationAlpha to "toDozingEndState",
             if (SceneContainerFlag.isEnabled) {
-                dozingToGoneTransitionViewModel.lockscreenAlpha(viewState)
+                dozingToGoneTransitionViewModel.notificationAlpha
             } else {
                 emptyFlow()
             } to "dozingToGone",
@@ -880,7 +883,22 @@ constructor(
     fun keyguardAlpha(viewState: ViewStateAccessor, scope: CoroutineScope): Flow<Float> {
         val isKeyguardNotVisibleInState =
             if (SceneContainerFlag.isEnabled) {
-                sceneInteractor.currentScene.map { it == Scenes.Occluded }
+                // Gone counts once the keyguard transitions settled there, as GONE does without
+                // the scene container. Only Occluded counted before: the transition flows below
+                // hide the stack on the way to sleep and back (DOZING -> Gone ends at 0), and with
+                // no keyguard on screen (a PC that locks with its own login screen) nothing else
+                // brought the alpha back, so the shade opened empty until SystemUI restarted
+                // (#245). Overlays (the notifications shade) leave the current scene at Gone.
+                combine(
+                        sceneInteractor.currentScene,
+                        keyguardTransitionInteractor.transitionState,
+                    ) { scene, step ->
+                        scene == Scenes.Occluded ||
+                            (scene == Scenes.Gone &&
+                                step.to == UNDEFINED &&
+                                step.transitionState == TransitionState.FINISHED)
+                    }
+                    .distinctUntilChanged()
             } else {
                 anyOf(
                     keyguardTransitionInteractor.transitionValue(OCCLUDED).map { it == 1f },

@@ -339,9 +339,6 @@ constructor(
             .distinctUntilChanged()
             .dumpWhileCollecting("sidePaddingsConfig")
 
-    private val isWideScreen: Boolean
-        get() = context.resources.configuration.smallestScreenWidthDp >= 600
-
     /**
      * Scale of the blur effect that should be applied to Notifications.
      *
@@ -356,9 +353,10 @@ constructor(
                         // A PC opens the quick settings beside the notifications (single bar) or
                         // together with them (two bars), never over them: nothing to blur out.
                         // A full blur also makes the stack not interactive, which left the
-                        // Clear all button of the notification center dead (#164).
+                        // Clear all button of the notification center dead (#164). A PC, not a
+                        // wide screen: the display size setting takes a PC's screen below 600dp.
                         ShadeMode.Dual ->
-                            if (PcSingleBar.isEnabled(context) || isWideScreen) flowOf(0f)
+                            if (PcSingleBar.isPc(context)) flowOf(0f)
                             else shadeInteractor.qsExpansion
                         else -> flowOf(0f)
                     }

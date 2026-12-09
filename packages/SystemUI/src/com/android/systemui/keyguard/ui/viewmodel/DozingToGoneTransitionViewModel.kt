@@ -47,6 +47,19 @@ constructor(animationFlow: KeyguardTransitionAnimationFlow) : DeviceEntryIconTra
         )
     }
 
+    /**
+     * The notification stack stays hidden while the device wakes straight to Gone, then shows
+     * again: Gone has no keyguard over it, and [lockscreenAlpha] never returns to 1, which left the
+     * shade empty until SystemUI restarted (#245).
+     */
+    val notificationAlpha: Flow<Float> =
+        transitionAnimation.sharedFlow(
+            duration = 200.milliseconds,
+            onStep = { 0f },
+            onCancel = { 1f },
+            onFinish = { 1f },
+        )
+
     val nonAuthUIAlpha: Flow<Float> =
         transitionAnimation.sharedFlow(
             duration = TO_GONE_DURATION,
