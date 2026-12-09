@@ -72,6 +72,13 @@ final class UpdatableFontDir {
     private static final String EMOJI_DEFAULT_POSTSCRIPT_NAME = "NotoColorEmoji";
     // This is from frameworks/minikin/include/minikin/FontCollection.h
     private static final int MAX_FAMILY_COUNT = 254;
+    /**
+     * LineageOS for PCs: a named family whose only font has this PostScript name drops the
+     * family's update, and the preinstalled definition of that name counts again. Settings'
+     * "Default" font sends it: FontFamilyUpdateRequest has no way to remove a family.
+     */
+    @VisibleForTesting
+    static final String RESET_POSTSCRIPT_NAME = "pc.reset-named-family";
 
     /** Interface to mock font file access in tests. */
     interface FontFileParser {
@@ -143,6 +150,10 @@ final class UpdatableFontDir {
 
     private long mLastModifiedMillis;
     private int mConfigVersion;
+
+    /** The fonts of /system and /product alone, parsed once: they do not change while running. */
+    @Nullable
+    private FontConfig mPreinstalledFontConfig;
 
     /**
      * A mutable map containing mapping from font file name (e.g. "NotoColorEmoji.ttf") to {@link
@@ -361,6 +372,10 @@ final class UpdatableFontDir {
                         break;
                     case FontUpdateRequest.TYPE_UPDATE_FONT_FAMILY:
                         FontUpdateRequest.Family family = request.getFontFamily();
+                        if (isResetFamily(family)) {
+                            familyMap.remove(family.getName());
+                            break;
+                        }
                         familyMap.put(family.getName(), family);
                         break;
                 }
@@ -859,18 +874,43 @@ final class UpdatableFontDir {
         }
     }
 
+    private static boolean isResetFamily(FontUpdateRequest.Family family) {
+        List<FontUpdateRequest.Font> fonts = family.getFonts();
+        return fonts.size() == 1
+                && RESET_POSTSCRIPT_NAME.equals(fonts.get(0).getPostScriptName());
+    }
+
+    /**
+     * LineageOS for PCs: like the unnamed families, a named family may point at preinstalled
+     * fonts by PostScript name, so Settings can make "sans-serif" a font of /system without a copy
+     * on /data. Loading at boot already accepted those names (see loadFontFileMap).
+     */
+    @Nullable
+    private File findFontFile(String postScriptName) {
+        FontFileInfo info = mFontFileInfoMap.get(postScriptName);
+        if (info != null) {
+            return info.mFile;
+        }
+        if (mPreinstalledFontConfig == null) {
+            mPreinstalledFontConfig = mConfigSupplier.apply(Collections.emptyMap());
+        }
+        FontConfig.Font systemFont = getFontByPostScriptName(
+                postScriptName, mPreinstalledFontConfig);
+        return systemFont == null ? null : systemFont.getFile();
+    }
+
     private FontConfig.NamedFamilyList resolveFontFilesForNamedFamily(
             FontUpdateRequest.Family fontFamily) {
         List<FontUpdateRequest.Font> fontList = fontFamily.getFonts();
         List<FontConfig.Font> resolvedFonts = new ArrayList<>(fontList.size());
         for (int i = 0; i < fontList.size(); i++) {
             FontUpdateRequest.Font font = fontList.get(i);
-            FontFileInfo info = mFontFileInfoMap.get(font.getPostScriptName());
-            if (info == null) {
+            File fontFile = findFontFile(font.getPostScriptName());
+            if (fontFile == null) {
                 Slog.e(TAG, "Failed to lookup font file that has " + font.getPostScriptName());
                 return null;
             }
-            resolvedFonts.add(new FontConfig.Font(info.mFile, null, info.getPostScriptName(),
+            resolvedFonts.add(new FontConfig.Font(fontFile, null, font.getPostScriptName(),
                     font.getFontStyle(), font.getIndex(), font.getFontVariationSettings(),
                     null /* family name */, FontConfig.Font.VAR_TYPE_AXES_NONE));
         }

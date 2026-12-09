@@ -26,11 +26,14 @@ import android.graphics.fonts.FontFamily;
 import android.graphics.fonts.FontManager;
 import android.graphics.fonts.FontUpdateRequest;
 import android.graphics.fonts.SystemFonts;
+import android.os.Binder;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.os.Process;
 import android.os.ResultReceiver;
 import android.os.SharedMemory;
 import android.os.ShellCallback;
+import android.os.UserHandle;
 import android.system.ErrnoException;
 import android.text.FontConfig;
 import android.util.AndroidException;
@@ -211,6 +214,11 @@ public final class FontManagerService extends IFontManager.Stub {
                 Log.w(TAG, "Failed to get fs-verity digest for " + fontPath);
                 return false;
             }
+            // LineageOS for PCs: a font the person added in Settings has no signature. Only the
+            // system uid installs one (see update()); fs-verity still seals the file.
+            if (pkcs7Signature.length == 0) {
+                return true;
+            }
             for (String certPath : mDerCertPaths) {
                 try (InputStream is = new FileInputStream(certPath)) {
                     if (VerityUtils.verifyPkcs7DetachedSignature(pkcs7Signature, digest, is)) {
@@ -369,8 +377,32 @@ public final class FontManagerService extends IFontManager.Stub {
                         FontManager.RESULT_ERROR_VERSION_MISMATCH,
                         "The base config version is older than current.");
             }
+            requireSignedUnlessSystemUid(requests);
             mUpdatableFontDir.update(requests);
             updateSerializedFontMap();
+        }
+    }
+
+    /**
+     * LineageOS for PCs: font files without a signature come only from the system uid (Settings,
+     * of any user, installing a font the person picked). Everyone else, the shell included, still
+     * needs a signature from a trusted font provider.
+     */
+    private static void requireSignedUnlessSystemUid(List<FontUpdateRequest> requests)
+            throws SystemFontException {
+        if (UserHandle.getAppId(Binder.getCallingUid()) == Process.SYSTEM_UID) {
+            return;
+        }
+        for (FontUpdateRequest request : requests) {
+            if (request.getType() != FontUpdateRequest.TYPE_UPDATE_FONT_FILE) {
+                continue;
+            }
+            byte[] signature = request.getSignature();
+            if (signature == null || signature.length == 0) {
+                throw new SystemFontException(
+                        FontManager.RESULT_ERROR_VERIFICATION_FAILURE,
+                        "Only the system uid installs fonts without a signature.");
+            }
         }
     }
 
@@ -382,6 +414,7 @@ public final class FontManagerService extends IFontManager.Stub {
                         FontManager.RESULT_ERROR_FONT_UPDATER_DISABLED,
                         "The font updater is disabled.");
             }
+            requireSignedUnlessSystemUid(fallbackRequests);
             mUpdatableFontDir.updateFontFallbacks(fallbackRequests);
             updateSerializedFontMap();
         }

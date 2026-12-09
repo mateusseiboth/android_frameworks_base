@@ -42,6 +42,9 @@ import javax.inject.Inject
  * layout. The same when another user, with another value, takes the screen: SystemUI starts on the
  * login screen (headless system user), before the person whose setting counts signs in. After the
  * restart it starts with that person's value, so it does not loop.
+ *
+ * The system font (Settings.Global pc_system_font, written by Settings > Display > Font) restarts
+ * it too: a process reads the font map once, when it starts.
  */
 @SysUISingleton
 class PcSingleBarRestartStartable
@@ -76,6 +79,17 @@ constructor(
                     UserHandle.USER_ALL,
                 )
             }
+        val fontStartedWith = systemFont()
+        context.contentResolver.registerContentObserver(
+            Settings.Global.getUriFor(SYSTEM_FONT),
+            false,
+            object : ContentObserver(handler) {
+                override fun onChange(selfChange: Boolean) {
+                    if (systemFont() == fontStartedWith) return
+                    restart()
+                }
+            },
+        )
         // UserTracker keeps its callbacks weakly: this one lives in a field.
         userCallback =
             object : UserTracker.Callback {
@@ -98,6 +112,9 @@ constructor(
             PcBarSettings.isAutoHide(context),
             PcBarSettings.isDock(context),
         )
+
+    private fun systemFont(): String? =
+        Settings.Global.getString(context.contentResolver, SYSTEM_FONT)
 
     private var userCallback: UserTracker.Callback? = null
 
@@ -153,6 +170,7 @@ constructor(
 
     private companion object {
         const val TAG = "PcSingleBarRestart"
+        const val SYSTEM_FONT = "pc_system_font"
         const val PARK_DELAY_MS = 400L
     }
 }
