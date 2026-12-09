@@ -57,6 +57,7 @@ import com.android.compose.modifiers.thenIf
 import com.android.mechanics.behavior.VerticalExpandContainerSpec
 import com.android.mechanics.behavior.verticalExpandContainerBackground
 import com.android.mechanics.compose.modifier.motionDriver
+import com.android.systemui.desktop.PcGlassSurface
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.desktop.pcGlass
 import com.android.systemui.desktop.pcGlassColor
@@ -240,12 +241,16 @@ private fun ContentScope.Panel(
     header: (@Composable () -> Unit)?,
     content: @Composable () -> Unit,
 ) {
-    // A PC's frosted panel: the bars' translucent tone, with only the screen behind the panel
-    // blurred (a blur region of the window, which leaves the panel's contents interactive).
+    // A PC's frosted panel: the bars' tone, a little denser for its text, with only the screen
+    // behind the panel blurred (a blur region of the window, which leaves the panel's contents
+    // interactive).
     val isPcGlass = isPc && enableTransparency
     val background =
-        if (isPcGlass) pcGlassColor(LocalContext.current, isSystemInDarkTheme())
-        else Colors.panelBackground(enableTransparency)
+        if (isPcGlass) {
+            pcGlassColor(LocalContext.current, isSystemInDarkTheme(), PcGlassSurface.PANEL)
+        } else {
+            Colors.panelBackground(enableTransparency)
+        }
     val glass = if (isPcGlass) Modifier.pcGlass(Color.Transparent, spec.radius) else Modifier
     Box(
         modifier =

@@ -97,22 +97,34 @@ data class PcBarColors(
 }
 
 /**
- * A PC's frosted surface (#248): the palette's secondary tone, translucent, over the screen behind.
- * Light and dark like the theme. Launcher3's taskbar uses the same tones (PcBar.glassColor): change
- * both together.
+ * How see through a PC's frosted surface is, light and dark (#248): the bars thinner, the larger
+ * panels (quick settings, notifications) a little denser so their text stays readable. Launcher3's
+ * PcBar uses the same values for the taskbar (BAR) and the app library (PANEL): change both
+ * together.
  */
-fun pcGlassColor(context: Context, isDarkTheme: Boolean): Color {
+enum class PcGlassSurface(val alphaLight: Float, val alphaDark: Float) {
+    BAR(alphaLight = 0.60f, alphaDark = 0.55f),
+    PANEL(alphaLight = 0.70f, alphaDark = 0.65f),
+}
+
+/**
+ * A PC's frosted [surface] (#248): the palette's secondary tone, translucent, over the screen
+ * behind. Light and dark like the theme. Launcher3's taskbar and app library use the same tones
+ * (PcBar.glassColor): change both together.
+ */
+fun pcGlassColor(
+    context: Context,
+    isDarkTheme: Boolean,
+    surface: PcGlassSurface = PcGlassSurface.BAR,
+): Color {
     val tone =
         if (isDarkTheme) android.R.color.system_accent2_900 else android.R.color.system_accent2_50
-    val alpha = if (isDarkTheme) PC_GLASS_ALPHA_DARK else PC_GLASS_ALPHA_LIGHT
+    val alpha = if (isDarkTheme) surface.alphaDark else surface.alphaLight
     return Color(context.getColor(tone)).copy(alpha = alpha)
 }
 
-private const val PC_GLASS_ALPHA_LIGHT = 0.80f
-private const val PC_GLASS_ALPHA_DARK = 0.76f
-
-/** Blur radius behind a PC's frosted surfaces, the taskbar's too. */
-val PcGlassBlurRadius = 30.dp
+/** Blur radius behind a PC's frosted surfaces, the taskbar's and the app library's too. */
+val PcGlassBlurRadius = 48.dp
 
 /** [PcBarSettings.glass] as a state: whether a PC's bars and panels are frosted now. */
 @Composable

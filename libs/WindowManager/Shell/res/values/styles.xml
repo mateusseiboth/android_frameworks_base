@@ -222,24 +222,26 @@
         <item name="boxShadowSpreadRadius">0dp</item>
     </style>
 
+    <!-- LineageOS for PCs: the desktop windows' outline is a faint dark line, never a light one
+         around the window (light grey on a dark desktop read as a white frame). -->
     <style name="BorderSettingsUnfocusedLight">
         <item name="borderStrokeWidth">1dp</item>
-        <item name="borderColor">#32BDC1C6</item>
+        <item name="borderColor">#14000000</item>
     </style>
 
     <style name="BorderSettingsFocusedLight">
         <item name="borderStrokeWidth">1dp</item>
-        <item name="borderColor">#4DBDC1C6</item>
+        <item name="borderColor">#1F000000</item>
     </style>
 
     <style name="BorderSettingsUnfocusedDark">
         <item name="borderStrokeWidth">1dp</item>
-        <item name="borderColor">#339AA0A6</item>
+        <item name="borderColor">#33000000</item>
     </style>
 
     <style name="BorderSettingsFocusedDark">
         <item name="borderStrokeWidth">1dp</item>
-        <item name="borderColor">#579AA0A6</item>
+        <item name="borderColor">#4D000000</item>
     </style>
 
     <style name="BorderSettingsPIPLight">
