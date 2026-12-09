@@ -19,6 +19,7 @@ package com.android.systemui.desktop
 import android.app.ActivityThread
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.UserHandle
 import android.provider.Settings
@@ -26,6 +27,7 @@ import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
+import com.android.compose.animation.scene.OverlayKey
 import java.util.WeakHashMap
 
 /**
@@ -102,6 +104,27 @@ object PcSingleBar {
      * the notifications above it, in the same column.
      */
     var quickSettingsPanelHeightPx by mutableFloatStateOf(0f)
+
+    private val openPanelBounds = HashMap<OverlayKey, Rect>()
+
+    private val isPcProcess by lazy { isPcDevice() }
+
+    /**
+     * The bounds the shade window takes touches in, given the new [bounds] of [panel] (null once
+     * it closed): every open panel's. The shade window of a PC takes touches only within the
+     * bounds reported (ShadeTouchableRegionManager), and the single bar opens the notifications
+     * and the quick settings together: each report replaced the other panel's, so a click on that
+     * panel went outside the window and closed both (#253). Anything but a PC keeps the panel's
+     * own bounds. Main thread only.
+     */
+    @JvmStatic
+    fun mergeShadePanelBounds(panel: OverlayKey, bounds: Rect?): Rect? {
+        if (!isPcProcess) return bounds
+        openPanelBounds.remove(panel)
+        bounds?.let { openPanelBounds[panel] = Rect(it) }
+        if (openPanelBounds.isEmpty()) return null
+        return Rect().apply { openPanelBounds.values.forEach { union(it) } }
+    }
 
     private val taskbarHiddenListeners = mutableListOf<(Boolean) -> Unit>()
 

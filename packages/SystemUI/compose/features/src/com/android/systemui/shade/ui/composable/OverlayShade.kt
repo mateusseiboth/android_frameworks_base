@@ -62,6 +62,7 @@ import com.android.systemui.desktop.pcGlass
 import com.android.systemui.desktop.pcGlassColor
 import com.android.systemui.qs.ui.composable.TileRevealFlag
 import com.android.systemui.res.R
+import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.ui.composable.LocalSceneContainerPreloadedResources
 import com.android.systemui.shade.ui.ShadeColors.shadePanel
 import com.android.systemui.shade.ui.ShadeColors.shadePanelScrimBehind
@@ -130,10 +131,24 @@ fun ContentScope.OverlayShade(
         DisposableEffect(Unit) { onDispose { PcSingleBar.quickSettingsPanelHeightPx = 0f } }
     }
 
+    // The notifications stand on the quick settings in an overlay drawn below this one: this
+    // overlay's scrim, over the whole screen, took every click on them and closed both (#253).
+    // The notifications' own scrim closes the pair on a click beside the panels.
+    val isUnderNotifications =
+        isSingleBar &&
+            !isFullWidth &&
+            !isNotificationsPanel &&
+            Overlays.NotificationsShade in layoutState.currentOverlays
+
     Box(modifier) {
         // A PC's panels float over the desktop: no veil over the whole screen, only the screen
         // behind each panel is blurred (#248).
-        OverlayScrim(showBackgroundColor = enableTransparency && !isPc, onClicked = onScrimClicked)
+        if (!isUnderNotifications) {
+            OverlayScrim(
+                showBackgroundColor = enableTransparency && !isPc,
+                onClicked = onScrimClicked,
+            )
+        }
 
         Box(
             modifier =

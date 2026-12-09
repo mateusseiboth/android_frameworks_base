@@ -56,6 +56,7 @@ import com.android.compose.animation.scene.rememberMutableSceneTransitionLayoutS
 import com.android.compose.gesture.effect.rememberOffsetOverscrollEffectFactory
 import com.android.compose.snapshot.ObserveReads
 import com.android.systemui.Flags.blackScreenOnSceneContainerStartFix
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.keyguard.ui.composable.modifier.burnInAware
 import com.android.systemui.lifecycle.rememberActivated
 import com.android.systemui.lifecycle.rememberViewModel
@@ -144,6 +145,7 @@ private fun InternalSceneContainer(
     val coroutineScope = rememberCoroutineScope()
 
     val view = LocalView.current
+    val isPcSingleBar = remember(view) { PcSingleBar.isEnabled(view.context) }
     val sceneJankMonitor =
         rememberActivated(traceName = "sceneJankMonitor") { sceneJankMonitorFactory.create() }
 
@@ -338,7 +340,15 @@ private fun InternalSceneContainer(
                     // The bouncer overlay is special and not rendered here, so avoid adding
                     // the fullscreen clickable which modals typically introduce. This avoids
                     // issues with accessibility touch exploration while on the bouncer.
-                    isModal = overlayKey != Overlays.Bouncer,
+                    //
+                    // A PC's single bar opens the notifications on the quick settings, in the
+                    // overlay drawn below: the fullscreen clickable of a modal quick settings
+                    // overlay took every click on the notifications and closed both (#253). Alone,
+                    // the quick settings close on a click beside them with their scrim
+                    // (OverlayShade).
+                    isModal =
+                        overlayKey != Overlays.Bouncer &&
+                            !(isPcSingleBar && overlayKey == Overlays.QuickSettingsShade),
                 ) {
                     // Activate the overlay.
                     LaunchedEffect(overlay) { overlay.activate() }

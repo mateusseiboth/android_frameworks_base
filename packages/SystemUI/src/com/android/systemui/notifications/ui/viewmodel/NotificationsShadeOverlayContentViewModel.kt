@@ -25,6 +25,7 @@ import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.compose.animation.scene.content.state.TransitionState
 import com.android.systemui.Flags
 import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.desktop.domain.interactor.DesktopInteractor
 import com.android.systemui.keyguard.ui.transitions.BlurConfig
 import com.android.systemui.lifecycle.HydratedActivatable
@@ -234,7 +235,11 @@ constructor(
                     it.bottom.roundToInt(),
                 )
             }
-        shadeInteractor.setShadeOverlayBounds(boundsRect)
+        // Several panels can be open at once (the single bar's notifications on its quick
+        // settings): the shade window takes touches in all of them (#253).
+        shadeInteractor.setShadeOverlayBounds(
+            PcSingleBar.mergeShadePanelBounds(Overlays.NotificationsShade, boundsRect)
+        )
     }
 
     @AssistedFactory
