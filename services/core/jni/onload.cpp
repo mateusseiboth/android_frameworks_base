@@ -31,6 +31,7 @@ int register_android_server_PowerManagerService(JNIEnv* env);
 int register_android_server_PowerStatsService(JNIEnv* env);
 int register_android_server_power_stats_CpuPowerStatsCollector(JNIEnv* env);
 int register_android_server_HintManagerService(JNIEnv* env);
+int register_android_server_HdmiAudioJackObserver(JNIEnv* env);
 int register_android_server_storage_AppFuse(JNIEnv* env);
 int register_android_server_SystemServer(JNIEnv* env);
 int register_android_server_UsbAlsaDevice(JNIEnv* env);
@@ -102,6 +103,7 @@ extern "C" jint JNI_OnLoad(JavaVM* vm, void* /* reserved */)
     register_android_server_UsbDeviceManager(vm, env);
     register_android_server_UsbAlsaDevice(env);
     register_android_server_UsbAlsaJackDetector(env);
+    register_android_server_HdmiAudioJackObserver(env);
     register_android_server_UsbAlsaMidiDevice(env);
     register_android_server_UsbHostManager(env);
     register_android_server_vibrator_VibratorController(vm, env);

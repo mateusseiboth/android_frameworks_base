@@ -170,6 +170,8 @@ final class WiredAccessoryManager implements WiredAccessoryCallbacks {
         } else {
             mObserver.init();
         }
+        // A PC's displays have their sound card jacks and no switch or extcon (#250).
+        HdmiAudioJackObserver.start(mAudioManager);
     }
 
     static int calculateHeadsetState(int headsetState, int switchValues, int switchMask) {
