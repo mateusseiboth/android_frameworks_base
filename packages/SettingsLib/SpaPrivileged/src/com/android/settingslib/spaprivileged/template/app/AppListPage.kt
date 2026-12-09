@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.android.settingslib.spa.widget.scaffold.MoreOptionsAction
 import com.android.settingslib.spa.widget.scaffold.MoreOptionsScope
@@ -31,6 +32,7 @@ import com.android.settingslib.spa.widget.scaffold.SearchScaffold
 import com.android.settingslib.spaprivileged.R
 import com.android.settingslib.spaprivileged.model.app.AppListModel
 import com.android.settingslib.spaprivileged.model.app.AppRecord
+import com.android.settingslib.spaprivileged.model.app.PackageManagers
 import com.android.settingslib.spaprivileged.template.common.UserProfilePager
 
 /**
@@ -67,12 +69,17 @@ fun <T : AppRecord> AppListPage(
             }
         },
     ) { bottomPadding, searchQuery ->
+        val context = LocalContext.current
         UserProfilePager { userGroup ->
             val userIds = remember(userGroup) {
                 userGroup.userInfos.map { it.id }.toMutableList().apply {
                     val myUserId = android.os.Process.myUserHandle().identifier
                     // In Headless System User Mode, show system user apps when "Show System" is on.
-                    if (android.multiuser.Flags.hsuAppManagement() && contains(myUserId) && UserManager.isHeadlessSystemUserMode() && !contains(UserHandle.USER_SYSTEM)) {
+                    // Only when this app is installed for the system user too: on LineageOS for PCs the
+                    // system user is the login screen, without Settings, and the list models and App
+                    // info pages need a context of the app's user (createContextAsUser throws, #219).
+                    if (android.multiuser.Flags.hsuAppManagement() && contains(myUserId) && UserManager.isHeadlessSystemUserMode() && !contains(UserHandle.USER_SYSTEM) &&
+                        PackageManagers.isPackageInstalledAsUser(context.packageName, UserHandle.USER_SYSTEM)) {
                         add(UserHandle.USER_SYSTEM)
                     }
                 }
