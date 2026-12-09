@@ -6947,6 +6947,9 @@ class DesktopTasksController(
     /** Desk tasks that filled the screen at a request to hide their bars. */
     private val tasksFilledScreenOnRequest = mutableSetOf<Int>()
 
+    /** The top activity of each desk task when its request to hide the bars filled the screen. */
+    private val screenFilledBy = mutableMapOf<Int, ComponentName>()
+
     /** Called when a task's info changes. */
     fun onTaskInfoChanged(taskInfo: RunningTaskInfo) {
         val repository = userRepositories.getProfile(taskInfo.userId)
@@ -6964,6 +6967,7 @@ class DesktopTasksController(
                 immersive = false,
             )
             repository.removeBoundsBeforeFullImmersive(taskInfo.taskId)
+            screenFilledBy.remove(taskInfo.taskId)
             return
         }
         if (
@@ -6971,17 +6975,34 @@ class DesktopTasksController(
                 !requestingImmersive &&
                 !RecentsTransitionStateListener.isRunning(recentsTransitionState)
         ) {
-            logV(
-                "onTaskInfoChanged taskId=%d stopped requesting immersive," +
-                    " breaking out of desktop-immersive mode",
-                taskInfo.taskId,
-            )
-            // Exit immersive if the app is no longer requesting it.
-            desktopImmersiveController.moveTaskToNonImmersive(
-                taskInfo,
-                DesktopImmersiveController.ExitReason.APP_NOT_IMMERSIVE,
-            )
+            exitImmersiveOnAppRequest(taskInfo)
         }
+    }
+
+    /**
+     * The app no longer hides its bars: the window goes back to its bounds, unless the activity
+     * whose request filled the screen is still on top ([DesktopImmersiveRequestRule]).
+     */
+    private fun exitImmersiveOnAppRequest(taskInfo: RunningTaskInfo) {
+        if (
+            DesktopImmersiveRequestRule.shouldKeepScreenFilled(
+                filledBy = screenFilledBy[taskInfo.taskId],
+                topActivity = taskInfo.topActivity,
+            )
+        ) {
+            logV("onTaskInfoChanged taskId=%d shows its bars, stays full screen", taskInfo.taskId)
+            return
+        }
+        logV(
+            "onTaskInfoChanged taskId=%d stopped requesting immersive," +
+                " breaking out of desktop-immersive mode",
+            taskInfo.taskId,
+        )
+        screenFilledBy.remove(taskInfo.taskId)
+        desktopImmersiveController.moveTaskToNonImmersive(
+            taskInfo,
+            DesktopImmersiveController.ExitReason.APP_NOT_IMMERSIVE,
+        )
     }
 
     /**
@@ -7023,6 +7044,7 @@ class DesktopTasksController(
         }
         logV("onTaskInfoChanged taskId=%d requested immersive, entering it", taskInfo.taskId)
         tasksFilledScreenOnRequest.add(taskInfo.taskId)
+        taskInfo.topActivity?.let { screenFilledBy[taskInfo.taskId] = it }
         desktopImmersiveController.moveTaskToImmersive(taskInfo)
     }
 

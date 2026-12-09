@@ -15,6 +15,8 @@
  */
 package com.android.wm.shell.desktopmode
 
+import android.content.ComponentName
+
 /**
  * Which requests to hide the bars make a desk window fill the screen on its own (#78, #240).
  *
@@ -46,4 +48,18 @@ object DesktopImmersiveRequestRule {
         if (isGame) return false
         return hasFilledScreenBefore || barsShownForMs >= BARS_SHOWN_BEFORE_REQUEST_MS
     }
+
+    /**
+     * Whether a window that filled the screen at its app's request stays that way when the app
+     * shows its bars again. A video player shows them with its controls at every touch, key or
+     * click, and resizing the window each time blanked the video for seconds (#255). The window
+     * comes back when another activity of the app is on top (the player closed), or with F11 and
+     * the header.
+     *
+     * @param filledBy the top activity when the request filled the screen, null if none did.
+     * @param topActivity the task's top activity now.
+     */
+    @JvmStatic
+    fun shouldKeepScreenFilled(filledBy: ComponentName?, topActivity: ComponentName?): Boolean =
+        filledBy != null && filledBy == topActivity
 }
