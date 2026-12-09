@@ -223,6 +223,15 @@ final class InstallPackageHelper {
     private static final String INSTALLER_WAKE_LOCK_TAG = "installer:packages";
 
     /**
+     * Settings.Global pc_allow_old_apps (Settings > System > Install old apps, off when unset):
+     * install apps that target an SDK below MIN_INSTALLABLE_TARGET_SDK, as adb install
+     * --bypass-low-target-sdk-block does. On PCs, old apps that are no longer updated (the
+     * Eloquence TTS engine, targetSdk 19, #208) are only installable this way, and their armeabi
+     * libraries with text relocations only load while the app targets below 23.
+     */
+    private static final String PC_ALLOW_OLD_APPS = "pc_allow_old_apps";
+
+    /**
      * A dedicated thread pool for blocking operations, specifically for waiting on app processes
      * to be killed during package updates. This prevents starvation of shared executors and allows
      * for parallel waiting. Core threads are allowed to time out to conserve resources when idle.
@@ -1679,7 +1688,8 @@ final class InstallPackageHelper {
         // This helps improve security and privacy as malware can target older SDK versions
         // to avoid enforcement of new API behavior.
         boolean bypassLowTargetSdkBlock =
-                ((installFlags & PackageManager.INSTALL_BYPASS_LOW_TARGET_SDK_BLOCK) != 0);
+                ((installFlags & PackageManager.INSTALL_BYPASS_LOW_TARGET_SDK_BLOCK) != 0)
+                || isOldAppsAllowed();
 
         // Skip enforcement when the testOnly flag is set
         if (!bypassLowTargetSdkBlock && parsedPackage.isTestOnly()) {
@@ -3363,6 +3373,20 @@ final class InstallPackageHelper {
         if (request.getTraceMethod() != null) {
             Trace.asyncTraceEnd(TRACE_TAG_PACKAGE_MANAGER, request.getTraceMethod(),
                     request.getTraceCookie());
+        }
+    }
+
+    /**
+     * Whether the user turned on Settings > System > Install old apps (pc_allow_old_apps). Off when
+     * the settings provider cannot answer yet (an install early in boot).
+     */
+    private boolean isOldAppsAllowed() {
+        try {
+            return android.provider.Settings.Global.getInt(mContext.getContentResolver(),
+                    PC_ALLOW_OLD_APPS, 0) != 0;
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "Cannot read " + PC_ALLOW_OLD_APPS + ", old apps stay blocked", e);
+            return false;
         }
     }
 
