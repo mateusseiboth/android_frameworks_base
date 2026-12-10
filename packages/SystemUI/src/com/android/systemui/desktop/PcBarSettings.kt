@@ -51,7 +51,7 @@ object PcBarSettings {
 
     /**
      * The clock before the status icons (network and the rest) in the single bar's status area,
-     * leaving the clipboard first and the notifications bell last, instead of after them. Off when
+     * leaving the clipboard first and the notifications bell last, instead of after them. On when
      * unset.
      */
     const val CLOCK_BEFORE_STATUS = "pc_clock_before_status"
@@ -146,7 +146,7 @@ object PcBarSettings {
     fun isMediaChipCentered(context: Context): Boolean = read(context, MEDIA_CHIP_CENTERED, 0)
 
     @JvmStatic
-    fun isClockBeforeStatus(context: Context): Boolean = read(context, CLOCK_BEFORE_STATUS, 0)
+    fun isClockBeforeStatus(context: Context): Boolean = read(context, CLOCK_BEFORE_STATUS, 1)
 
     /** [isClockBeforeStatus], again on every change of the setting. */
     fun clockBeforeStatus(context: Context): Flow<Boolean> =
