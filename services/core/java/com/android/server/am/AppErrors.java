@@ -952,6 +952,9 @@ class AppErrors {
                     + " Reason: " + (quickCrash ? "crashed quickly" : "over process crash limit"));
             EventLog.writeEvent(EventLogTags.AM_PROCESS_CRASHED_TOO_MUCH,
                     userId, processName, uid);
+            // A bar layout option that crashes SystemUI or the taskbar goes back to its default.
+            PcBarCrashGuard.onRepeatedCrash(mContext, mService.mHandler, processName,
+                    mService.mUserController.getCurrentUserId());
             mService.mAtmInternal.onHandleAppCrash(proc);
             if (!persistent) {
                 // We don't want to start this process again until the user
