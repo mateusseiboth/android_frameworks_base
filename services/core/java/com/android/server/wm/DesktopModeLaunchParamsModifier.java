@@ -34,6 +34,7 @@ import android.annotation.Nullable;
 import android.app.ActivityOptions;
 import android.app.WindowConfiguration;
 import android.content.Context;
+import android.hardware.input.InputSettings;
 import android.content.pm.ActivityInfo;
 import android.graphics.Rect;
 import android.util.Slog;
@@ -487,6 +488,13 @@ class DesktopModeLaunchParamsModifier extends DefaultLaunchParamsModifier {
                 appendLog("desktop-first-but-fullscreen-visible");
                 return WINDOWING_MODE_FULLSCREEN;
             }
+        }
+
+        if (InputSettings.isPcTabletModeEnabled(mContext)) {
+            // A tablet's apps fill the screen: a freeform window is multi-window mode to an app,
+            // and some refuse to run in it.
+            appendLog("desktop-first-but-tablet-mode");
+            return WINDOWING_MODE_FULLSCREEN;
         }
 
         appendLog("forced-freeform-in-desktop-first");
