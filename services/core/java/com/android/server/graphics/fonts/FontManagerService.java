@@ -209,15 +209,16 @@ public final class FontManagerService extends IFontManager.Stub {
 
         @Override
         public boolean isFromTrustedProvider(String fontPath, byte[] pkcs7Signature) {
+            // LineageOS for PCs: a font the person added in Settings has no signature. Only the
+            // system uid installs one (see update()). It counts without fs-verity too, because a
+            // userdata folder on ext4 has none; a signed font still needs its digest.
+            if (pkcs7Signature.length == 0) {
+                return true;
+            }
             final byte[] digest = VerityUtils.getFsverityDigest(fontPath);
             if (digest == null) {
                 Log.w(TAG, "Failed to get fs-verity digest for " + fontPath);
                 return false;
-            }
-            // LineageOS for PCs: a font the person added in Settings has no signature. Only the
-            // system uid installs one (see update()); fs-verity still seals the file.
-            if (pkcs7Signature.length == 0) {
-                return true;
             }
             for (String certPath : mDerCertPaths) {
                 try (InputStream is = new FileInputStream(certPath)) {
@@ -233,7 +234,14 @@ public final class FontManagerService extends IFontManager.Stub {
 
         @Override
         public void setUpFsverity(String filePath) throws IOException {
-            VerityUtils.setUpFsverity(filePath);
+            try {
+                VerityUtils.setUpFsverity(filePath);
+            } catch (IOException e) {
+                // LineageOS for PCs: userdata in a folder on ext4 has no fs-verity. The file stays
+                // unsealed, which only matters to a font with a signature: without a digest it
+                // fails isFromTrustedProvider, so only the system uid's unsigned fonts get in.
+                Log.w(TAG, "No fs-verity for " + filePath + ", keeping the file without it", e);
+            }
         }
 
         @Override
@@ -308,9 +316,8 @@ public final class FontManagerService extends IFontManager.Stub {
     private UpdatableFontDir createUpdatableFontDir() {
         // Never read updatable font files in safe mode.
         if (mIsSafeMode) return null;
-        // If apk verity is supported, fs-verity should be available.
-        if (!VerityUtils.isFsVeritySupported()) return null;
-
+        // LineageOS for PCs: no fs-verity check here. A userdata folder on ext4 has none, and the
+        // font file map still takes unsigned fonts of the system uid (FsverityUtilImpl).
         String[] certs = mContext.getResources().getStringArray(
                 R.array.config_fontManagerServiceCerts);
 
