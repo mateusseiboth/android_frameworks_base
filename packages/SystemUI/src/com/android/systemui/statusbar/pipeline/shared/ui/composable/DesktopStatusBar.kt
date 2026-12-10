@@ -60,6 +60,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -76,10 +78,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.VerticalAlignmentLine
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onPlaced
+import kotlin.math.roundToInt
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
@@ -125,8 +127,6 @@ import com.android.systemui.statusbar.systemstatusicons.SystemStatusIconsInCompo
 import com.android.systemui.statusbar.systemstatusicons.ui.compose.SystemStatusIcons
 import com.android.systemui.statusbar.systemstatusicons.ui.compose.SystemStatusIconsLegacy
 import com.android.systemui.statusbar.systemstatusicons.ui.compose.movableSystemStatusIconsLegacyAndroidView
-import kotlin.math.max
-import kotlin.math.min
 
 object DesktopStatusBar {
     object Dimensions {
@@ -237,7 +237,7 @@ private fun TopBar(
                 .fillMaxSize()
                 .then(glass)
                 .statusBarHover(viewModel),
-        bar = {
+        bar = { gapModifier ->
             TopBarRow(
                 viewModel = viewModel,
                 clockViewModelFactory = clockViewModelFactory,
@@ -245,6 +245,7 @@ private fun TopBar(
                 iconManagerFactory = iconManagerFactory,
                 iconViewStore = iconViewStore,
                 isMediaChipIncluded = !isMediaChipCentered,
+                gapModifier = gapModifier,
             )
         },
         centeredChip = {
@@ -255,7 +256,10 @@ private fun TopBar(
     )
 }
 
-/** The top bar's items in a row, with the media chip ([isMediaChipIncluded]) or without it. */
+/**
+ * The top bar's items in a row, with the media chip ([isMediaChipIncluded]) or without it, and
+ * [gapModifier] on the free space between its groups.
+ */
 @Composable
 private fun TopBarRow(
     viewModel: HomeStatusBarViewModel,
@@ -264,6 +268,7 @@ private fun TopBarRow(
     iconManagerFactory: TintedIconManager.Factory,
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
     isMediaChipIncluded: Boolean,
+    gapModifier: Modifier,
 ) {
     // TODO(433589833): Update padding values to match UX specs.
     Row(
@@ -294,7 +299,7 @@ private fun TopBarRow(
         Spacer(
             modifier =
                 Modifier.weight(1f)
-                    .markTopBarGap()
+                    .then(gapModifier)
                     .clickable(onClick = viewModel::onSpacerClicked)
         )
 
@@ -349,59 +354,86 @@ private fun rememberIsMediaChipCentered(): Boolean {
     return isCentered.collectAsState(initial = initial).value
 }
 
-/** Where the free space between the top bar's left and right groups starts, in the bar. */
-private val TopBarGapStart = VerticalAlignmentLine(::min)
+/**
+ * The free space between the top bar's left and right groups, in the bar's coordinates, from where
+ * both were last placed. It used to come from alignment lines read in the parent's measure, which
+ * made Compose place the bar's row before the bar itself: SystemUI then crashed in a loop with
+ * "LayoutNode not found in RectList" as soon as the two bars layout was on.
+ */
+private class TopBarGap {
+    private var bar: LayoutCoordinates? = null
+    private var spacer: LayoutCoordinates? = null
 
-/** Where the free space between the top bar's left and right groups ends, in the bar. */
-private val TopBarGapEnd = VerticalAlignmentLine(::max)
+    /** Start and end of the gap, null until both have been placed. */
+    var range by mutableStateOf<IntRange?>(null)
+        private set
 
-/** Marks this element as the top bar's free space: [TopBarGapStart] to [TopBarGapEnd]. */
-private fun Modifier.markTopBarGap(): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(
-        placeable.width,
-        placeable.height,
-        mapOf(TopBarGapStart to 0, TopBarGapEnd to placeable.width),
-    ) {
-        placeable.place(0, 0)
+    fun onBarPlaced(coordinates: LayoutCoordinates) {
+        bar = coordinates
+        update()
+    }
+
+    fun onSpacerPlaced(coordinates: LayoutCoordinates) {
+        spacer = coordinates
+        update()
+    }
+
+    private fun update() {
+        val bar = bar?.takeIf { it.isAttached } ?: return
+        val spacer = spacer?.takeIf { it.isAttached } ?: return
+        val box = bar.localBoundingBoxOf(spacer, clipBounds = false)
+        val gap = box.left.roundToInt()..box.right.roundToInt()
+        if (gap != range) range = gap
     }
 }
 
 /**
- * The top bar ([bar]) with [centeredChip] over it, centered on the display, which the bar spans.
- * The chip never covers the bar's left and right groups: without room for it in the middle it goes
- * next to the left group ([isFallbackAtStart]) or the right one, where the bar has it otherwise.
+ * The top bar ([bar], which puts the modifier it gets on its free space) with [centeredChip] over
+ * it, centered on the display, which the bar spans. The chip never covers the bar's left and right
+ * groups: without room for it in the middle it goes next to the left group ([isFallbackAtStart])
+ * or the right one, where the bar has it otherwise.
  */
 @Composable
 private fun TopBarWithCenteredChip(
     isFallbackAtStart: Boolean,
     modifier: Modifier,
-    bar: @Composable () -> Unit,
+    bar: @Composable (gapModifier: Modifier) -> Unit,
     centeredChip: @Composable () -> Unit,
 ) {
+    val gap = remember { TopBarGap() }
     Layout(
         content = {
-            Box(Modifier.layoutId(TopBarSlot.Bar)) { bar() }
+            Box(Modifier.layoutId(TopBarSlot.Bar).onPlaced(gap::onBarPlaced)) {
+                bar(Modifier.onPlaced(gap::onSpacerPlaced))
+            }
             Box(Modifier.layoutId(TopBarSlot.CenteredChip)) { centeredChip() }
         },
         modifier = modifier,
     ) { measurables, constraints ->
         val bar = measurables.first { it.layoutId == TopBarSlot.Bar }.measure(constraints)
         val spacing = DesktopStatusBar.Dimensions.ElementSpacing.roundToPx()
-        val gapStart = bar[TopBarGapStart]
-        val gapEnd = bar[TopBarGapEnd]
-        val isGapKnown =
-            gapStart != AlignmentLine.Unspecified && gapEnd != AlignmentLine.Unspecified
-        val room = if (isGapKnown) (gapEnd - gapStart - 2 * spacing).coerceAtLeast(0) else 0
+        // Read here so a new gap measures the chip again.
+        val range = gap.range
+        val room = if (range != null) (range.last - range.first - 2 * spacing).coerceAtLeast(0) else 0
         val chip =
             measurables
                 .first { it.layoutId == TopBarSlot.CenteredChip }
                 .measure(Constraints(maxWidth = room, maxHeight = bar.height))
         layout(bar.width, bar.height) {
             bar.place(0, 0)
-            if (!isGapKnown) return@layout
+            // Always placed, even with no room yet (0 wide): a node measured and left unplaced is
+            // what Compose's rect list trips on.
             val x =
-                centeredChipX(bar.width, chip.width, gapStart, gapEnd, spacing, isFallbackAtStart)
+                if (range == null) 0
+                else
+                    centeredChipX(
+                        bar.width,
+                        chip.width,
+                        range.first,
+                        range.last,
+                        spacing,
+                        isFallbackAtStart,
+                    )
             chip.place(x, (bar.height - chip.height) / 2)
         }
     }
