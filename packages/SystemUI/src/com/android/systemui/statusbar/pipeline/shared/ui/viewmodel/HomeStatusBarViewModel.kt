@@ -434,7 +434,12 @@ constructor(
             .hydratedStateOf(initialValue = IsAreaDark { true })
 
     override val useDesktopStatusBar: Boolean by
-        desktopInteractor.useDesktopStatusBar.hydratedStateOf(initialValue = false)
+        desktopInteractor.useDesktopStatusBar.hydratedStateOf(
+            // The first composition already knows the layout: a legacy status bar built for a
+            // moment first has views the desktop one does not (no battery view), and a binder
+            // that finds none crashes SystemUI on every start.
+            initialValue = desktopInteractor.useDesktopStatusBar.value
+        )
 
     override val isQuickSettingsChipHighlighted: Boolean by
         combine(

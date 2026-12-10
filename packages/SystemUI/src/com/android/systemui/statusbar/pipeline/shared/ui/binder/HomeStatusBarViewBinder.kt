@@ -307,7 +307,8 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
 
                     launch {
                         batteryVisible.collect { isVisible ->
-                            batteryView.isVisible = isVisible
+                            // None in the desktop bar: this layout can be bound before it replaces it.
+                            batteryView?.isVisible = isVisible
                         }
                     }
 
@@ -383,8 +384,8 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
                                 }
                             }
                         } else {
-                            networkTrafficCenterView.adjustVisibility(baseVis)
-                            networkTrafficStartView.adjustVisibility(baseVis)
+                            networkTrafficCenterView?.adjustVisibility(baseVis)
+                            networkTrafficStartView?.adjustVisibility(baseVis)
                             systemInfoView.adjustVisibility(baseVis)
                         }
                     }
