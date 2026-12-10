@@ -22,6 +22,7 @@
 #include <android-base/stringprintf.h>
 #include <android-base/unique_fd.h>
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <log/log.h>
 #include <property_info_parser/property_info_parser.h>
