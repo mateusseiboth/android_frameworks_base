@@ -83,6 +83,30 @@ public class SectionHeaderView extends StackScrollerDecorView {
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        refreshLabel();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w == oldw) return;
+        refreshLabel();
+    }
+
+    /**
+     * The PC panels (single bar, classic) place the stack in its column after the header was first
+     * measured and drawn, and the label, the only child with a width that follows the text, stayed
+     * blank until a scroll invalidated it. Measure and draw it again once the header has its width.
+     */
+    private void refreshLabel() {
+        if (mLabelView == null) return;
+        mLabelView.requestLayout();
+        mLabelView.invalidate();
+    }
+
+    @Override
     protected View findContentView() {
         return mContents;
     }
