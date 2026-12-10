@@ -22,10 +22,13 @@ import static com.android.server.input.InputManagerService.SW_LID;
 import static com.android.server.input.InputManagerService.SW_TABLET_MODE;
 
 import android.annotation.NonNull;
+import android.app.ActivityManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.database.ContentObserver;
 import android.hardware.input.InputManager;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
 import android.hardware.input.InputSettings;
 import android.os.Handler;
 import android.os.Looper;
@@ -297,7 +300,11 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         // waits for one (a touchscreen can drop off the bus for a moment on resume).
         final boolean on = InputSettings.isPcTabletModeEnabled(mContext)
                 && InputSettings.isPcTabletModeAvailable(mContext);
+        final boolean changed = on != mOn;
         mOn = on;
+        if (changed) {
+            applyAutoRotate(on);
+        }
         for (int deviceId : mInputManager.getInputDeviceIds()) {
             final InputDevice device = mInputManager.getInputDevice(deviceId);
             // A device something else disabled stays as it is, tablet mode never enables it.
@@ -307,6 +314,26 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
             }
         }
         updateKeyMapperHidden();
+    }
+
+    /**
+     * Tablet mode turns Auto-rotate on, so the screen follows the device when it is turned around,
+     * and laptop mode puts the screen back upright and locked, as a laptop's is. The default of
+     * Auto-rotate is off, which kept a convertible's screen still in tablet mode. A PC without an
+     * accelerometer keeps what the user chose.
+     */
+    private void applyAutoRotate(boolean tabletMode) {
+        final SensorManager sensors = mContext.getSystemService(SensorManager.class);
+        if (sensors == null || sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) == null) {
+            return;
+        }
+        final ContentResolver resolver = mContext.getContentResolver();
+        final int user = ActivityManager.getCurrentUser();
+        Settings.System.putIntForUser(resolver, Settings.System.ACCELEROMETER_ROTATION,
+                tabletMode ? 1 : 0, user);
+        if (!tabletMode) {
+            Settings.System.putIntForUser(resolver, Settings.System.USER_ROTATION, 0, user);
+        }
     }
 
     /**
