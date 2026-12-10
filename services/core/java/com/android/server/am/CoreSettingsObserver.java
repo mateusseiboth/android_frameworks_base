@@ -106,6 +106,10 @@ class CoreSettingsObserver extends ContentObserver {
         sSecureSettingToTypeMap.put(Settings.Secure.ACCESSIBILITY_TEXT_CURSOR_BLINK_INTERVAL_MS,
                 int.class);
         sSecureSettingToTypeMap.put(Settings.Secure.STYLUS_POINTER_ICON_ENABLED, int.class);
+        sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ENABLED, int.class);
+        sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ID, String.class);
+        sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES, String.class);
+        sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_GENERATION, int.class);
         // add other secure settings here...
 
         sSystemSettingToTypeMap.put(Settings.System.TIME_12_24, String.class);

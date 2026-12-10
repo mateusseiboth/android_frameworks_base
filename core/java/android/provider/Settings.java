@@ -8570,6 +8570,33 @@ public final class Settings {
                 "managed_provisioning_dpc_downloaded";
 
         /**
+         * Mobile mode (per app device profile). 1 = the marked apps (Play Store, Play Services,
+         * Services Framework and {@link #PC_DEVICE_PROFILE_PACKAGES}) see a locked phone with the
+         * profile {@link #PC_DEVICE_PROFILE_ID}. Off when unset. Read by the app at start.
+         * @hide
+         */
+        public static final String PC_DEVICE_PROFILE_ENABLED = "pc_device_profile_enabled";
+
+        /**
+         * Mobile mode: the profile file name, without extension, in
+         * /product/etc/pc-device-profiles. Empty = only the locked phone state, no device.
+         * @hide
+         */
+        public static final String PC_DEVICE_PROFILE_ID = "pc_device_profile_id";
+
+        /**
+         * Mobile mode: extra packages to mark, comma separated, besides the default ones.
+         * @hide
+         */
+        public static final String PC_DEVICE_PROFILE_PACKAGES = "pc_device_profile_packages";
+
+        /**
+         * Mobile mode: counter that moves on every change, to invalidate caches.
+         * @hide
+         */
+        public static final String PC_DEVICE_PROFILE_GENERATION = "pc_device_profile_generation";
+
+        /**
          * Indicates whether the device is under restricted secure FRP mode.
          * Secure FRP mode is enabled when the device is under FRP. On solving of FRP challenge,
          * device is removed from this mode.

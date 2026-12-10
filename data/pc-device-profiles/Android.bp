@@ -1,0 +1,31 @@
+// Example mobile mode device profiles, installed in /product/etc/pc-device-profiles.
+// Not part of any image until the device makefile lists the modules in PRODUCT_PACKAGES
+// (see docs/pc-mobile-mode.md). A new profile is a new file and a new module here.
+
+package {
+    default_applicable_licenses: ["frameworks_base_license"],
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-pixel_9a",
+    src: "pixel_9a.properties",
+    filename: "pixel_9a.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-galaxy_s25",
+    src: "galaxy_s25.properties",
+    filename: "galaxy_s25.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-pixel_tablet",
+    src: "pixel_tablet.properties",
+    filename: "pixel_tablet.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}

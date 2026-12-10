@@ -143,6 +143,7 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.os.ApplicationSharedMemory;
 import com.android.internal.os.SomeArgs;
+import com.android.internal.pc.MobileMode;
 import com.android.internal.pm.RoSystemFeatures;
 import com.android.internal.util.UserIcons;
 
@@ -797,7 +798,8 @@ public class ApplicationPackageManager extends PackageManager {
             for (int i = 0; i < res.length; i++) {
                 res[i] = list.get(i);
             }
-            return res;
+            // Mobile mode: a marked app process gets the phone feature list; others, res as is.
+            return MobileMode.filterFeatures(res);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
@@ -842,6 +844,11 @@ public class ApplicationPackageManager extends PackageManager {
     @Override
     @RavenwoodRedirect
     public boolean hasSystemFeature(String name, int version) {
+        // Mobile mode: only a marked app process answers here; every other process gets null.
+        final Boolean mobileMode = MobileMode.overrideFeature(name, version);
+        if (mobileMode != null) {
+            return mobileMode;
+        }
         // We check for system features in the following order:
         //    * Build time-defined system features (constant, very efficient)
         //    * SDK-defined system features (cached at process start, very efficient)

@@ -37,6 +37,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Gives access to the system properties store.  The system properties
@@ -138,6 +139,34 @@ public class SystemProperties {
     private static native void native_report_sysprop_change();
 
     /**
+     * Values this process reads instead of the real ones. Set once, early, by the mobile mode in
+     * the marked app processes; null (the normal case) costs one volatile read per lookup.
+     * Java readers only: native code (getprop, __system_property_get) still sees the real value.
+     */
+    private static volatile Map<String, String> sOverrides;
+
+    /** @hide */
+    public static void setOverrides(@Nullable Map<String, String> overrides) {
+        sOverrides = overrides;
+    }
+
+    private static String findOverride(String key) {
+        final Map<String, String> overrides = sOverrides;
+        return overrides == null ? null : overrides.get(key);
+    }
+
+    private static boolean parseBoolean(String value, boolean def) {
+        switch (value) {
+            case "1": case "y": case "yes": case "on": case "true":
+                return true;
+            case "0": case "n": case "no": case "off": case "false":
+                return false;
+            default:
+                return def;
+        }
+    }
+
+    /**
      * Get the String value for the given {@code key}.
      *
      * @param key the key to lookup
@@ -148,6 +177,8 @@ public class SystemProperties {
     @SystemApi
     public static String get(@NonNull String key) {
         if (TRACK_KEY_ACCESS) onKeyAccess(key);
+        final String overridden = findOverride(key);
+        if (overridden != null) return overridden;
         return native_get(key);
     }
 
@@ -164,6 +195,8 @@ public class SystemProperties {
     @SystemApi
     public static String get(@NonNull String key, @Nullable String def) {
         if (TRACK_KEY_ACCESS) onKeyAccess(key);
+        final String overridden = findOverride(key);
+        if (overridden != null) return overridden;
         return native_get(key, def);
     }
 
@@ -179,6 +212,14 @@ public class SystemProperties {
     @SystemApi
     public static int getInt(@NonNull String key, int def) {
         if (TRACK_KEY_ACCESS) onKeyAccess(key);
+        final String overridden = findOverride(key);
+        if (overridden != null) {
+            try {
+                return Integer.parseInt(overridden.trim());
+            } catch (NumberFormatException e) {
+                return def;
+            }
+        }
         return native_get_int(key, def);
     }
 
@@ -194,6 +235,14 @@ public class SystemProperties {
     @SystemApi
     public static long getLong(@NonNull String key, long def) {
         if (TRACK_KEY_ACCESS) onKeyAccess(key);
+        final String overridden = findOverride(key);
+        if (overridden != null) {
+            try {
+                return Long.parseLong(overridden.trim());
+            } catch (NumberFormatException e) {
+                return def;
+            }
+        }
         return native_get_long(key, def);
     }
 
@@ -214,6 +263,10 @@ public class SystemProperties {
     @SystemApi
     public static boolean getBoolean(@NonNull String key, boolean def) {
         if (TRACK_KEY_ACCESS) onKeyAccess(key);
+        final String overridden = findOverride(key);
+        if (overridden != null) {
+            return parseBoolean(overridden, def);
+        }
         return native_get_boolean(key, def);
     }
 

@@ -251,6 +251,7 @@ import com.android.internal.content.ReferrerIntent;
 import com.android.internal.os.ApplicationSharedMemory;
 import com.android.internal.os.BackgroundThread;
 import com.android.internal.os.BinderCallsStats;
+import com.android.internal.pc.MobileMode;
 import com.android.internal.os.BinderInternal;
 import com.android.internal.os.DebugStore;
 import com.android.internal.os.RuntimeInit;
@@ -8003,6 +8004,9 @@ public final class ActivityThread extends ClientTransactionHandler
         initZipPathValidatorCallback();
 
         mBoundApplication = data;
+        // Mobile mode: only the marked packages; before any app code reads Build.
+        // mCoreSettings is only updated from the main thread, so no lock here.
+        MobileMode.bind(data.appInfo.packageName, getCoreSettingsForDefaultDeviceLocked());
         mConfigurationController.setConfiguration(data.config);
         mConfigurationController.setCompatConfiguration(data.config);
         mConfiguration = mConfigurationController.getConfiguration();

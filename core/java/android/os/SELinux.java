@@ -60,7 +60,21 @@ public class SELinux {
      * @return a boolean indicating whether SELinux is enforcing.
      */
     @UnsupportedAppUsage
-    public static final native boolean isSELinuxEnforced();
+    public static final boolean isSELinuxEnforced() {
+        return sMaskedAsEnforcing || nativeIsSELinuxEnforced();
+    }
+
+    private static final native boolean nativeIsSELinuxEnforced();
+
+    // Set by the mobile mode in the marked app processes only: the Java API answers "enforcing"
+    // even while the system is permissive. The file /sys/fs/selinux/enforce and getenforce are
+    // not covered.
+    private static volatile boolean sMaskedAsEnforcing;
+
+    /** @hide */
+    public static void setMaskedAsEnforcing(boolean masked) {
+        sMaskedAsEnforcing = masked;
+    }
 
     /**
      * Sets the security context for newly created file objects.
