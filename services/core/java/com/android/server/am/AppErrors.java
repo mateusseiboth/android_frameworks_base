@@ -915,6 +915,32 @@ class AppErrors {
         return report;
     }
 
+    /**
+     * A PC's bar layout options (SystemUI's PcBarSettings: auto hide, the dock, the classic layout)
+     * shape the windows of SystemUI and of the launcher's taskbar. When either keeps crashing, the
+     * options go back to off for the user on screen, so one of them can never leave the person
+     * without a screen and without the Settings page that turns it off. SystemUI restarts with the
+     * default layout on the change. Runs on the handler: the caller holds the activity manager's
+     * locks, and writing a setting must not.
+     */
+    private void resetBarLayoutOptions(String processName, int userId) {
+        if (!"com.android.systemui".equals(processName)
+                && !"com.android.launcher3".equals(processName)) {
+            return;
+        }
+        mService.mHandler.post(() -> {
+            for (String name : new String[] {"pc_bar_autohide", "pc_bar_dock", "pc_classic_bar"}) {
+                if (Settings.Secure.getIntForUser(mContext.getContentResolver(), name, 0, userId)
+                        == 0) {
+                    continue;
+                }
+                Slog.w(TAG, processName + " keeps crashing: " + name + " back to off, user "
+                        + userId);
+                Settings.Secure.putIntForUser(mContext.getContentResolver(), name, 0, userId);
+            }
+        });
+    }
+
     @GuardedBy({"mService", "mProcLock", "mBadProcessLock"})
     private boolean handleAppCrashLSPB(ProcessRecord app, String reason,
             String shortMsg, String longMsg, String stackTrace, AppErrorDialog.Data data) {
@@ -952,6 +978,8 @@ class AppErrors {
                     + " Reason: " + (quickCrash ? "crashed quickly" : "over process crash limit"));
             EventLog.writeEvent(EventLogTags.AM_PROCESS_CRASHED_TOO_MUCH,
                     userId, processName, uid);
+            // A bar layout option that crashes SystemUI or the taskbar goes back to its default.
+            resetBarLayoutOptions(processName, mService.mUserController.getCurrentUserId());
             mService.mAtmInternal.onHandleAppCrash(proc);
             if (!persistent) {
                 // We don't want to start this process again until the user
