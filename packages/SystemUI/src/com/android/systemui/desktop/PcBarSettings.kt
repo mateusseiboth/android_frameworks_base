@@ -50,6 +50,13 @@ object PcBarSettings {
     const val MEDIA_CHIP_CENTERED = "pc_media_chip_centered"
 
     /**
+     * The clock before the status icons (network and the rest) in the single bar's status area,
+     * leaving the clipboard first and the notifications bell last, instead of after them. Off when
+     * unset.
+     */
+    const val CLOCK_BEFORE_STATUS = "pc_clock_before_status"
+
+    /**
      * The classic layout of the single bar: the apps button and the icons start at the left edge,
      * the status contents sit before the 3 navigation buttons at the right end. Off when unset.
      */
@@ -137,6 +144,13 @@ object PcBarSettings {
 
     @JvmStatic
     fun isMediaChipCentered(context: Context): Boolean = read(context, MEDIA_CHIP_CENTERED, 0)
+
+    @JvmStatic
+    fun isClockBeforeStatus(context: Context): Boolean = read(context, CLOCK_BEFORE_STATUS, 0)
+
+    /** [isClockBeforeStatus], again on every change of the setting. */
+    fun clockBeforeStatus(context: Context): Flow<Boolean> =
+        observe(context, CLOCK_BEFORE_STATUS) { isClockBeforeStatus(context) }
 
     @JvmStatic fun isAutoHide(context: Context): Boolean = read(context, AUTO_HIDE, 0)
 

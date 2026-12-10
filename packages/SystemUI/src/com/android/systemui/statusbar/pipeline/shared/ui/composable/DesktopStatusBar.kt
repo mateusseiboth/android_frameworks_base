@@ -451,6 +451,10 @@ private fun SingleBarStatusBar(
     val view = LocalView.current
     val context = LocalContext.current
     val isClassic = remember(context) { PcBarSettings.isClassicBar(context) }
+    val isClockFirst =
+        remember(context) { PcBarSettings.clockBeforeStatus(context) }
+            .collectAsState(initial = PcBarSettings.isClockBeforeStatus(context))
+            .value
     // One button for the shade: the status icons and the notifications open the quick settings
     // with the notifications above them (PcMergedShadeStartable).
     val isShadeOpen = viewModel.isQuickSettingsChipHighlighted || viewModel.isNotificationsChipHighlighted
@@ -480,6 +484,10 @@ private fun SingleBarStatusBar(
     ) {
         ActivityChips(viewModel = viewModel, iconViewStore = iconViewStore)
         ExtraChips(viewModel = viewModel)
+        // Settings.Secure pc_clock_before_status: the clock goes before the status icons.
+        if (isClockFirst) {
+            TwoLineClock(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
+        }
         StatusTray(
             viewModel = viewModel,
             statusBarIconController = statusBarIconController,
@@ -490,7 +498,9 @@ private fun SingleBarStatusBar(
             isHighlighted = isShadeOpen,
             onClick = viewModel::onMergedShadeChipClicked,
         )
-        TwoLineClock(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
+        if (!isClockFirst) {
+            TwoLineClock(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
+        }
         NotificationsButton(
             viewModel = viewModel,
             size = 40.dp,
