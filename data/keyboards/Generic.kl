@@ -378,6 +378,12 @@ key 418   ZOOM_IN
 key 419   ZOOM_OUT
 key 528 FOCUS
 
+# The touchpad keys of a laptop (KEY_TOUCHPAD_TOGGLE, KEY_TOUCHPAD_ON, KEY_TOUCHPAD_OFF). PcTouchpadToggleController
+# takes them from a built-in device.
+key 530 F21
+key 531 F22
+key 532 F23
+
 key 429   CONTACTS
 
 # key 448 "KEY_DEL_EOL"

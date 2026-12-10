@@ -389,6 +389,7 @@ public class InputManagerService extends IInputManager.Stub
 
     // Turns the built-in keyboard and touchpad off in a PC's tablet mode
     private final PcTabletModeController mPcTabletModeController;
+    private final PcTouchpadToggleController mPcTouchpadToggleController;
 
     // Manages virtual input devices
     private final VirtualInputDeviceController mVirtualInputDeviceController;
@@ -591,6 +592,8 @@ public class InputManagerService extends IInputManager.Stub
         mPcTabletModeController = new PcTabletModeController(mContext, injector.getLooper(),
                 mNative, this::notifyPcTabletModeKeyFilterChanged,
                 this::notifyPcTabletModeAppDevicesChanged);
+        mPcTouchpadToggleController = new PcTouchpadToggleController(mContext, injector.getLooper(),
+                mNative);
         mVirtualInputDeviceController = new VirtualInputDeviceController(
                 mContext, mContext.getMainThreadHandler(), this);
         mModifierKeyRemapper = new ModifierKeyRemapper(mContext, mNative, mDataStore,
@@ -721,6 +724,7 @@ public class InputManagerService extends IInputManager.Stub
         mKeyboardBacklightController.systemRunning();
         mKeyboardLedController.systemRunning();
         mPcTabletModeController.systemRunning();
+        mPcTouchpadToggleController.systemRunning();
         mModifierKeyRemapper.systemRunning();
         if (com.android.hardware.input.Flags.controllerRemapping()) {
             mInputDeviceRemapper.systemRunning();
@@ -2419,6 +2423,7 @@ public class InputManagerService extends IInputManager.Stub
         mKeyboardBacklightController.dump(ipw);
         mKeyboardLedController.dump(ipw);
         mPcTabletModeController.dump(ipw);
+        mPcTouchpadToggleController.dump(ipw);
         mKeyboardGlyphManager.dump(ipw);
         mKeyGestureController.dump(ipw);
         mVirtualInputDeviceController.dump(ipw);
@@ -2916,7 +2921,8 @@ public class InputManagerService extends IInputManager.Stub
     @SuppressWarnings("unused")
     @VisibleForTesting
     public int interceptKeyBeforeQueueing(KeyEvent event, int policyFlags) {
-        if (mPcTabletModeController.isKeyDropped(event)) {
+        if (mPcTabletModeController.isKeyDropped(event)
+                || mPcTouchpadToggleController.interceptKey(event)) {
             return 0;
         }
         notifyKeyActivityListeners(event);
