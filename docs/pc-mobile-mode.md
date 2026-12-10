@@ -84,10 +84,27 @@ Perfis entregues, com a fonte e o que não foi confirmado em comentário dentro 
 | `pixel_tablet` | Idem, `android_device_google_tangorpro`, `lineage_tangorpro.mk` | Mesma situação |
 | `galaxy_s25` | Sem tree do LineageOS. Web: modelo SM-S931B e build `S931BXXS8BZC1` (doc.samsungmobile.com, sammobile) | **Parcial**: fingerprint, id e patch **não confirmados** e deixados de fora (linha comentada com o formato). Device `pa1q` e product `pa1qxxx` não confirmados. Falta um `getprop ro.build.fingerprint` de um S25 real |
 
+Perfis vindos da **Aurora Store** (19, um por aparelho): `hw_mate20`, `mi_a1`, `nk_drx`, `nothing_p1`,
+`op_8_pro`, `oppo_r17`, `poco_f1`, `px_9_fold`, `rm_5_pro`, `rm_5i`, `rm_7`, `rm_note_12_4g`, `sm_a13_5g`,
+`sm_f34_5g`, `sm_j5_prime`, `sm_s20_plus`, `sm_s25u`, `xm_11a`, `xp_5_dual`. Fonte: a biblioteca `gplayapi` da
+Aurora (https://gitlab.com/AuroraOSS/gplayapi, `lib/src/main/resources/com/aurora/gplayapi/device/`, commit
+`d6e46f04c550`, de 2026-12-03; GPL-3.0-or-later). Só os identificadores do aparelho (marca, modelo, device,
+product, fingerprint, id, hardware, bootloader e os dados de catálogo) foram reescritos no nosso formato, com o
+crédito em comentário; não copiamos os arquivos, os `Features` próprios dela nem o código. Pontos de atenção:
+- Os fingerprints são os que a Aurora envia, de Android 8 a 15; são mais velhos que esta ROM (a versão de
+  `Build.VERSION` não é falsificada) e não foram conferidos por nós em aparelho real.
+- `poco_f1`, `rm_5_pro` e `rm_7` usam, na própria Aurora, o fingerprint de **outro aparelho** (um Pixel) com o
+  modelo de Xiaomi/Realme. Mantido como está, com aviso no arquivo.
+- `hw_mate20` é Huawei sem GMS; pouca utilidade com a Play aqui.
+- A Aurora também traz perfis de Googlebook, Chromebook (`google_kiwi_x86_64`) e TV (`bravia_vu2`), que não
+  entram: o modo celular é para celular e tablet.
+- A Aurora confirmou `Build.HARDWARE` do `pixel_9a` (tegu) e do `pixel_tablet` (tangorpro), já aplicados, e o
+  S25 Ultra (`sm_s25u`, SM-S938B, pa3q). O S25 comum (SM-S931B) continua sem fingerprint confirmado.
+
 Perfil novo = arquivo novo; para ir na imagem, um módulo `prebuilt_etc` no `Android.bp` da pasta.
 
 **Falta no tree do device** (outro repo): adicionar `pc-device-profile-pixel_9a`, `-galaxy_s25`,
-`-pixel_tablet` e `pc-mobile-mode-selinux-enforce` ao `PRODUCT_PACKAGES` de `device/pc/pc_x86_64/device.mk`, e atualizar o README do device.
+`-pixel_tablet`, os 19 `pc-device-profile-<id>` da Aurora e `pc-mobile-mode-selinux-enforce` ao `PRODUCT_PACKAGES` de `device/pc/pc_x86_64/device.mk`, e atualizar o README do device.
 Enquanto isso não for feito, os módulos existem mas nenhuma imagem os instala.
 
 ## Pontos prontos para a UI (outros repos)

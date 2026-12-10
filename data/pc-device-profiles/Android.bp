@@ -39,3 +39,155 @@ prebuilt_etc {
     sub_dir: "pc-mobile-mode",
     product_specific: true,
 }
+
+prebuilt_etc {
+    name: "pc-device-profile-hw_mate20",
+    src: "hw_mate20.properties",
+    filename: "hw_mate20.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-mi_a1",
+    src: "mi_a1.properties",
+    filename: "mi_a1.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-nk_drx",
+    src: "nk_drx.properties",
+    filename: "nk_drx.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-nothing_p1",
+    src: "nothing_p1.properties",
+    filename: "nothing_p1.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-op_8_pro",
+    src: "op_8_pro.properties",
+    filename: "op_8_pro.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-oppo_r17",
+    src: "oppo_r17.properties",
+    filename: "oppo_r17.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-poco_f1",
+    src: "poco_f1.properties",
+    filename: "poco_f1.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-px_9_fold",
+    src: "px_9_fold.properties",
+    filename: "px_9_fold.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-rm_5_pro",
+    src: "rm_5_pro.properties",
+    filename: "rm_5_pro.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-rm_5i",
+    src: "rm_5i.properties",
+    filename: "rm_5i.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-rm_7",
+    src: "rm_7.properties",
+    filename: "rm_7.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-rm_note_12_4g",
+    src: "rm_note_12_4g.properties",
+    filename: "rm_note_12_4g.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-sm_a13_5g",
+    src: "sm_a13_5g.properties",
+    filename: "sm_a13_5g.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-sm_f34_5g",
+    src: "sm_f34_5g.properties",
+    filename: "sm_f34_5g.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-sm_j5_prime",
+    src: "sm_j5_prime.properties",
+    filename: "sm_j5_prime.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-sm_s20_plus",
+    src: "sm_s20_plus.properties",
+    filename: "sm_s20_plus.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-sm_s25u",
+    src: "sm_s25u.properties",
+    filename: "sm_s25u.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-xm_11a",
+    src: "xm_11a.properties",
+    filename: "xm_11a.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-xp_5_dual",
+    src: "xp_5_dual.properties",
+    filename: "xp_5_dual.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
