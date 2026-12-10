@@ -66,6 +66,8 @@ public final class MobileModePlan {
         {"Build.HARDWARE", "ro.hardware"},
         {"Build.BOOTLOADER", "ro.bootloader"},
         {"Build.SECURITY_PATCH", "ro.build.version.security_patch"},
+        // Play Integrity and the GMS read the vendor patch level too.
+        {"Build.SECURITY_PATCH", "ro.vendor.build.security_patch"},
     };
 
     /** Profile key to the {@code ro.product.<partition>.<field>} suffix. */
@@ -100,7 +102,7 @@ public final class MobileModePlan {
 
     /** Builds the plan for a marked app. {@code profile} may be null: only the safe parts apply. */
     @NonNull
-    static MobileModePlan create(@Nullable DeviceProfile profile) {
+    public static MobileModePlan create(@Nullable DeviceProfile profile) {
         final Map<String, String> props = new HashMap<>();
         for (String[] entry : SAFE_BOOT_STATE) {
             props.put(entry[0], entry[1]);
@@ -120,7 +122,7 @@ public final class MobileModePlan {
     }
 
     @NonNull
-    Map<String, String> getProps() {
+    public Map<String, String> getProps() {
         return mProps;
     }
 

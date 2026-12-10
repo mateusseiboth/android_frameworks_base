@@ -280,6 +280,18 @@ class CoreSettingsObserver extends ContentObserver {
         return MobileMode.isMarked(packageName, isSystemApp, settings);
     }
 
+    /** The mobile mode profile id of this user, from the cached core settings; null if none. */
+    @Nullable
+    String getMobileModeProfileId(@UserIdInt int userId) {
+        synchronized (mLock) {
+            final Bundle user = mCoreSettingsPerUser.get(userId);
+            final Bundle settings = user == null ? null
+                    : user.getBundle(String.valueOf(Context.DEVICE_ID_DEFAULT));
+            return settings == null ? null
+                    : settings.getString(Settings.Secure.PC_DEVICE_PROFILE_ID);
+        }
+    }
+
     /**
      * Called when a user is starting.
      * This triggers a refresh of the core settings for the starting user to ensure the

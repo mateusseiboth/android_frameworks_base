@@ -168,12 +168,6 @@ o resto do sistema.
 O que ainda escapa:
 - `/sys/fs/selinux/status` (página mapeada que o `selinux_status_getenforce` lê): não substituída; seu
   formato é binário e a substituição é possível, mas não foi feita.
-- Propriedades lidas por código **nativo** (`__system_property_get` do bionic, `getprop` por `exec`):
-  o DroidGuard lê `ro.build.tags`, `ro.boot.verifiedbootstate` etc. assim. O mapa de substituição existe
-  só no Java. Cobrir exigiria ou um hook no bionic (`system_property_api.cpp`, outro repositório e todo
-  processo do sistema), ou montar por app uma cópia do diretório `/dev/__properties__` com os valores
-  trocados (o upstream tem um mecanismo parecido, `bindMountSyspropOverrides`, que parte do init). Fica como
-  próxima etapa; sem isso o BASIC pode depender só do que o app lê pelo Java.
 - `/proc/self/mountinfo` mostra o bind mount extra; um detector que procure por ele o acha.
 - Quem lê a política (`/sys/fs/selinux/policy`) ou o log de negações (`logcat`, `dmesg`) ainda vê permissive.
 
@@ -182,6 +176,50 @@ registra um aviso e pula o mascaramento; o app sobe normalmente.
 
 Quando o sistema virar enforcing, o mascaramento deixa de ser necessário e a leitura real já coincide; o
 código fica sem efeito e pode ser removido sem tocar no resto.
+
+## Propriedades nativas: overlay por app (`resetprop` por processo)
+
+Para quem lê propriedades por código nativo (`__system_property_get` do bionic, `getprop` por `exec`,
+DroidGuard do GMS), o app marcado ganha a **própria visão** de `/dev/__properties__`, sem mexer na global. É o
+equivalente a um `resetprop`, só que dentro do mount namespace do processo e dos filhos dele. Escolhi overlay
+e não `resetprop` porque `resetprop` mudaria o valor para o sistema inteiro (e `ro.*` não troca em tempo de
+execução), contra a regra "só os apps marcados".
+
+Como funciona:
+1. `ProcessList` (system_server), ao iniciar um app marcado, chama `MobileModeProps.ensureWritten`, que grava
+   `/data/system/pc-mobile-mode/<usuário>.props` (`nome=valor` por linha) com o resultado de
+   `MobileModePlan` para o perfil escolhido (só reescreve se o perfil mudou). Mesma fonte do Java.
+2. No filho do zygote (`SpecializeCommon`, ainda root, já no namespace do app, junto do mascaramento do
+   `enforce`), `ApplyPcPropOverlay` (`com_android_internal_os_PcPropOverlay.cpp`) lê esse arquivo, descobre com
+   o `property_info` em qual arquivo de área cada propriedade mora (`libpropertyinfoparser`) e monta um tmpfs
+   privado: os arquivos de área **sem** override são bind mounts dos reais (continuam vivos), e os que têm
+   override são cópias editadas (altera ou acrescenta a propriedade no trie, no mesmo formato do bionic).
+3. O tmpfs é montado sobre `/dev/__properties__` e `__system_properties_init()` faz o libc largar o mapeamento
+   antigo das áreas editadas e abrir as cópias. Tudo que pode falhar acontece antes de cobrir o diretório; se
+   falhar, nada muda e o app segue só com o Java.
+
+Cobertura: todas as propriedades do plano, inclusive as pedidas: `ro.build.fingerprint`,
+`ro.system.build.fingerprint`, `ro.vendor.build.fingerprint`, `ro.product.build.fingerprint`,
+`ro.bootimage.build.fingerprint` (e `ro.odm.`/`ro.system_ext.`), `ro.build.version.security_patch` e
+`ro.vendor.build.security_patch` (quando o perfil traz `Build.SECURITY_PATCH`), `ro.product.*` por partição,
+`ro.build.tags/type`, `ro.boot.verifiedbootstate`, `flash.locked`, `vbmeta.device_state`, `veritymode`,
+`ro.boot.selinux`. As ausentes (as de boot, hoje vazias) são acrescentadas. Vale para o app e para os filhos
+que ele executa (`getprop`).
+
+O que ainda escapa e riscos:
+- Outras propriedades do **mesmo arquivo de área** de uma editada viram foto do momento em que o app subiu
+  (as demais áreas seguem vivas). Os `ro.*` não mudam, mas uma propriedade dinâmica que caia no mesmo arquivo
+  ficaria parada naquele processo.
+- Quem lê a propriedade por outro caminho que não o bionic (por exemplo, `/proc/cmdline` para `ro.boot.*`, ou
+  `/dev/__properties__` aberto direto e interpretado à mão) vê o formato real do arquivo, que agora é o editado.
+- O mapa de substituição do Java continua (cobre o que o zygote já tinha mapeado antes do overlay).
+- Com SELinux enforcing, o zygote precisa de permissão para criar `/dev/.pc_props`, montar tmpfs, ler
+  `/data/system/pc-mobile-mode` e rotular os arquivos; a política ainda não tem essas regras (hoje permissive).
+- Não compilado: o formato de área foi copiado do bionic desta árvore (`prop_area.h`, `prop_info.h`,
+  `prop_area.cpp`); um erro ali só afeta o app marcado, mas precisa de teste em VM (`getprop` dentro do app,
+  por exemplo pelo SPIC e por um `adb shell run-as`-equivalente de app de teste).
+- `Android.bp`: `libpropertyinfoparser` entrou nas `static_libs` do alvo android do `libandroid_runtime` e o
+  `.cpp` novo na lista de fontes; conferir no build.
 
 ## Riscos
 

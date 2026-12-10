@@ -326,6 +326,9 @@ public final class ProcessList extends ProcessListInternal
 
     ActivityManagerService mService = null;
 
+    // Property overrides for the zygote, when an app of the mobile mode starts.
+    private final MobileModeProps mMobileModeProps = new MobileModeProps();
+
     // To kill process groups asynchronously
     static KillHandler sKillHandler = null;
     static ServiceThread sKillThread = null;
@@ -2079,6 +2082,10 @@ public final class ProcessList extends ProcessListInternal
                             UserHandle.getUserId(app.uid), app.info.packageName,
                             (app.info.flags & ApplicationInfo.FLAG_SYSTEM) != 0)) {
                 runtimeFlags |= Zygote.MOBILE_MODE;
+                // The zygote reads these before it forks the app (native property overlay).
+                mMobileModeProps.ensureWritten(UserHandle.getUserId(app.uid),
+                        mService.mCoreSettingsObserver.getMobileModeProfileId(
+                                UserHandle.getUserId(app.uid)));
             }
 
             // the per-user SELinux context must be set
