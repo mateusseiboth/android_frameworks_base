@@ -17,4 +17,6 @@
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="quick_settings_ime_label">Teclado</string>
     <string name="quick_settings_pc_tablet_mode_label">Modo tablet</string>
+    <string name="quick_settings_pc_mobile_mode_label">Modo celular</string>
+    <string name="quick_settings_pc_mobile_mode_this_pc">Este PC</string>
 </resources>
