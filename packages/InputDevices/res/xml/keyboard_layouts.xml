@@ -125,6 +125,13 @@
         android:keyboardLayoutType="extended" />
 
     <keyboard-layout
+        android:name="keyboard_layout_japanese"
+        android:label="@string/keyboard_layout_japanese"
+        android:keyboardLayout="@raw/keyboard_layout_japanese"
+        android:keyboardLocale="ja-Jpan,ja-Jpan-JP"
+        android:keyboardLayoutType="qwerty" />
+
+    <keyboard-layout
         android:name="keyboard_layout_italian"
         android:label="@string/keyboard_layout_italian"
         android:keyboardLayout="@raw/keyboard_layout_italian"
