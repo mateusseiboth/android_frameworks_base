@@ -309,7 +309,7 @@ bool ApplyPcPropOverlay(int user_id) {
         ALOGW("Mobile mode: no property overrides for user %d", user_id);
         return false;
     }
-    PropertyInfoAreaFile info;
+    properties::PropertyInfoAreaFile info;
     if (!info.LoadPath(kPropertyInfo)) {
         ALOGW("Mobile mode: cannot read %s", kPropertyInfo);
         return false;

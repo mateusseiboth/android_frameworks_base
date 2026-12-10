@@ -2018,7 +2018,7 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids, 
     // app mount namespace set up above.
     if ((runtime_flags & RuntimeFlags::MOBILE_MODE) != 0) {
         MaskSelinuxEnforce();
-        ApplyPcPropOverlay(multiuser_get_user_id(uid));
+        android::ApplyPcPropOverlay(multiuser_get_user_id(uid));
         runtime_flags &= ~RuntimeFlags::MOBILE_MODE;
     }
 
