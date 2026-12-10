@@ -96,6 +96,7 @@ import com.android.keyguard.KeyguardSliceView;
 import com.android.systemui.Dependency;
 import com.android.systemui.Dumpable;
 import com.android.systemui.ExpandHelper;
+import com.android.systemui.desktop.PcBarSettings;
 import com.android.systemui.notifications.ui.YSpace;
 import com.android.systemui.res.R;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
@@ -6388,7 +6389,10 @@ public class NotificationStackScrollLayout
 
     /** Clear all clearable notifications when the user requests it. */
     public void clearAllNotifications(boolean hideSilentSection) {
-        clearNotifications(ROWS_ALL, /* closeShade = */ true, hideSilentSection);
+        // The classic layout keeps its panel open: clearing is not a reason to close the quick
+        // settings with it.
+        clearNotifications(ROWS_ALL, /* closeShade = */ !PcBarSettings.isClassicBar(mContext),
+                hideSilentSection);
     }
 
     /** Clear all clearable silent notifications when the user requests it. */
