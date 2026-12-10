@@ -96,12 +96,18 @@ API para o Settings (app de sistema com `WRITE_SECURE_SETTINGS` e `FORCE_STOP_PA
 `listProfiles`, `setEnabled`, `setProfile`, `setExtraPackages`). `DeviceProfile.getName()` é o texto da
 linha da lista.
 
-UI proposta (não implementada nesta etapa):
-- Configurações > Sistema > "Aparelho para a Play Store": interruptor "Fingir outro aparelho", lista
-  de perfis (radio, com a opção "Este PC"), "Apps que recebem o perfil" (Play Store e Play Services fixos,
-  botão para adicionar), texto curto em pt-BR/en, sem travessão.
-- Ladrilho "Modo celular" nas Configurações rápidas (`SystemUI/.../qs/tiles/`), alterna o interruptor e
-  mostra o perfil no subtítulo, usando o mesmo `MobileModeController`.
+UI implementada (precisa de build para testar):
+- **Settings** (`packages/apps/Settings`, worktree `~/android/wt/mobilemode-settings`, branch `mobile-mode`, a
+  partir do `pc`): Configurações > Sistema > "Aparelho para a Play Store" (`MobileModeFragment.kt`,
+  `MobileModePreferenceController.kt`, `res/xml/pc_mobile_mode_settings.xml`). Interruptor do modo, lista de
+  aparelhos em diálogo de radio ("Este PC" no topo = id vazio, só estado seguro), "Apps que recebem o
+  aparelho" (os 3 fixos mais os extras, com adicionar e remover). Tudo por `MobileModeController`, que já faz
+  o force-stop dos apps marcados. Só aparece se algum dos 3 pacotes fixos está instalado.
+- **Ladrilho** "Modo celular" (`SystemUI/.../qs/tiles/PcMobileModeTile.kt`, spec `pc_mobile_mode`): toque
+  liga e desliga, subtítulo mostra o perfil, toque longo abre Sistema. Não entra sozinho nas Configurações
+  rápidas: o usuário o adiciona pela edição.
+- Para testar: ligar o interruptor, escolher o perfil, abrir a Play. Ou `settings put secure
+  pc_device_profile_enabled 1` e `am force-stop` do app.
 
 ## O que passa e o que não
 
