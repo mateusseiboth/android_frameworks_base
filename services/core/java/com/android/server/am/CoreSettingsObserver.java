@@ -111,6 +111,7 @@ class CoreSettingsObserver extends ContentObserver {
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ID, String.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES, String.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_GENERATION, int.class);
+        sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, int.class);
         // add other secure settings here...
 
         sSystemSettingToTypeMap.put(Settings.System.TIME_12_24, String.class);
@@ -269,14 +270,14 @@ class CoreSettingsObserver extends ContentObserver {
      * Whether the package is marked by the mobile mode for this user, from the cached core
      * settings (no settings provider call). False while the user's settings are not loaded yet.
      */
-    boolean isMobileModeTarget(@UserIdInt int userId, String packageName) {
+    boolean isMobileModeTarget(@UserIdInt int userId, String packageName, boolean isSystemApp) {
         final Bundle settings;
         synchronized (mLock) {
             final Bundle user = mCoreSettingsPerUser.get(userId);
             settings = user == null ? null
                     : user.getBundle(String.valueOf(Context.DEVICE_ID_DEFAULT));
         }
-        return MobileMode.isMarked(packageName, settings);
+        return MobileMode.isMarked(packageName, isSystemApp, settings);
     }
 
     /**

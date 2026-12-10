@@ -62,6 +62,7 @@ sistema nunca é afetado, mesmo que o usuário o coloque na lista. Qualquer exce
 | `pc_device_profile_enabled` | 0/1 | Liga o modo. Padrão desligado |
 | `pc_device_profile_id` | texto | Nome do arquivo de perfil sem `.properties` (ex.: `pixel_9a`). Vazio = só estado seguro |
 | `pc_device_profile_packages` | lista por vírgula | Pacotes extras além de `com.android.vending`, `com.google.android.gms`, `com.google.android.gsf` |
+| `pc_device_profile_all_apps` | 0/1 | Opção global: todo app **que não é de sistema** recebe o aparelho sem estar na lista (exige `enabled`=1). Apps de sistema (desktop, Launcher, SystemUI, nossos apps) nunca entram por aqui; os 3 fixos entram sempre. Apps já abertos mudam ao reiniciar |
 | `pc_device_profile_generation` | inteiro | Sobe a cada troca (invalida caches; o `MobileModeController` incrementa) |
 
 O app lê as chaves **ao iniciar**. Trocar de perfil ou desligar vale depois de um force-stop do app alvo;
@@ -93,7 +94,7 @@ Enquanto isso não for feito, os módulos existem mas nenhuma imagem os instala.
 
 API para o Settings (app de sistema com `WRITE_SECURE_SETTINGS` e `FORCE_STOP_PACKAGES`):
 `com.android.internal.pc.MobileModeController` (`isEnabled`, `getProfileId`, `getExtraPackages`,
-`listProfiles`, `setEnabled`, `setProfile`, `setExtraPackages`). `DeviceProfile.getName()` é o texto da
+`listProfiles`, `setEnabled`, `setProfile`, `setExtraPackages`, `isAllApps`, `setAllApps`). `DeviceProfile.getName()` é o texto da
 linha da lista.
 
 UI implementada (precisa de build para testar):

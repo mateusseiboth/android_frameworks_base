@@ -62,10 +62,11 @@ public final class MobileMode {
      * switch from the core settings and, if this package is marked, applies the plan. Never
      * throws: a bug here must not stop an app from starting.
      */
-    public static void bind(@NonNull String packageName, @Nullable Bundle coreSettings) {
+    public static void bind(@NonNull String packageName, boolean isSystemApp,
+            @Nullable Bundle coreSettings) {
         try {
             if (Process.myUid() < Process.FIRST_APPLICATION_UID
-                    || !isMarked(packageName, coreSettings)) {
+                    || !isMarked(packageName, isSystemApp, coreSettings)) {
                 return;
             }
             final String profileId = coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_ID);
@@ -76,13 +77,20 @@ public final class MobileMode {
     }
 
     /**
-     * Whether the mode is on in these core settings and the package is marked. Used by the app
+     * Whether the mode is on in these core settings and the package is marked: listed, or any
+     * non-system app when the "all apps" option is on (system apps, which include the desktop, are
+     * never caught by it; the three default packages are marked either way). Used by the app
      * process (Java side) and by the activity manager when it starts the process (native side).
      */
-    public static boolean isMarked(@NonNull String packageName, @Nullable Bundle coreSettings) {
+    public static boolean isMarked(@NonNull String packageName, boolean isSystemApp,
+            @Nullable Bundle coreSettings) {
         if (coreSettings == null
                 || coreSettings.getInt(Settings.Secure.PC_DEVICE_PROFILE_ENABLED, 0) == 0) {
             return false;
+        }
+        if (!isSystemApp
+                && coreSettings.getInt(Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, 0) != 0) {
+            return true;
         }
         return isTarget(packageName,
                 coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES));

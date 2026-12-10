@@ -51,6 +51,12 @@ public final class MobileModeController {
                 Settings.Secure.PC_DEVICE_PROFILE_ENABLED, 0, mUserId) != 0;
     }
 
+    /** Whether every non-system app gets the device, without being listed. */
+    public boolean isAllApps() {
+        return Settings.Secure.getIntForUser(resolver(),
+                Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, 0, mUserId) != 0;
+    }
+
     /** The id of the chosen profile, or null when none. */
     @Nullable
     public String getProfileId() {
@@ -84,6 +90,15 @@ public final class MobileModeController {
     /** Turns the mode on or off and restarts the marked apps. */
     public void setEnabled(boolean enabled) {
         putInt(Settings.Secure.PC_DEVICE_PROFILE_ENABLED, enabled ? 1 : 0);
+        applyChange();
+    }
+
+    /**
+     * Turns the "all apps" option on or off. Only the listed apps are restarted: the others pick
+     * the change up the next time they start.
+     */
+    public void setAllApps(boolean allApps) {
+        putInt(Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, allApps ? 1 : 0);
         applyChange();
     }
 

@@ -2076,7 +2076,8 @@ public final class ProcessList extends ProcessListInternal
             if (app.uid >= Process.FIRST_APPLICATION_UID
                     && mService.mCoreSettingsObserver != null
                     && mService.mCoreSettingsObserver.isMobileModeTarget(
-                            UserHandle.getUserId(app.uid), app.info.packageName)) {
+                            UserHandle.getUserId(app.uid), app.info.packageName,
+                            (app.info.flags & ApplicationInfo.FLAG_SYSTEM) != 0)) {
                 runtimeFlags |= Zygote.MOBILE_MODE;
             }
 

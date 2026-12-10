@@ -8591,6 +8591,14 @@ public final class Settings {
         public static final String PC_DEVICE_PROFILE_PACKAGES = "pc_device_profile_packages";
 
         /**
+         * Mobile mode: 1 = every app that is not a system app gets the device too, without being
+         * listed in {@link #PC_DEVICE_PROFILE_PACKAGES}. The three default packages stay included.
+         * Needs {@link #PC_DEVICE_PROFILE_ENABLED} on. Off when unset.
+         * @hide
+         */
+        public static final String PC_DEVICE_PROFILE_ALL_APPS = "pc_device_profile_all_apps";
+
+        /**
          * Mobile mode: counter that moves on every change, to invalidate caches.
          * @hide
          */
