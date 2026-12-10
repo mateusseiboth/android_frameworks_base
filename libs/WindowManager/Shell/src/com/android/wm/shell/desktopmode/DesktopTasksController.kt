@@ -688,6 +688,7 @@ class DesktopTasksController(
         transitionSource: DesktopModeTransitionSource,
     ) {
         if (userRepositories.getProfile(task.userId).isTaskInFullImmersiveState(task.taskId)) {
+            screenFilledBy.remove(task.taskId)
             desktopImmersiveController.moveTaskToNonImmersive(
                 task,
                 DesktopImmersiveController.ExitReason.USER_INTERACTION,
@@ -6973,6 +6974,10 @@ class DesktopTasksController(
         if (
             inImmersive &&
                 !requestingImmersive &&
+                // Only a window the app's own request filled goes back with it. One the person took
+                // to full screen (F11, the header) keeps it while the app shows its bars, as the
+                // pointer at the top edge does.
+                taskInfo.taskId in screenFilledBy &&
                 !RecentsTransitionStateListener.isRunning(recentsTransitionState)
         ) {
             exitImmersiveOnAppRequest(taskInfo)
