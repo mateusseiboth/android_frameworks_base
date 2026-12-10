@@ -42,8 +42,9 @@ Sem perfil escolhido (`pc_device_profile_id` vazio ou arquivo inexistente) valem
 | `.../pc/MobileModeController.java` | **Ponto de API para a UI** (ver abaixo) |
 | `core/java/android/os/SystemProperties.java` | Mapa de substituição por processo (`setOverrides`); sem mapa custa uma leitura volatile |
 | `core/java/android/os/SELinux.java` + `core/jni/android_os_SELinux.cpp` | `isSELinuxEnforced` virou método Java; o nativo passou a `nativeIsSELinuxEnforced` |
+| `Zygote.java`, `com_android_internal_os_Zygote.cpp`, `ProcessList.java`, `CoreSettingsObserver.java` | Flag `MOBILE_MODE` e bind mount do `enforce` no namespace do app marcado (ver SELinux) |
 | `core/java/android/app/ApplicationPackageManager.java` | Filtro de recursos no processo do app |
-| `data/pc-device-profiles/` | Perfis de exemplo + `Android.bp` (`prebuilt_etc`, partição product) |
+| `data/pc-device-profiles/` | Perfis (3) + `Android.bp` (`prebuilt_etc`, partição product) |
 
 Por que o filtro de recursos fica no processo do app e não no `PackageManagerService`: o app responde
 `hasSystemFeature` por memória compartilhada (`SystemFeaturesCache`) sem passar pelo system_server, então
@@ -74,13 +75,18 @@ Um arquivo por aparelho em `/product/etc/pc-device-profiles/`, chaves no padrão
 que se acrescenta ou esconde. Aplicados hoje: as chaves `Build.*` e as duas de recursos. `Platforms`,
 `Screen.*`, `TouchScreen` etc. ficam no arquivo para o catálogo, mas **não** são simulados nesta etapa
 (tela e ABI continuam as do PC; ver relatório 4.3, passos 4 e 5).
+Perfis entregues, com a fonte e o que não foi confirmado em comentário dentro de cada `.properties`:
 
-Os 3 perfis entregues (`pixel_9a`, `galaxy_s25`, `pixel_tablet`) são **exemplos**: os valores são plausíveis
-e não foram conferidos com aparelho real. O dono e o usuário ajustam. Perfil novo = arquivo novo; para ir
-na imagem, um módulo `prebuilt_etc` no `Android.bp` da pasta.
+| Perfil | Fonte | Situação |
+|---|---|---|
+| `pixel_9a` | Device tree do LineageOS `android_device_google_tegu`, branch `lineage-23.2`, `lineage_tegu.mk` (commit de 2026-02-04, `BP4A.260205.001`) | Fingerprint, descrição, id, modelo, marca e tela confirmados no tree. Patch 2026-02-05 derivado do id. Hardware, bootloader e densidade **não confirmados** (omitidos) |
+| `pixel_tablet` | Idem, `android_device_google_tangorpro`, `lineage_tangorpro.mk` | Mesma situação |
+| `galaxy_s25` | Sem tree do LineageOS. Web: modelo SM-S931B e build `S931BXXS8BZC1` (doc.samsungmobile.com, sammobile) | **Parcial**: fingerprint, id e patch **não confirmados** e deixados de fora (linha comentada com o formato). Device `pa1q` e product `pa1qxxx` não confirmados. Falta um `getprop ro.build.fingerprint` de um S25 real |
 
-**Falta no tree do device** (outro repo): adicionar `pc-device-profile-pixel_9a`, `-galaxy_s25` e
-`-pixel_tablet` ao `PRODUCT_PACKAGES` de `device/pc/pc_x86_64/device.mk`, e atualizar o README do device.
+Perfil novo = arquivo novo; para ir na imagem, um módulo `prebuilt_etc` no `Android.bp` da pasta.
+
+**Falta no tree do device** (outro repo): adicionar `pc-device-profile-pixel_9a`, `-galaxy_s25`,
+`-pixel_tablet` e `pc-mobile-mode-selinux-enforce` ao `PRODUCT_PACKAGES` de `device/pc/pc_x86_64/device.mk`, e atualizar o README do device.
 Enquanto isso não for feito, os módulos existem mas nenhuma imagem os instala.
 
 ## Pontos prontos para a UI (outros repos)
@@ -116,13 +122,42 @@ UI proposta (não implementada nesta etapa):
   por `android.os.Build`, `SystemProperties` e `SELinux` Java.
 - O usuário 10 (HSUM) segue aparecendo como perfil secundário para detectores (relatório 10); fora do escopo.
 
-## SELinux: limitação
+## SELinux: dois caminhos, Java e nativo
 
-O modo global continua **permissive** (decisão do dono) e não é tocado. Só a resposta Java
-(`SELinux.isSELinuxEnforced()`) e a propriedade `ro.boot.selinux` mudam, e só no processo marcado.
-Leitura direta de `/sys/fs/selinux/enforce` ou `getenforce` por `exec` ainda mostra Permissive. Quando o
-sistema virar enforcing, o mascaramento deixa de ser necessário e a leitura real já coincide; o código
-fica sem efeito e pode ser removido sem tocar no resto.
+O modo global continua **permissive** (decisão do dono) e não é tocado. Só o processo marcado vê "enforcing".
+
+**Java** (`ActivityThread.handleBindApplication`): `SELinux.isSELinuxEnforced()` e `ro.boot.selinux`
+(via `SystemProperties`).
+
+**Nativo** (novo): `ProcessList` põe `Zygote.MOBILE_MODE` (`1 << 29`) nas flags do processo quando o
+pacote está marcado (lê o cache do `CoreSettingsObserver`, sem chamar o settings provider). Em
+`SpecializeCommon` (`com_android_internal_os_Zygote.cpp`), ainda como root, depois de o app ter o próprio
+mount namespace e antes do `setresuid`, o zygote faz bind mount de `/product/etc/pc-mobile-mode/selinux_enforce`
+(conteúdo `1`) sobre `/sys/fs/selinux/enforce`. O flag é consumido ali e não chega ao ART. Mesmo padrão do
+`ALLOW_TEXT_RELOCATIONS` do "Install old apps".
+
+O que cobre: qualquer leitura por **arquivo** de `/sys/fs/selinux/enforce` dentro do app e dos filhos que ele
+executa (herdam o namespace): `getenforce`, `libselinux` `security_getenforce()` nas bibliotecas nativas
+do app, incluindo as do GMS/DroidGuard que usam essa via. O selinuxfs real e o modo real não mudam, nem para
+o resto do sistema.
+
+O que ainda escapa:
+- `/sys/fs/selinux/status` (página mapeada que o `selinux_status_getenforce` lê): não substituída; seu
+  formato é binário e a substituição é possível, mas não foi feita.
+- Propriedades lidas por código **nativo** (`__system_property_get` do bionic, `getprop` por `exec`):
+  o DroidGuard lê `ro.build.tags`, `ro.boot.verifiedbootstate` etc. assim. O mapa de substituição existe
+  só no Java. Cobrir exigiria ou um hook no bionic (`system_property_api.cpp`, outro repositório e todo
+  processo do sistema), ou montar por app uma cópia do diretório `/dev/__properties__` com os valores
+  trocados (o upstream tem um mecanismo parecido, `bindMountSyspropOverrides`, que parte do init). Fica como
+  próxima etapa; sem isso o BASIC pode depender só do que o app lê pelo Java.
+- `/proc/self/mountinfo` mostra o bind mount extra; um detector que procure por ele o acha.
+- Quem lê a política (`/sys/fs/selinux/policy`) ou o log de negações (`logcat`, `dmesg`) ainda vê permissive.
+
+Depende do módulo `pc-mobile-mode-selinux-enforce` estar na imagem (ver abaixo). Sem o arquivo o zygote
+registra um aviso e pula o mascaramento; o app sobe normalmente.
+
+Quando o sistema virar enforcing, o mascaramento deixa de ser necessário e a leitura real já coincide; o
+código fica sem efeito e pode ser removido sem tocar no resto.
 
 ## Riscos
 

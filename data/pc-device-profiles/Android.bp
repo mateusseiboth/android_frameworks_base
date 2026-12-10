@@ -29,3 +29,13 @@ prebuilt_etc {
     sub_dir: "pc-device-profiles",
     product_specific: true,
 }
+
+// The file the zygote bind mounts over /sys/fs/selinux/enforce in a marked app's own mount
+// namespace (content: "1", no newline, as selinuxfs answers). Without it the mask is skipped.
+prebuilt_etc {
+    name: "pc-mobile-mode-selinux-enforce",
+    src: "selinux_enforce",
+    filename: "selinux_enforce",
+    sub_dir: "pc-mobile-mode",
+    product_specific: true,
+}

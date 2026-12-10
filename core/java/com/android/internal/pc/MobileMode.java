@@ -64,14 +64,8 @@ public final class MobileMode {
      */
     public static void bind(@NonNull String packageName, @Nullable Bundle coreSettings) {
         try {
-            if (coreSettings == null || Process.myUid() < Process.FIRST_APPLICATION_UID) {
-                return;
-            }
-            if (coreSettings.getInt(Settings.Secure.PC_DEVICE_PROFILE_ENABLED, 0) == 0) {
-                return;
-            }
-            final String extra = coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES);
-            if (!isTarget(packageName, extra)) {
+            if (Process.myUid() < Process.FIRST_APPLICATION_UID
+                    || !isMarked(packageName, coreSettings)) {
                 return;
             }
             final String profileId = coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_ID);
@@ -79,6 +73,19 @@ public final class MobileMode {
         } catch (Throwable t) {
             Slog.e(TAG, "Mobile mode failed for " + packageName + "; the app keeps the real PC", t);
         }
+    }
+
+    /**
+     * Whether the mode is on in these core settings and the package is marked. Used by the app
+     * process (Java side) and by the activity manager when it starts the process (native side).
+     */
+    public static boolean isMarked(@NonNull String packageName, @Nullable Bundle coreSettings) {
+        if (coreSettings == null
+                || coreSettings.getInt(Settings.Secure.PC_DEVICE_PROFILE_ENABLED, 0) == 0) {
+            return false;
+        }
+        return isTarget(packageName,
+                coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES));
     }
 
     /** Whether the package is in the default list or in the user's extra list. */

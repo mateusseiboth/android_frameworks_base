@@ -37,6 +37,7 @@ import android.widget.WidgetFlags;
 import com.android.internal.R;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.pc.MobileMode;
 import com.android.internal.util.NamedLock;
 import com.android.server.utils.Slogf;
 
@@ -262,6 +263,20 @@ class CoreSettingsObserver extends ContentObserver {
             }
             return settings.deepCopy();
         }
+    }
+
+    /**
+     * Whether the package is marked by the mobile mode for this user, from the cached core
+     * settings (no settings provider call). False while the user's settings are not loaded yet.
+     */
+    boolean isMobileModeTarget(@UserIdInt int userId, String packageName) {
+        final Bundle settings;
+        synchronized (mLock) {
+            final Bundle user = mCoreSettingsPerUser.get(userId);
+            settings = user == null ? null
+                    : user.getBundle(String.valueOf(Context.DEVICE_ID_DEFAULT));
+        }
+        return MobileMode.isMarked(packageName, settings);
     }
 
     /**

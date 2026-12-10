@@ -214,6 +214,13 @@ public final class Zygote {
      */
     public static final int ALLOW_TEXT_RELOCATIONS = 1 << 28;
 
+    /**
+     * App marked by the mobile mode (Settings.Secure.PC_DEVICE_PROFILE_ENABLED and the package
+     * lists): the zygote child sees the SELinux "enforce" file as 1 in its own mount namespace.
+     * Consumed in the native specialize; never reaches ART.
+     */
+    public static final int MOBILE_MODE = 1 << 29;
+
     /** No external storage should be mounted. */
     public static final int MOUNT_EXTERNAL_NONE = IVold.REMOUNT_MODE_NONE;
     /** Default external storage should be mounted. */

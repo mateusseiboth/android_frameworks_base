@@ -359,6 +359,7 @@ enum RuntimeFlags : uint32_t {
     ENABLE_PAGE_SIZE_APP_COMPAT = 1 << 26,
     AUDIT_OUTGOING_TRANSACTIONS = 1 << 27,
     ALLOW_TEXT_RELOCATIONS = 1 << 28,
+    MOBILE_MODE = 1 << 29,
 };
 
 // Houdini's ARM linker asks the host linker for the app's target SDK and refuses libraries with
@@ -1869,6 +1870,24 @@ static void MountInitOverride(fail_fn_t fail_fn, JNIEnv* env) {
     }
 }
 
+// Mobile mode (docs/pc-mobile-mode.md): in the marked app's own mount namespace, the SELinux
+// "enforce" file reads 1. This covers every reader that opens the file: getenforce and any child
+// the app execs (they inherit the namespace), libselinux security_getenforce() in the app's native
+// libraries. The real selinuxfs, and so the real mode, is untouched outside this process tree.
+// A missing source file only skips the mask: the app then sees the real mode.
+static constexpr const char* kSelinuxEnforceMasked = "/product/etc/pc-mobile-mode/selinux_enforce";
+static constexpr const char* kSelinuxEnforceFile = "/sys/fs/selinux/enforce";
+
+static void MaskSelinuxEnforce() {
+    if (access(kSelinuxEnforceMasked, R_OK) != 0) {
+        ALOGW("Mobile mode: %s missing, SELinux mode not masked", kSelinuxEnforceMasked);
+        return;
+    }
+    if (!BindMount(kSelinuxEnforceMasked, kSelinuxEnforceFile)) {
+        ALOGW("Mobile mode: cannot mask %s: %s", kSelinuxEnforceFile, strerror(errno));
+    }
+}
+
 static void BindMountStorageToLowerFs(const userid_t user_id, const uid_t uid,
     const char* dir_name, const char* package, fail_fn_t fail_fn) {
     bool hasSdcardFs = IsSdcardfsUsed();
@@ -1992,6 +2011,13 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids, 
     if (mount_sysprop_overrides) {
         BindMountSyspropOverride(fail_fn, env);
         MountInitOverride(fail_fn, env);
+    }
+
+    // Marked app of the mobile mode: needs CAP_SYS_ADMIN, so before setresuid below, and the
+    // app mount namespace set up above.
+    if ((runtime_flags & RuntimeFlags::MOBILE_MODE) != 0) {
+        MaskSelinuxEnforce();
+        runtime_flags &= ~RuntimeFlags::MOBILE_MODE;
     }
 
     // If this zygote isn't root, it won't be able to create a process group,

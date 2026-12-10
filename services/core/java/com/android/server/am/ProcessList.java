@@ -2071,6 +2071,15 @@ public final class ProcessList extends ProcessListInternal
                 Slog.i(TAG_PROCESSES, app + ": ARM libraries with text relocations allowed");
             }
 
+            // Mobile mode: a marked app sees the SELinux mode as enforcing in its own mount
+            // namespace (native side of the mask; the Java side is applied by ActivityThread).
+            if (app.uid >= Process.FIRST_APPLICATION_UID
+                    && mService.mCoreSettingsObserver != null
+                    && mService.mCoreSettingsObserver.isMobileModeTarget(
+                            UserHandle.getUserId(app.uid), app.info.packageName)) {
+                runtimeFlags |= Zygote.MOBILE_MODE;
+            }
+
             // the per-user SELinux context must be set
             if (TextUtils.isEmpty(app.info.seInfoUser)) {
                 Slog.wtf(ActivityManagerService.TAG, "SELinux tag not defined",
