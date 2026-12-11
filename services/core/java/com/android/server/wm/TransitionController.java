@@ -609,6 +609,23 @@ class TransitionController {
     }
 
     /**
+     * The finish transaction of a playing transition was built when the transition became ready
+     * and reparents the surface of each target back into the hierarchy. If a target is removed
+     * while it is still playing (for example a task whose last child is a TaskFragment, which is
+     * not deferred like an exiting activity), that reparent would bring its surface back under the
+     * old parent, orphaned and visible. Remove it again once the transition has finished.
+     */
+    void removeSurfaceWhenFinished(@NonNull WindowContainer<?> wc, @NonNull SurfaceControl sc) {
+        for (int i = mPlayingTransitions.size() - 1; i >= 0; --i) {
+            final Transition transition = mPlayingTransitions.get(i);
+            if (transition.mTargets != null
+                    && Transition.containsChangeFor(wc, transition.mTargets)) {
+                transition.removeSurfaceWhenFinished(sc);
+            }
+        }
+    }
+
+    /**
      * Returns {@code true} if the `wc` is a participant of a playing transition even if it is not
      * the playing target, e.g. its {@link Transition.ChangeInfo#hasChanged()} is false.
      */

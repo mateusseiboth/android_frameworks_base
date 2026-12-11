@@ -898,6 +898,8 @@ class WindowContainer<E extends WindowContainer> extends ConfigurationContainer<
         }
 
         if (mSurfaceControl != null) {
+            // A playing transition may hold a finish transaction that still reparents this surface.
+            mTransitionController.removeSurfaceWhenFinished(this, mSurfaceControl);
             getSyncTransaction().remove(mSurfaceControl);
             setSurfaceControl(null);
             mLastSurfacePosition.set(0, 0);

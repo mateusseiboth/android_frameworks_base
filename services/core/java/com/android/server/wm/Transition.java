@@ -2740,6 +2740,15 @@ class Transition implements BLASTSyncEngine.TransactionReadyListener {
         mController.mAtm.mChainTracker.endPartial();
     }
 
+    /**
+     * Removes {@code sc} after the finish transaction, which may reparent it back into the
+     * hierarchy, has been applied. Keeps its own copy because the container drops its surface.
+     */
+    void removeSurfaceWhenFinished(@NonNull SurfaceControl sc) {
+        if (mCleanupTransaction == null || !sc.isValid()) return;
+        mCleanupTransaction.remove(new SurfaceControl(sc, "Transition#removeSurfaceWhenFinished"));
+    }
+
     private void cleanUpInternal() {
         // Clean-up any native references.
         for (int i = 0; i < mChanges.size(); ++i) {
