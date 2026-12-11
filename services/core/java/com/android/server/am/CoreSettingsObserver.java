@@ -24,6 +24,7 @@ import android.companion.virtual.VirtualDevice;
 import android.companion.virtual.VirtualDeviceManager;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.os.ServiceManager;
 import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Bundle;
@@ -350,6 +351,10 @@ class CoreSettingsObserver extends ContentObserver {
 
     protected final IntArray getVirtualDeviceIds() {
         if (mVirtualDeviceManager == null) {
+            // The service starts late in boot; until then there are no virtual devices.
+            if (ServiceManager.checkService(Context.VIRTUAL_DEVICE_SERVICE) == null) {
+                return new IntArray(0);
+            }
             mVirtualDeviceManager = mActivityManagerService.mContext.getSystemService(
                     VirtualDeviceManager.class);
             if (mVirtualDeviceManager == null) {

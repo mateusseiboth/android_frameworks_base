@@ -4149,6 +4149,10 @@ public final class DisplayManagerService extends SystemService {
     }
 
     private UserManager getUserManager() {
+        // Displays are set up before the UserManagerService is published.
+        if (ServiceManager.checkService(Context.USER_SERVICE) == null) {
+            return null;
+        }
         return mContext.getSystemService(UserManager.class);
     }
 

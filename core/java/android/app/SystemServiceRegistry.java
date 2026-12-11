@@ -1167,6 +1167,9 @@ public final class SystemServiceRegistry {
                 new CachedServiceFetcher<FingerprintManager>() {
             @Override
             public FingerprintManager createService(ContextImpl ctx) throws ServiceNotFoundException {
+                if (!ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) {
+                    return null;
+                }
                 final IBinder binder;
                 if (ctx.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.O) {
                     binder = ServiceManager.getServiceOrThrow(Context.FINGERPRINT_SERVICE);
@@ -1182,6 +1185,9 @@ public final class SystemServiceRegistry {
                     @Override
                     public FaceManager createService(ContextImpl ctx)
                             throws ServiceNotFoundException {
+                        if (!ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FACE)) {
+                            return null;
+                        }
                         final IBinder binder;
                         if (ctx.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.O) {
                             binder = ServiceManager.getServiceOrThrow(Context.FACE_SERVICE);

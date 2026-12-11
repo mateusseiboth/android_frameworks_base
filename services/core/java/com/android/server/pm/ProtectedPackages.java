@@ -21,6 +21,7 @@ import android.annotation.UserIdInt;
 import android.app.role.RoleManager;
 import android.app.supervision.SupervisionManager;
 import android.content.Context;
+import android.os.ServiceManager;
 import android.os.Binder;
 import android.os.UserHandle;
 import android.text.TextUtils;
@@ -235,6 +236,10 @@ public class ProtectedPackages {
 
     /** Query the packages with supervision related roles. */
     private boolean isSupervisionPackage(@UserIdInt int userId, String packageName) {
+        // PackageManager starts before the supervision service is published.
+        if (ServiceManager.checkService(Context.SUPERVISION_SERVICE) == null) {
+            return false;
+        }
         SupervisionManager supervisionManager = mContext.getSystemService(SupervisionManager.class);
         if (supervisionManager == null) {
             Slog.w(TAG, "Failed to get SupervisionManager.");
