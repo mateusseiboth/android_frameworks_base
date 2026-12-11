@@ -6945,6 +6945,9 @@ class DesktopTasksController(
 
     private data class BarsShown(val topActivity: ComponentName?, val sinceUptimeMs: Long)
 
+    /** Whether each desk task was maximized (or full screen) at its last info change. */
+    private val tasksMaximized = mutableMapOf<Int, Boolean>()
+
     /** Desk tasks that filled the screen at a request to hide their bars. */
     private val tasksFilledScreenOnRequest = mutableSetOf<Int>()
 
@@ -7023,12 +7026,22 @@ class DesktopTasksController(
         requestingImmersive: Boolean,
     ) {
         val now = SystemClock.uptimeMillis()
+        // Maximizing a window whose app already hides its bars counts as a request too (the
+        // taskbar goes away with them). Leaving full screen keeps the flag set, so it does not loop.
+        val isMaximized =
+            isMaximizedToStableBoundsEdges(
+                taskInfo.displayId,
+                taskInfo.configuration.windowConfiguration.bounds,
+            )
+        val becameMaximized = isMaximized && tasksMaximized.put(taskInfo.taskId, true) != true
+        if (!isMaximized) tasksMaximized[taskInfo.taskId] = inImmersive
         if (!requestingImmersive) {
             tasksRequestingImmersive.remove(taskInfo.taskId)
             saveBarsShown(taskInfo, now)
             return
         }
-        if (!tasksRequestingImmersive.add(taskInfo.taskId)) return
+        val isNewRequest = tasksRequestingImmersive.add(taskInfo.taskId)
+        if (!isNewRequest && !becameMaximized) return
         val barsShownForMs = now - (barsShownSince.remove(taskInfo.taskId)?.sinceUptimeMs ?: now)
         if (inImmersive || !taskInfo.isFreeform || !taskInfo.isVisible) return
         if (RecentsTransitionStateListener.isRunning(recentsTransitionState)) return
@@ -7037,6 +7050,7 @@ class DesktopTasksController(
                 isGame = taskInfo.isCategoryGame,
                 barsShownForMs = barsShownForMs,
                 hasFilledScreenBefore = taskInfo.taskId in tasksFilledScreenOnRequest,
+                isMaximized = isMaximized,
             )
         if (!shouldFillScreen) {
             logV(

@@ -52,8 +52,10 @@ val TaskInfo.isMultiWindow: Boolean
 /** Whether the task is requesting immersive mode. */
 val TaskInfo.requestingImmersive: Boolean
     get() {
-        // Considered to be requesting immersive when requesting to hide the status bar.
-        return (requestedVisibleTypes and WindowInsets.Type.statusBars()) == 0
+        // Considered to be requesting immersive when requesting to hide the status bar or the
+        // navigation bar (the taskbar of a PC), whichever the app asks for.
+        val bars = WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+        return (requestedVisibleTypes and bars) != bars
     }
 
 /** Whether the task's top app is of the game category. */

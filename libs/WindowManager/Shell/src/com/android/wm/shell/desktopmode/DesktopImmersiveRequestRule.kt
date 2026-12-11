@@ -38,13 +38,17 @@ object DesktopImmersiveRequestRule {
      * @param isGame whether the task's app is of the game category.
      * @param barsShownForMs how long the top activity kept its bars before this request.
      * @param hasFilledScreenBefore whether an earlier request of the task filled the screen.
+     * @param isMaximized whether the window is maximized: it already uses the whole desk, so hiding
+     *   the bars fills the screen for a game as well, and the taskbar goes away with them.
      */
     @JvmStatic
     fun shouldFillScreen(
         isGame: Boolean,
         barsShownForMs: Long,
         hasFilledScreenBefore: Boolean,
+        isMaximized: Boolean = false,
     ): Boolean {
+        if (isMaximized) return true
         if (isGame) return false
         return hasFilledScreenBefore || barsShownForMs >= BARS_SHOWN_BEFORE_REQUEST_MS
     }
