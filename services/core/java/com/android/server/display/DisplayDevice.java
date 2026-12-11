@@ -443,6 +443,7 @@ public abstract class DisplayDevice {
      */
     public final void populateViewportLocked(DisplayViewport viewport) {
         viewport.orientation = mCurrentOrientation;
+        viewport.installOrientation = getDisplayDeviceInfoLocked().installOrientation;
 
         if (mCurrentLayerStackRect != null) {
             viewport.logicalFrame.set(mCurrentLayerStackRect);

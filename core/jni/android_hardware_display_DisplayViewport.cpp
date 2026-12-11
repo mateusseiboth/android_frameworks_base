@@ -36,6 +36,7 @@ static struct {
     jfieldID displayId;
     jfieldID isActive;
     jfieldID orientation;
+    jfieldID installOrientation;
     jfieldID logicalFrame;
     jfieldID physicalFrame;
     jfieldID deviceWidth;
@@ -67,6 +68,8 @@ status_t android_hardware_display_DisplayViewport_toNative(JNIEnv* env, jobject 
     viewport->isActive = env->GetBooleanField(viewportObj, gDisplayViewportClassInfo.isActive);
     jint orientation = env->GetIntField(viewportObj, gDisplayViewportClassInfo.orientation);
     viewport->orientation = static_cast<ui::Rotation>(orientation);
+    viewport->installOrientation = static_cast<ui::Rotation>(
+            env->GetIntField(viewportObj, gDisplayViewportClassInfo.installOrientation));
     viewport->deviceWidth = env->GetIntField(viewportObj, gDisplayViewportClassInfo.deviceWidth);
     viewport->deviceHeight = env->GetIntField(viewportObj, gDisplayViewportClassInfo.deviceHeight);
 
@@ -120,6 +123,9 @@ int register_android_hardware_display_DisplayViewport(JNIEnv* env) {
 
     gDisplayViewportClassInfo.orientation = GetFieldIDOrDie(env,
             gDisplayViewportClassInfo.clazz, "orientation", "I");
+
+    gDisplayViewportClassInfo.installOrientation = GetFieldIDOrDie(env,
+            gDisplayViewportClassInfo.clazz, "installOrientation", "I");
 
     gDisplayViewportClassInfo.deviceWidth = GetFieldIDOrDie(env,
             gDisplayViewportClassInfo.clazz, "deviceWidth", "I");

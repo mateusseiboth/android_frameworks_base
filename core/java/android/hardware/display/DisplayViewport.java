@@ -59,6 +59,10 @@ public final class DisplayViewport {
     // The rotation applied to the physical coordinate system.
     public int orientation;
 
+    // How the display panel is mounted in the device (Surface.ROTATION_*): a touch screen reports
+    // its coordinates in the panel's own orientation, not in the one the display content is drawn in.
+    public int installOrientation;
+
     // The portion of the logical display that are presented on this physical display.
     public final Rect logicalFrame = new Rect();
 
@@ -95,6 +99,7 @@ public final class DisplayViewport {
         isActive = viewport.isActive;
         displayId = viewport.displayId;
         orientation = viewport.orientation;
+        installOrientation = viewport.installOrientation;
         logicalFrame.set(viewport.logicalFrame);
         physicalFrame.set(viewport.physicalFrame);
         deviceWidth = viewport.deviceWidth;
@@ -131,6 +136,7 @@ public final class DisplayViewport {
               && isActive == other.isActive
               && displayId == other.displayId
               && orientation == other.orientation
+              && installOrientation == other.installOrientation
               && logicalFrame.equals(other.logicalFrame)
               && physicalFrame.equals(other.physicalFrame)
               && deviceWidth == other.deviceWidth
@@ -151,6 +157,7 @@ public final class DisplayViewport {
         result += prime * result + (isActive ? 1 : 0);
         result += prime * result + displayId;
         result += prime * result + orientation;
+        result += prime * result + installOrientation;
         result += prime * result + logicalFrame.hashCode();
         result += prime * result + physicalFrame.hashCode();
         result += prime * result + deviceWidth;
