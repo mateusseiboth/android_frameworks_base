@@ -10545,6 +10545,10 @@ public class ActivityManagerService extends IActivityManager.Stub
         // otherwise the watchdog may be prevented from resetting the system.
 
         // Bail early if not published yet
+        // Ask the ServiceManager first: a failed getSystemService() makes SystemServiceRegistry
+        // log a WTF, and that WTF is reported back here, looping until the DropBox starts.
+        if (ServiceManager.checkService(Context.DROPBOX_SERVICE) == null) return;
+
         final DropBoxManager dbox;
         try {
             dbox = mContext.getSystemService(DropBoxManager.class);

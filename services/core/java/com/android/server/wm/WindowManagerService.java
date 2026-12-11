@@ -10216,6 +10216,11 @@ public class WindowManagerService extends IWindowManager.Stub
         h.inputConfig = InputConfigAdapter.getInputConfigFromWindowParams(
                         type, sanitizedLpFlags, inputFeatures);
 
+        // A window flagged NO_INPUT_CHANNEL must not carry a token. InputDispatcher clears it and
+        // logs an error on every update otherwise (the TaskInputSink of desktop decorations).
+        if ((h.inputConfig & InputConfig.NO_INPUT_CHANNEL) != 0) {
+            h.token = null;
+        }
 
         if ((flags & LayoutParams.FLAG_NOT_FOCUSABLE) != 0) {
             h.inputConfig |= InputConfig.NOT_FOCUSABLE;
