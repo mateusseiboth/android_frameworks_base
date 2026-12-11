@@ -517,15 +517,16 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      * its status area ends (PcBarSettings.DOCK_STATUS_END_PX) and this window moves there.
      */
     private void observeDockStatusEnd() {
-        mNavWidthPx = PcBarSettings.readDockStatusEndPx(mContext);
+        mNavWidthPx = PcBarSettings.readDockStatusEndPx(mContext, mDisplayId);
         mContext.getContentResolver().registerContentObserver(
-                android.provider.Settings.System.getUriFor(PcBarSettings.DOCK_STATUS_END_PX),
+                android.provider.Settings.System.getUriFor(
+                        PcBarSettings.dockStatusEndKey(mDisplayId)),
                 false,
                 new android.database.ContentObserver(new android.os.Handler(
                         android.os.Looper.getMainLooper())) {
                     @Override
                     public void onChange(boolean selfChange) {
-                        int end = PcBarSettings.readDockStatusEndPx(mContext);
+                        int end = PcBarSettings.readDockStatusEndPx(mContext, mDisplayId);
                         if (end == mNavWidthPx) {
                             return;
                         }

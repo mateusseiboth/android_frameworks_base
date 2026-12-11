@@ -198,7 +198,13 @@ public class DisplayLayout {
             boolean hasNavigationBar, boolean hasStatusBar) {
         DisplayInfo info = new DisplayInfo();
         rawDisplay.getDisplayInfo(info);
-        init(info, context.getResources(), hasNavigationBar, hasStatusBar);
+        // A PC's other displays carry the taskbar too (hasStatusBar is true for them): the single
+        // bar and the auto hide reserve no top bar there either, and the maximize bounds stop above
+        // the taskbar's own height, as on the built-in display (#283).
+        mPcBarAutoHide = isPcBarAutoHide(context);
+        mPcTaskbarHeightDp = getPcTaskbarHeightDp(context);
+        init(info, context.getResources(), hasNavigationBar,
+                hasStatusBar && !isPcSingleBar(context) && !mPcBarAutoHide);
     }
 
     /**

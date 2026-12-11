@@ -25,6 +25,7 @@ import android.os.SystemProperties
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.CrossWindowBlurListeners
+import android.view.Display
 import java.util.concurrent.Executor
 import java.util.function.Consumer
 import kotlinx.coroutines.channels.awaitClose
@@ -180,13 +181,19 @@ object PcBarSettings {
     fun isDock(context: Context): Boolean = read(context, DOCK, 0) && !isClassicBar(context)
 
     @JvmStatic
-    fun readDockStatusEndPx(context: Context): Int =
+    fun readDockStatusEndPx(context: Context, displayId: Int): Int =
         Settings.System.getIntForUser(
             context.contentResolver,
-            DOCK_STATUS_END_PX,
+            dockStatusEndKey(displayId),
             0,
             UserHandle.USER_CURRENT,
         )
+
+    /** The dock is centered, so its status end is another distance on each display (#283). */
+    @JvmStatic
+    fun dockStatusEndKey(displayId: Int): String =
+        if (displayId == Display.DEFAULT_DISPLAY) DOCK_STATUS_END_PX
+        else "${DOCK_STATUS_END_PX}_$displayId"
 
     /**
      * Height in dp of the taskbar's bar at normal size, as the launcher draws it (Launcher3's
