@@ -273,9 +273,10 @@ public class AccessibilityShortcutController {
     public void onSettingsChanged() {
         final boolean hasShortcutTarget = hasShortcutTarget();
         final ContentResolver cr = mContext.getContentResolver();
-        // Enable the shortcut from the lockscreen by default if the dialog has been shown
+        // PC: a blind person must reach the screen reader from the login and lock screens before
+        // any setting exists, so both settings default to on. An explicit value still wins.
         final int dialogAlreadyShown = Settings.Secure.getIntForUser(
-                cr, Settings.Secure.ACCESSIBILITY_SHORTCUT_DIALOG_SHOWN, DialogStatus.NOT_SHOWN,
+                cr, Settings.Secure.ACCESSIBILITY_SHORTCUT_DIALOG_SHOWN, DialogStatus.SHOWN,
                 mUserId);
         mEnabledOnLockScreen = Settings.Secure.getIntForUser(
                 cr, Settings.Secure.ACCESSIBILITY_SHORTCUT_ON_LOCK_SCREEN,
@@ -341,8 +342,9 @@ public class AccessibilityShortcutController {
         }
         final ContentResolver cr = mContext.getContentResolver();
         final int userId = ActivityManager.getCurrentUser();
+        // PC: the warning dialog counts as confirmed when nothing was stored (see onSettingsChanged).
         final int dialogAlreadyShown = Settings.Secure.getIntForUser(cr,
-                Settings.Secure.ACCESSIBILITY_SHORTCUT_DIALOG_SHOWN, DialogStatus.NOT_SHOWN,
+                Settings.Secure.ACCESSIBILITY_SHORTCUT_DIALOG_SHOWN, DialogStatus.SHOWN,
                 userId);
         return dialogAlreadyShown == DialogStatus.NOT_SHOWN;
     }
