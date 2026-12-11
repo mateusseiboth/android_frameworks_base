@@ -642,6 +642,11 @@ public final class BatteryService extends SystemService {
     }
 
     private boolean shouldShutdownLocked() {
+        // A worn out battery of a PC can read 0% and not charging on the mains (#284). Powered means
+        // no shutdown, whatever the battery says.
+        if (mPlugType != BATTERY_PLUGGED_NONE) {
+            return false;
+        }
         if (mHealthInfo.batteryCapacityLevel != BatteryCapacityLevel.UNSUPPORTED) {
             return (mHealthInfo.batteryCapacityLevel == BatteryCapacityLevel.CRITICAL);
         }
