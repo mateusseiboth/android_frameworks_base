@@ -2124,6 +2124,7 @@ public class DisplayRotation {
         @Override
         public void onProposedRotationChanged(@Surface.Rotation int rotation) {
             ProtoLog.v(WM_DEBUG_ORIENTATION, "onProposedRotationChanged, rotation=%d", rotation);
+            Slog.i(TAG, "Sensor proposes rotation " + rotation + ", display is at " + mRotation);
             // Send interaction power boost to improve redraw performance.
             mService.mPowerManagerInternal.setPowerBoost(Boost.INTERACTION, 0);
             dispatchProposedRotation(rotation);
@@ -2154,6 +2155,8 @@ public class DisplayRotation {
 
         @Override
         public void run() {
+            Slog.i(TAG, "Orientation sensor " + (mEnabled ? "on" : "off") + ", user rotation mode "
+                    + mUserRotationMode + ", app orientation " + mCurrentAppOrientation);
             if (mEnabled) {
                 super.enable();
             } else {

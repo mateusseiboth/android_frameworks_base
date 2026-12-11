@@ -325,8 +325,10 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     private void applyAutoRotate(boolean tabletMode) {
         final SensorManager sensors = mContext.getSystemService(SensorManager.class);
         if (sensors == null || sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) == null) {
+            Slog.i(TAG, "No accelerometer: Auto-rotate stays as the user left it");
             return;
         }
+        Slog.i(TAG, "Tablet mode " + tabletMode + ": Auto-rotate " + (tabletMode ? "on" : "off"));
         final ContentResolver resolver = mContext.getContentResolver();
         final int user = ActivityManager.getCurrentUser();
         Settings.System.putIntForUser(resolver, Settings.System.ACCELEROMETER_ROTATION,
