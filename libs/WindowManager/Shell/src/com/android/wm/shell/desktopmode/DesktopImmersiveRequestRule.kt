@@ -18,40 +18,12 @@ package com.android.wm.shell.desktopmode
 import android.content.ComponentName
 
 /**
- * Which requests to hide the bars make a desk window fill the screen on its own (#78, #240).
- *
- * A video's fullscreen button does: the app showed its bars while the person used it, then hid
- * them, and once it filled the screen that way it does again at its next request. A game does not:
- * it hides its bars as it starts (or again after a relaunch), so it opens as a normal window with
- * its header. An app of the game category never fills the screen on its own. Either way the
- * Immersive option of the header and F11 still take any window to full screen.
+ * Every request to hide the bars makes a desk window fill the screen, taskbar included (#78).
+ * Games used to be left out (#240: a game filled the screen with no way out). The way out is now
+ * always there instead: F11, the Immersive option of the header, and the pointer at the top or
+ * bottom edge, which brings back the bars and the header.
  */
 object DesktopImmersiveRequestRule {
-
-    /**
-     * How long the top activity must have kept its bars before hiding them: shorter covers the
-     * start of a game, which hides them before or right after its first frame, even on a slow PC.
-     */
-    const val BARS_SHOWN_BEFORE_REQUEST_MS = 10_000L
-
-    /**
-     * @param isGame whether the task's app is of the game category.
-     * @param barsShownForMs how long the top activity kept its bars before this request.
-     * @param hasFilledScreenBefore whether an earlier request of the task filled the screen.
-     * @param isMaximized whether the window is maximized: it already uses the whole desk, so hiding
-     *   the bars fills the screen for a game as well, and the taskbar goes away with them.
-     */
-    @JvmStatic
-    fun shouldFillScreen(
-        isGame: Boolean,
-        barsShownForMs: Long,
-        hasFilledScreenBefore: Boolean,
-        isMaximized: Boolean = false,
-    ): Boolean {
-        if (isMaximized) return true
-        if (isGame) return false
-        return hasFilledScreenBefore || barsShownForMs >= BARS_SHOWN_BEFORE_REQUEST_MS
-    }
 
     /**
      * Whether a window that filled the screen at its app's request stays that way when the app

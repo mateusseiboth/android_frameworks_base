@@ -51,7 +51,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.RemoteException
-import android.os.SystemClock
 import android.os.Trace
 import android.os.UserHandle
 import android.os.UserManager
@@ -196,7 +195,6 @@ import com.android.wm.shell.windowdecor.DragPositioningCallbackUtility
 import com.android.wm.shell.windowdecor.MoveToDesktopAnimator
 import com.android.wm.shell.windowdecor.OnTaskRepositionAnimationListener
 import com.android.wm.shell.windowdecor.OnTaskResizeAnimationListener
-import com.android.wm.shell.windowdecor.extension.isCategoryGame
 import com.android.wm.shell.windowdecor.extension.isFullscreen
 import com.android.wm.shell.windowdecor.extension.isMultiWindow
 import com.android.wm.shell.windowdecor.extension.requestingImmersive
@@ -6940,17 +6938,6 @@ class DesktopTasksController(
     /** Desk tasks that asked to hide their bars at their last info change. */
     private val tasksRequestingImmersive = mutableSetOf<Int>()
 
-    /** Since when the top activity of each desk task keeps its bars, while it does. */
-    private val barsShownSince = mutableMapOf<Int, BarsShown>()
-
-    private data class BarsShown(val topActivity: ComponentName?, val sinceUptimeMs: Long)
-
-    /** Whether each desk task was maximized (or full screen) at its last info change. */
-    private val tasksMaximized = mutableMapOf<Int, Boolean>()
-
-    /** Desk tasks that filled the screen at a request to hide their bars. */
-    private val tasksFilledScreenOnRequest = mutableSetOf<Int>()
-
     /** The top activity of each desk task when its request to hide the bars filled the screen. */
     private val screenFilledBy = mutableMapOf<Int, ComponentName>()
 
@@ -7014,9 +7001,9 @@ class DesktopTasksController(
     }
 
     /**
-     * A window whose app starts hiding its bars while in use (a video's fullscreen button) fills
-     * the screen over the status bar and the taskbar, as on a desktop. A game, which hides them as
-     * it starts, keeps its window and header (#240, [DesktopImmersiveRequestRule]). Only when the
+     * A window whose app starts hiding its bars (a video's fullscreen button, a game, a remote
+     * desktop) fills the screen over the status bar and the taskbar, as on a desktop. The way out
+     * stays (F11, the header, the pointer at an edge, [DesktopImmersiveRequestRule]). Only when the
      * request starts: a person who left that state with the header keeps the window until the app
      * asks again.
      */
@@ -7025,53 +7012,16 @@ class DesktopTasksController(
         inImmersive: Boolean,
         requestingImmersive: Boolean,
     ) {
-        val now = SystemClock.uptimeMillis()
-        // Maximizing a window whose app already hides its bars counts as a request too (the
-        // taskbar goes away with them). Leaving full screen keeps the flag set, so it does not loop.
-        val isMaximized =
-            isMaximizedToStableBoundsEdges(
-                taskInfo.displayId,
-                taskInfo.configuration.windowConfiguration.bounds,
-            )
-        val becameMaximized = isMaximized && tasksMaximized.put(taskInfo.taskId, true) != true
-        if (!isMaximized) tasksMaximized[taskInfo.taskId] = inImmersive
         if (!requestingImmersive) {
             tasksRequestingImmersive.remove(taskInfo.taskId)
-            saveBarsShown(taskInfo, now)
             return
         }
-        val isNewRequest = tasksRequestingImmersive.add(taskInfo.taskId)
-        if (!isNewRequest && !becameMaximized) return
-        val barsShownForMs = now - (barsShownSince.remove(taskInfo.taskId)?.sinceUptimeMs ?: now)
+        if (!tasksRequestingImmersive.add(taskInfo.taskId)) return
         if (inImmersive || !taskInfo.isFreeform || !taskInfo.isVisible) return
         if (RecentsTransitionStateListener.isRunning(recentsTransitionState)) return
-        val shouldFillScreen =
-            DesktopImmersiveRequestRule.shouldFillScreen(
-                isGame = taskInfo.isCategoryGame,
-                barsShownForMs = barsShownForMs,
-                hasFilledScreenBefore = taskInfo.taskId in tasksFilledScreenOnRequest,
-                isMaximized = isMaximized,
-            )
-        if (!shouldFillScreen) {
-            logV(
-                "onTaskInfoChanged taskId=%d requested immersive, keeps its window (game or bars" +
-                    " shown only %d ms)",
-                taskInfo.taskId,
-                barsShownForMs,
-            )
-            return
-        }
         logV("onTaskInfoChanged taskId=%d requested immersive, entering it", taskInfo.taskId)
-        tasksFilledScreenOnRequest.add(taskInfo.taskId)
         taskInfo.topActivity?.let { screenFilledBy[taskInfo.taskId] = it }
         desktopImmersiveController.moveTaskToImmersive(taskInfo)
-    }
-
-    /** Starts counting how long the task keeps its bars, again when its top activity changes. */
-    private fun saveBarsShown(taskInfo: RunningTaskInfo, now: Long) {
-        val shown = barsShownSince[taskInfo.taskId]
-        if (shown != null && shown.topActivity == taskInfo.topActivity) return
-        barsShownSince[taskInfo.taskId] = BarsShown(taskInfo.topActivity, now)
     }
 
     private fun dump(pw: PrintWriter, prefix: String) {
