@@ -128,7 +128,7 @@
         android:name="keyboard_layout_japanese"
         android:label="@string/keyboard_layout_japanese"
         android:keyboardLayout="@raw/keyboard_layout_japanese"
-        android:keyboardLocale="ja-Jpan,ja-Jpan-JP"
+        android:keyboardLocale="ja-Jpan,ja-Jpan-JP,ja-Latn-JP"
         android:keyboardLayoutType="qwerty" />
 
     <keyboard-layout
