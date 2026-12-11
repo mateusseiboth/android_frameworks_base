@@ -70,6 +70,7 @@ constructor(
                 PcBarSettings.CLASSIC_BAR,
                 PcBarSettings.AUTO_HIDE,
                 PcBarSettings.DOCK,
+                PcBarSettings.TASKBAR_SIZE,
             )
             .forEach {
                 context.contentResolver.registerContentObserver(
@@ -102,8 +103,8 @@ constructor(
     }
 
     /**
-     * The options that shape the bar's window: the single bar, its classic layout, auto hide and
-     * the dock (the shell's maximize bounds follow the taskbar's height).
+     * The options that shape the bar's window: the single bar, its classic layout, auto hide, the
+     * dock and the taskbar's size (the shell's maximize bounds follow the taskbar's height).
      */
     private fun layout() =
         listOf(
@@ -111,6 +112,7 @@ constructor(
             PcBarSettings.isClassicBar(context),
             PcBarSettings.isAutoHide(context),
             PcBarSettings.isDock(context),
+            PcBarSettings.readTaskbarSize(context),
         )
 
     private fun systemFont(): String? =

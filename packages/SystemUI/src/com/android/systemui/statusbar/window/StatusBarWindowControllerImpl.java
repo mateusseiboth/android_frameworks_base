@@ -435,7 +435,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
 
     /** The height of the bar the launcher draws for the layout in use (PcBarSettings). */
     private int getTaskbarHeight() {
-        return dpToPx(PcBarSettings.barHeightDp(mContext));
+        return PcBarSettings.barHeightPx(mContext);
     }
 
     private int dpToPx(int dp) {

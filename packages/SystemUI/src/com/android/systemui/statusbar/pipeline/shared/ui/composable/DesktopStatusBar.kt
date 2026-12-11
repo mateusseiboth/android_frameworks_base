@@ -84,6 +84,8 @@ import androidx.compose.ui.layout.onPlaced
 import kotlin.math.roundToInt
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -164,14 +166,21 @@ fun DesktopStatusBar(
         LocalPcBarColors provides colors,
     ) {
         if (isSingleBar) {
-            SingleBarStatusBar(
-                viewModel = viewModel,
-                clockViewModelFactory = clockViewModelFactory,
-                statusBarIconController = statusBarIconController,
-                iconManagerFactory = iconManagerFactory,
-                iconViewStore = iconViewStore,
-                modifier = modifier,
-            )
+            // The status area grows with the taskbar's size (Settings > System > Taskbar).
+            val density = LocalDensity.current
+            val scale = PcBarSettings.taskbarScale(LocalContext.current)
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density * scale, density.fontScale)
+            ) {
+                SingleBarStatusBar(
+                    viewModel = viewModel,
+                    clockViewModelFactory = clockViewModelFactory,
+                    statusBarIconController = statusBarIconController,
+                    iconManagerFactory = iconManagerFactory,
+                    iconViewStore = iconViewStore,
+                    modifier = modifier,
+                )
+            }
         } else {
             TopBar(
                 viewModel = viewModel,

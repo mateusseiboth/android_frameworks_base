@@ -70,6 +70,27 @@ object PcBarSettings {
     const val DOCK = "pc_bar_dock"
 
     /**
+     * Size of the taskbar (Settings > System > Taskbar): 0 normal, 1 large (1.25x), 2 larger
+     * (1.5x). The bar, its buttons and icons grow by [taskbarScale]. Launcher3's PcBarSize and the
+     * shell's DisplayLayout keep the same table: change them together. Normal when unset.
+     */
+    const val TASKBAR_SIZE = "pc_taskbar_size"
+
+    private val TASKBAR_SCALES = mapOf(0 to 1f, 1 to 1.25f, 2 to 1.5f)
+
+    @JvmStatic
+    fun readTaskbarSize(context: Context): Int =
+        Settings.Secure.getIntForUser(
+            context.contentResolver,
+            TASKBAR_SIZE,
+            0,
+            UserHandle.USER_CURRENT,
+        )
+
+    @JvmStatic
+    fun taskbarScale(context: Context): Float = TASKBAR_SCALES[readTaskbarSize(context)] ?: 1f
+
+    /**
      * Settings.System, written by the launcher's taskbar in the single bar's dock: distance in
      * pixels from the screen's right edge to the end of the dock's status area, where the status
      * window ends.
@@ -168,8 +189,9 @@ object PcBarSettings {
         )
 
     /**
-     * Height in dp of the taskbar's bar, as the launcher draws it (Launcher3's PcBarMode): 50 for
-     * the classic layout, 52 for the two bars' edge to edge taskbar, 56 for the floating ones.
+     * Height in dp of the taskbar's bar at normal size, as the launcher draws it (Launcher3's
+     * PcBarMode): 50 for the classic layout, 52 for the two bars' edge to edge taskbar, 56 for the
+     * floating ones.
      */
     @JvmStatic
     fun barHeightDp(context: Context): Int =
@@ -178,6 +200,13 @@ object PcBarSettings {
             isFloating(context) -> 56
             else -> 52
         }
+
+    /** Height in pixels of the taskbar's bar with the chosen size, rounded as the launcher does. */
+    @JvmStatic
+    fun barHeightPx(context: Context): Int =
+        Math.round(
+            barHeightDp(context) * taskbarScale(context) * context.resources.displayMetrics.density
+        )
 
     /** The single bar and the docks float 10 dp above the screen's bottom edge. */
     @JvmStatic

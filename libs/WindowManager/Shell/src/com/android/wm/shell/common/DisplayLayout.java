@@ -96,7 +96,7 @@ public class DisplayLayout {
     private boolean mPcBarAutoHide = false;
     // Height in dp of a PC's taskbar as the launcher lays it out (the bar and, when it floats, the
     // gap under it), or 0 to use the framework's taskbar height.
-    private int mPcTaskbarHeightDp = 0;
+    private float mPcTaskbarHeightDp = 0;
     private int mCaptionBarHeight = 0;
     private boolean mAllowSeamlessRotationDespiteNavBarMoving = false;
     private boolean mNavigationBarCanMove = false;
@@ -230,14 +230,29 @@ public class DisplayLayout {
      * The height of a PC's taskbar in dp, as Launcher3's PcBarMode has it for the layout in use
      * (Settings.Secure pc_single_bar, pc_classic_bar, pc_bar_dock): 50 for the classic layout, 52
      * for the two bars, 56 and a 10 dp gap for the floating ones. The maximize bounds of the
-     * desktop stop above it. SystemUI, which hosts the shell, restarts when one of them changes.
+     * desktop stop above it. The bar grows with the taskbar's size (Settings.Secure
+     * pc_taskbar_size: 1.25x, 1.5x), the gap does not. SystemUI, which hosts the shell, restarts
+     * when one of them changes.
      */
-    private static int getPcTaskbarHeightDp(Context context) {
+    // Settings.Secure pc_taskbar_size to the factor, as SystemUI's PcBarSettings has it.
+    private static final android.util.SparseArray<Float> PC_TASKBAR_SCALES = pcTaskbarScales();
+
+    private static android.util.SparseArray<Float> pcTaskbarScales() {
+        android.util.SparseArray<Float> scales = new android.util.SparseArray<>();
+        scales.put(0, 1f);
+        scales.put(1, 1.25f);
+        scales.put(2, 1.5f);
+        return scales;
+    }
+
+    private static float getPcTaskbarHeightDp(Context context) {
+        float scale = PC_TASKBAR_SCALES.get(Settings.Secure.getIntForUser(
+                context.getContentResolver(), "pc_taskbar_size", 0, UserHandle.USER_CURRENT), 1f);
         boolean single = readPcSetting(context, "pc_single_bar");
         if (single && readPcSetting(context, "pc_classic_bar")) {
-            return 50;
+            return 50 * scale;
         }
-        return single || readPcSetting(context, "pc_bar_dock") ? 56 + 10 : 52;
+        return single || readPcSetting(context, "pc_bar_dock") ? 56 * scale + 10 : 52 * scale;
     }
 
     private static boolean readPcSetting(Context context, String name) {
