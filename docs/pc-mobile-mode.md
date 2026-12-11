@@ -25,8 +25,10 @@ código do app):
    `userdebug` quando o perfil não traz valor próprio.
 5. **SELinux**: `SELinux.isSELinuxEnforced()` e `ro.boot.selinux` respondem "enforcing" ao app marcado.
 
-Sem perfil escolhido (`pc_device_profile_id` vazio ou arquivo inexistente) valem só os itens 2 (parte fixa),
-3, 4 e 5: o app continua com a marca/modelo do PC, mas com estado seguro.
+Sem perfil escolhido (`pc_device_profile_id` vazio ou arquivo inexistente, "Este PC") valem só os itens 3, 4 e 5:
+o app continua com a marca/modelo do PC e **com os recursos de PC** (`type.pc`, freeform, `com.google.desktop.gms`),
+com estado seguro. Só um perfil de celular esconde os recursos de PC; um perfil `Desktop=true` (Googlebook) os
+mantém.
 
 ## Como funciona (pontos no código)
 
@@ -100,6 +102,20 @@ crédito em comentário; não copiamos os arquivos, os `Features` próprios dela
   entram: o modo celular é para celular e tablet.
 - A Aurora confirmou `Build.HARDWARE` do `pixel_9a` (tegu) e do `pixel_tablet` (tangorpro), já aplicados, e o
   S25 Ultra (`sm_s25u`, SM-S938B, pa3q). O S25 comum (SM-S931B) continua sem fingerprint confirmado.
+
+**Googlebook** (5 perfis, `Desktop=true`): `googlebook_acer_14`, `googlebook_asus_14`, `googlebook_dell_xps`,
+`googlebook_hp_14`, `googlebook_lenovo_15`. Marca, modelo, fingerprint e id vêm dos perfis "Googlebook OS Official
+Profile" da Aurora (`acer_googlebook_14_moonstone`, `asus_googlebook_14_lapis`, `dell_xps_googlebook_mica`,
+`hp_googlebook_14_quartz`, `lenovo_googlebook_15_ruby`, gplayapi, mesmo commit). A imagem original do Googlebook
+(`/mnt/dados/gbos`, `system_a.img`, build `CL3B.260622.271.R1` / 16452207, Android 17, patch 2026-09-01,
+`release-keys`) confirma o build do fingerprint de Acer, ASUS e Lenovo (HP e Dell usam `273.R1`/16560795) e traz a
+lista de recursos (`system/etc/permissions/features.xml`). Entram em `Features.Add` os de desktop:
+`com.google.desktop.gms` (o que faz a Play oferecer o Chrome de desktop), `com.google.desktop.AICORE_CROS_GPU`,
+`com.google.android.desktop.recorder`, `com.google.android.gaming.game_controls` e
+`com.google.android.feature.contextual_cursor`. Ficaram de fora os `PIXEL_*_EXPERIENCE`, `CONTEXTUAL_SEARCH` e
+`GEMINI` (a Play passaria a oferecer apps só de Pixel) e os recursos de hardware da lista da Aurora (strongbox,
+`device_unique_attestation`, GPS), que este PC não tem. `Desktop=true` é chave nossa. Não conferido em um
+Googlebook real.
 
 Perfil novo = arquivo novo; para ir na imagem, um módulo `prebuilt_etc` no `Android.bp` da pasta.
 
@@ -220,6 +236,23 @@ O que ainda escapa e riscos:
   por exemplo pelo SPIC e por um `adb shell run-as`-equivalente de app de teste).
 - `Android.bp`: `libpropertyinfoparser` entrou nas `static_libs` do alvo android do `libandroid_runtime` e o
   `.cpp` novo na lista de fontes; conferir no build.
+
+## Voltar para "Este PC": o que a Play guarda
+
+Causa encontrada: com o modo ligado e nenhum perfil ("Este PC"), os recursos de PC (`type.pc`, freeform e
+`com.google.desktop.gms`) ainda eram escondidos do app marcado. Então a Play continuava vendo um aparelho sem
+`com.google.desktop.gms` e oferecendo o Chrome de celular, mesmo sem cache. Corrigido: sem perfil, ou com um perfil
+`Desktop=true`, nada é escondido.
+
+Sobre cache (não confirmado em aparelho): o Phonesky guarda a configuração do aparelho num armazém próprio
+(`DEVICE_CONFIG_VALUESTORE`) e pede um novo token de configuração ao servidor (`RequestDeviceConfigToken`,
+`force_device_config_token_update`) quando detecta que a configuração mudou; as strings estão no `Phonesky.apk` do
+Googlebook, mas o arquivo exato e a regra de mudança só se confirmam rodando. O GMS manda o fingerprint no checkin, que
+se repete sozinho. Hoje a troca de perfil só faz force-stop da Play e do GMS (o Phonesky relê os recursos ao subir).
+Se mesmo assim a Play continuar com o catálogo antigo, o mínimo, sem apagar conta nem apps, é: Configurações > Apps >
+Google Play Store > Armazenamento > Limpar cache (e, se não bastar, Limpar armazenamento da Play Store, que não mexe
+na conta Google nem nos apps instalados), depois abrir a Play. Não automatizei isso: o Settings não tem a permissão
+`DELETE_CACHE_FILES` e limpar os dados da Play desfaz as configurações dela.
 
 ## Riscos
 

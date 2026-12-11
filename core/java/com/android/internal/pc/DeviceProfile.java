@@ -34,6 +34,7 @@ import java.util.Properties;
  */
 public final class DeviceProfile {
     static final String KEY_NAME = "UserReadableName";
+    static final String KEY_DESKTOP = "Desktop";
     static final String KEY_FEATURES_ADD = "Features.Add";
     static final String KEY_FEATURES_HIDE = "Features.Hide";
 
@@ -62,6 +63,14 @@ public final class DeviceProfile {
     public String get(@NonNull String key) {
         final String value = mValues.getProperty(key);
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /**
+     * True for a desktop profile (a Googlebook): it keeps the PC features instead of hiding them
+     * like a phone profile does.
+     */
+    public boolean isDesktop() {
+        return "true".equals(get(KEY_DESKTOP));
     }
 
     @NonNull

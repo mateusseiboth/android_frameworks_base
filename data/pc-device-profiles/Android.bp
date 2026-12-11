@@ -191,3 +191,43 @@ prebuilt_etc {
     sub_dir: "pc-device-profiles",
     product_specific: true,
 }
+
+prebuilt_etc {
+    name: "pc-device-profile-googlebook_acer_14",
+    src: "googlebook_acer_14.properties",
+    filename: "googlebook_acer_14.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-googlebook_asus_14",
+    src: "googlebook_asus_14.properties",
+    filename: "googlebook_asus_14.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-googlebook_dell_xps",
+    src: "googlebook_dell_xps.properties",
+    filename: "googlebook_dell_xps.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-googlebook_hp_14",
+    src: "googlebook_hp_14.properties",
+    filename: "googlebook_hp_14.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "pc-device-profile-googlebook_lenovo_15",
+    src: "googlebook_lenovo_15.properties",
+    filename: "googlebook_lenovo_15.properties",
+    sub_dir: "pc-device-profiles",
+    product_specific: true,
+}

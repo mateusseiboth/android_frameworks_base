@@ -42,7 +42,7 @@ public final class MobileModePlan {
     private static final String TEST_KEYS = "test-keys";
     private static final String RELEASE_KEYS = "release-keys";
 
-    /** Always hidden from a marked app, with or without a profile. */
+    /** Hidden from a marked app that has a phone profile. */
     private static final List<String> DEFAULT_HIDDEN_FEATURES = Arrays.asList(
             "android.hardware.type.pc",
             "android.software.freeform_window_management",
@@ -111,7 +111,12 @@ public final class MobileModePlan {
         if (profile != null) {
             putProfileProps(props, profile);
         }
-        final Set<String> hidden = new HashSet<>(DEFAULT_HIDDEN_FEATURES);
+        // Only a phone profile hides the PC features. "This PC" (no profile) and a desktop profile
+        // (a Googlebook) leave them, so the Play Store offers the desktop apps again.
+        final Set<String> hidden = new HashSet<>();
+        if (profile != null && !profile.isDesktop()) {
+            hidden.addAll(DEFAULT_HIDDEN_FEATURES);
+        }
         final List<String> added = new ArrayList<>();
         if (profile != null) {
             hidden.addAll(profile.getFeaturesToHide());
