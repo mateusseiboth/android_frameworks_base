@@ -4347,6 +4347,11 @@ public class LockSettingsService extends ILockSettings.Stub {
         public boolean finishLoginVerifiedSwitch(@UserIdInt int userId) {
             return mLoginVerification.finish(userId);
         }
+
+        @Override
+        public void clearLoginVerification(String reason) {
+            mLoginVerification.clear(reason);
+        }
     }
 
     private class RebootEscrowCallbacks implements RebootEscrowManager.Callbacks {

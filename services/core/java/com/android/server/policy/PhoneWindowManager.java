@@ -262,6 +262,7 @@ import com.android.server.SystemServiceManager;
 import com.android.server.UiThread;
 import com.android.server.input.InputManagerInternal;
 import com.android.server.inputmethod.InputMethodManagerInternal;
+import com.android.server.locksettings.LockSettingsInternal;
 import com.android.server.pm.UserManagerInternal;
 import com.android.server.policy.keyguard.KeyguardServiceDelegate;
 import com.android.server.statusbar.StatusBarManagerInternal;
@@ -6948,6 +6949,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     @Override
     public void lockNow(Bundle options) {
         mContext.enforceCallingOrSelfPermission(android.Manifest.permission.DEVICE_POWER, null);
+        final LockSettingsInternal lockSettings =
+                LocalServices.getService(LockSettingsInternal.class);
+        if (lockSettings != null) lockSettings.clearLoginVerification("lock now");
         mHandler.removeCallbacks(mScreenLockTimeout);
         if (options != null) {
             // In case multiple calls are made to lockNow, we don't wipe out the options

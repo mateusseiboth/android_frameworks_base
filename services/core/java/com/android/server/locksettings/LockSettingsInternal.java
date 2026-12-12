@@ -236,4 +236,10 @@ public abstract class LockSettingsInternal {
      * verification either way.
      */
     public abstract boolean finishLoginVerifiedSwitch(@UserIdInt int userId);
+
+    /**
+     * Ends any login screen verification: the keyguard was shown or a lock was asked for, so a
+     * SystemUI that starts again must not skip it.
+     */
+    public abstract void clearLoginVerification(String reason);
 }
