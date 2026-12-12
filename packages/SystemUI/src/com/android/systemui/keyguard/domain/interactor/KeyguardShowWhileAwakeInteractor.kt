@@ -17,9 +17,11 @@
 package com.android.systemui.keyguard.domain.interactor
 
 import android.annotation.SuppressLint
+import com.android.internal.widget.LockPatternUtils
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.keyguard.data.repository.BiometricSettingsRepository
+import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 import com.android.systemui.util.kotlin.sample
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +82,8 @@ constructor(
     biometricSettingsRepository: BiometricSettingsRepository,
     keyguardEnabledInteractor: KeyguardEnabledInteractor,
     keyguardServiceShowLockscreenInteractor: KeyguardServiceShowLockscreenInteractor,
+    private val lockPatternUtils: LockPatternUtils,
+    private val selectedUserInteractor: SelectedUserInteractor,
 ) {
 
     /** Emits whenever the current user is in lockdown mode. */
@@ -98,6 +102,10 @@ constructor(
             .filter { enabled -> enabled }
             .sample(keyguardEnabledInteractor.showKeyguardWhenReenabled)
             .filter { reshow -> reshow }
+            // The login screen keeps the keyguard disabled for the system user: switching from it
+            // re-enables the keyguard. When the login screen checked the user's credential for
+            // this switch, the user signed in and the keyguard stays down.
+            .filter { !lockPatternUtils.consumeLoginVerifiedSwitch(selectedUserInteractor.getSelectedUserId()) }
             .map { ShowWhileAwakeReason.KEYGUARD_REENABLED }
 
     /**

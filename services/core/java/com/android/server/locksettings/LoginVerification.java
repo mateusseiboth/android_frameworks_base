@@ -90,10 +90,20 @@ final class LoginVerification {
         }
     }
 
-    /** The keyguard asks to skip the bouncer of the switch to {@code userId}; true only once. */
+    /**
+     * The keyguard asks to skip the bouncer of the switch to {@code userId}. True for the armed
+     * switch, and again for the same switch until {@link #finish}: SystemUI's keyguard re-enable
+     * and its user switch callback both ask while one switch runs.
+     */
     boolean consume(@UserIdInt int userId) {
         synchronized (mLock) {
-            if (mState != State.ARMED || mUserId != userId) {
+            if (mUserId != userId) {
+                return false;
+            }
+            if (mState == State.SKIPPED) {
+                return true;
+            }
+            if (mState != State.ARMED) {
                 return false;
             }
             moveLocked(State.SKIPPED, userId, "keyguard skipped the bouncer");

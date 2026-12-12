@@ -16,9 +16,11 @@
 
 package com.android.systemui.keyguard.domain.interactor
 
+import com.android.internal.widget.lockPatternUtils
 import com.android.systemui.keyguard.data.repository.biometricSettingsRepository
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.testScope
+import com.android.systemui.user.domain.interactor.selectedUserInteractor
 
 val Kosmos.keyguardShowWhileAwakeInteractor by
     Kosmos.Fixture {
@@ -27,5 +29,7 @@ val Kosmos.keyguardShowWhileAwakeInteractor by
             biometricSettingsRepository = biometricSettingsRepository,
             keyguardEnabledInteractor = keyguardEnabledInteractor,
             keyguardServiceShowLockscreenInteractor = keyguardServiceShowLockscreenInteractor,
+            lockPatternUtils = lockPatternUtils,
+            selectedUserInteractor = selectedUserInteractor,
         )
     }
