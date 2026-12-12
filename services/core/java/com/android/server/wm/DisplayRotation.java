@@ -26,6 +26,7 @@ import static android.internal.perfetto.protos.Windowmanagerservice.DisplayRotat
 import static android.internal.perfetto.protos.Windowmanagerservice.DisplayRotationProto.ROTATION;
 import static android.internal.perfetto.protos.Windowmanagerservice.DisplayRotationProto.USER_ROTATION;
 import static android.view.Display.TYPE_EXTERNAL;
+import static android.view.Display.TYPE_INTERNAL;
 import static android.view.Display.TYPE_OVERLAY;
 import static android.view.Display.TYPE_VIRTUAL;
 import static android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_SEAMLESS;
@@ -450,8 +451,10 @@ public class DisplayRotation {
                 && mOrientationListener.canDetectOrientation();
         final boolean isPcWithoutSensor = mService.mIsPc && !hasSensor;
         // The display flag that keeps content from rotating is a phone and TV matter: a PC whose
-        // accelerometer feeds this display is a tablet or a convertible and rotates.
-        final boolean isPcWithSensor = mService.mIsPc && hasSensor;
+        // accelerometer feeds its built-in panel is a tablet or a convertible and rotates. A monitor
+        // made the default display (Use only the external display) does not turn with the PC.
+        final boolean isPcWithSensor = mService.mIsPc && hasSensor
+                && mDisplayContent.getDisplayInfo().type == TYPE_INTERNAL;
         mDefaultFixedToUserRotation =
                 (isCar || isTv || isPcWithoutSensor
                         || (!isPcWithSensor && !mDisplayContent.shouldRotateWithContent()))
