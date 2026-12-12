@@ -3326,6 +3326,12 @@
          away from them. -->
     <bool name="config_multiuserSkipKeyguardWhenSwitchingToUnlockedUsers">false</bool>
 
+    <!-- Headless system user mode only: package of the login screen app, a system app of the
+         system user. When it checks a user's credential and the switch from the login screen to
+         that user starts within seconds, that one switch skips the user's bouncer. Only a match of
+         the lock settings service's own check counts, and it is used once. Empty turns it off. -->
+    <string name="config_loginScreenPackage" translatable="false"></string>
+
      <!-- Whether the UserSwitchingDialog should use the system wallpaper as the background during
           the user switching animation. -->
     <bool name="config_useSystemWallpaperDuringUserSwitch">false</bool>

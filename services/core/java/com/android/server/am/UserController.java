@@ -2237,6 +2237,9 @@ class UserController implements Handler.Callback {
                     oldCurrentUserId, userStartMode, autoStopUserInSecs, finalUss, finalNeedStart,
                     callingUid, callingPid);
             if (foreground) {
+                // Before SystemUI hears of the switch: its keyguard may skip this one bouncer only
+                // when the login screen checked this user's credential right before.
+                mInjector.armLoginVerifiedSwitch(userId, oldCurrentUserId);
                 mHandler.post(() -> dispatchOnBeforeUserSwitching(userId, () ->
                         mHandler.post(continueStartUserInternal)));
             } else {
@@ -2272,13 +2275,17 @@ class UserController implements Handler.Callback {
             updateProfileRelatedCaches();
             mInjector.getWindowManager().prepareUserStart(userId);
             mInjector.reportCurWakefulnessUsageEvent();
+            // Ends the login screen's verification for this switch, whatever SystemUI did.
+            final boolean isLoginVerified = mInjector.finishLoginVerifiedSwitch(userId);
             // Once the internal notion of the active user has switched, we lock the device
             // with the option to show the user switcher on the keyguard.
             if (userSwitchUiEnabled) {
                 mInjector.getWindowManager().setSwitchingUser(true);
                 // Only lock if the user has a secure keyguard PIN/Pattern/Pwd
                 if (mInjector.getKeyguardManager().isDeviceSecure(userId)) {
-                    if (skipKeyguardWhenSwitchingToUnlockedUsers
+                    if (isLoginVerified) {
+                        Slogf.i(TAG, "Skipping keyguard: the login screen checked the credential");
+                    } else if (skipKeyguardWhenSwitchingToUnlockedUsers
                             && mInjector.isCeStorageUnlocked(userId)
                             && mLockPatternUtils.isTrustAllowedForUser(userId)) {
                         Slogf.i(TAG, "Skipping keyguard due to "
@@ -4838,6 +4845,18 @@ class UserController implements Handler.Callback {
 
         boolean isCeStorageUnlocked(@UserIdInt int userId) {
             return StorageManager.isCeStorageUnlocked(userId);
+        }
+
+        void armLoginVerifiedSwitch(@UserIdInt int userId, @UserIdInt int fromUserId) {
+            final LockSettingsInternal lockSettings = getLockSettingsInternal();
+            if (lockSettings != null) {
+                lockSettings.armLoginVerifiedSwitch(userId, fromUserId);
+            }
+        }
+
+        boolean finishLoginVerifiedSwitch(@UserIdInt int userId) {
+            final LockSettingsInternal lockSettings = getLockSettingsInternal();
+            return lockSettings != null && lockSettings.finishLoginVerifiedSwitch(userId);
         }
 
         protected void setLastUserUnlockingUptime(long now) {

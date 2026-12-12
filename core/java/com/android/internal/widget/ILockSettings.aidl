@@ -115,4 +115,5 @@ interface ILockSettings {
     void unlockUserKeyIfUnsecured(int userId);
     boolean writeRepairModeCredential(int userId);
     byte getLockPatternSize(int userId);
+    boolean consumeLoginVerifiedSwitch(int userId);
 }

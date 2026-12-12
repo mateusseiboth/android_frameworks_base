@@ -270,6 +270,19 @@ public class LockPatternUtils {
         }
     }
 
+    /**
+     * For SystemUI's keyguard only: whether the user switch to {@code userId} in progress may skip
+     * the bouncer, because the login screen of a headless system user device checked that user's
+     * credential right before it. Returns true at most once per such switch.
+     */
+    public boolean consumeLoginVerifiedSwitch(int userId) {
+        try {
+            return getLockSettings().consumeLoginVerifiedSwitch(userId);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
     @UnsupportedAppUsage
     public DevicePolicyManager getDevicePolicyManager() {
         if (mDevicePolicyManager == null) {

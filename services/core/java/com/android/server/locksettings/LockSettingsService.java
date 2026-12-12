@@ -38,6 +38,7 @@ import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_UNKNO
 import static com.android.internal.widget.LockPatternUtils.CURRENT_LSKF_BASED_PROTECTOR_ID_KEY;
 import static com.android.internal.widget.LockPatternUtils.PIN_LENGTH_UNAVAILABLE;
 import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.PRIMARY_AUTH_REQUIRED_FOR_SECURE_LOCK_DEVICE;
+import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_AUTH_NOT_REQUIRED;
 import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_AUTH_REQUIRED_AFTER_LOCKOUT;
 import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_AUTH_REQUIRED_FOR_UNATTENDED_UPDATE;
 import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_BIOMETRIC_AUTH_REQUIRED_FOR_SECURE_LOCK_DEVICE;
@@ -285,6 +286,13 @@ public class LockSettingsService extends ILockSettings.Stub {
     private final LongSparseArray<byte[]> mGatekeeperPasswords;
     private final SoftwareRateLimiter mSoftwareRateLimiter;
 
+    /** The login screen's credential check that lets the next switch skip one bouncer. */
+    private final LoginVerification mLoginVerification = new LoginVerification();
+    /** App id of config_loginScreenPackage, the only caller whose check counts; resolved at boot. */
+    private volatile int mLoginScreenAppId = Process.INVALID_UID;
+    /** App id of SystemUI, the only caller that consumes a login verification; resolved at boot. */
+    private volatile int mSystemUiAppId = Process.INVALID_UID;
+
     private final NotificationManager mNotificationManager;
     protected final UserManager mUserManager;
     private final IStorageManager mStorageManager;
@@ -394,6 +402,7 @@ public class LockSettingsService extends ILockSettings.Stub {
         if (phase == SystemService.PHASE_ACTIVITY_MANAGER_READY) {
             migrateOldDataAfterSystemReady();
             deleteRepairModePersistentDataIfNeeded();
+            setUpLoginVerification();
         } else if (phase == SystemService.PHASE_BOOT_COMPLETED) {
             mHandler.post(() -> {
                 // In the case of an upgrade, PHASE_BOOT_COMPLETED means that a rollback to the old
@@ -402,6 +411,83 @@ public class LockSettingsService extends ILockSettings.Stub {
 
                 loadEscrowData();
             });
+        }
+    }
+
+    /**
+     * Login verification (see {@link LoginVerification}) only runs on a headless system user
+     * device whose product names its login screen app. Both trusted callers are resolved once
+     * here, as system apps of the system user, never from the identity of a caller.
+     */
+    private void setUpLoginVerification() {
+        final String loginScreen = mContext.getString(
+                com.android.internal.R.string.config_loginScreenPackage);
+        if (!UserManager.isHeadlessSystemUserMode() || TextUtils.isEmpty(loginScreen)) {
+            return;
+        }
+        mLoginScreenAppId = readSystemAppId(loginScreen);
+        mSystemUiAppId = readSystemAppId(
+                mContext.getString(com.android.internal.R.string.config_systemUi));
+        if (mLoginScreenAppId == Process.INVALID_UID || mSystemUiAppId == Process.INVALID_UID) {
+            mLoginScreenAppId = Process.INVALID_UID;
+            return;
+        }
+        mContext.registerReceiver(new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                mLoginVerification.clear("screen off");
+            }
+        }, new IntentFilter(Intent.ACTION_SCREEN_OFF), null, mHandler);
+        final LockPatternUtils.StrongAuthTracker tracker =
+                new LockPatternUtils.StrongAuthTracker(mContext, mHandler.getLooper()) {
+                    @Override
+                    public void onStrongAuthRequiredChanged(int userId) {
+                        if (getStrongAuthForUser(userId) != STRONG_AUTH_NOT_REQUIRED) {
+                            mLoginVerification.clear("strong auth required for user " + userId);
+                        }
+                    }
+                };
+        mStrongAuth.registerStrongAuthTracker(tracker.getStub());
+    }
+
+    private int readSystemAppId(String packageName) {
+        try {
+            return UserHandle.getAppId(mContext.getPackageManager().getPackageUidAsUser(
+                    packageName, PackageManager.MATCH_SYSTEM_ONLY, UserHandle.USER_SYSTEM));
+        } catch (PackageManager.NameNotFoundException e) {
+            Slog.w(TAG, "Login verification is off: no system app " + packageName);
+            return Process.INVALID_UID;
+        }
+    }
+
+    /** Whether {@code callingUid} is the login screen app running as the system user. */
+    private boolean isLoginScreenCaller(int callingUid) {
+        return mLoginScreenAppId != Process.INVALID_UID
+                && UserHandle.getAppId(callingUid) == mLoginScreenAppId
+                && UserHandle.getUserId(callingUid) == UserHandle.USER_SYSTEM;
+    }
+
+    /** Whether {@code userId} is a person the login screen signs in: a full user, not user 0. */
+    private boolean isLoginTarget(int userId) {
+        if (userId == UserHandle.USER_SYSTEM || isSpecialUserId(userId)) {
+            return false;
+        }
+        final UserInfo info = mUserManager.getUserInfo(userId);
+        return info != null && info.isFull() && !info.isProfile();
+    }
+
+    /**
+     * Records a match of the login screen's own check for {@code userId}; a check that did not
+     * match ends any pending verification.
+     */
+    private void noteLoginVerification(VerifyCredentialResponse response, int userId,
+            int callingUid) {
+        if (!response.isMatched()) {
+            mLoginVerification.clear("credential check did not match for user " + userId);
+            return;
+        }
+        if (isLoginScreenCaller(callingUid) && isLoginTarget(userId)) {
+            mLoginVerification.onVerified(userId);
         }
     }
 
@@ -901,6 +987,7 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     private void onUserStopped(int userId) {
+        mLoginVerification.clearFor(userId, "user stopped");
         hideEncryptionNotification(new UserHandle(userId));
         // Don't perform any locking actions (e.g. locking CE storage) here, since the user is not
         // necessarily being locked. These actions happen in lockUser() instead.
@@ -1996,6 +2083,25 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     /**
+     * SystemUI's keyguard asks whether to skip the bouncer of the switch to {@code userId}
+     * because the login screen checked that user's credential: true once, for the switch
+     * UserController armed. Only SystemUI, running as the system user, may ask; always false
+     * when the product has no login screen app.
+     */
+    @Override
+    public boolean consumeLoginVerifiedSwitch(int userId) {
+        final int callingUid = Binder.getCallingUid();
+        if (mLoginScreenAppId == Process.INVALID_UID) {
+            return false;
+        }
+        if (UserHandle.getAppId(callingUid) != mSystemUiAppId
+                || UserHandle.getUserId(callingUid) != UserHandle.USER_SYSTEM) {
+            throw new SecurityException("Only SystemUI may consume a login verification");
+        }
+        return mLoginVerification.consume(userId);
+    }
+
+    /**
      * Send credentials for user {@code userId} to {@link RecoverableKeyStoreManager} during an
      * unlock operation.
      */
@@ -2162,6 +2268,7 @@ public class LockSettingsService extends ILockSettings.Stub {
             boolean isLockTiedToParent) {
         Objects.requireNonNull(credential);
         Objects.requireNonNull(savedCredential);
+        mLoginVerification.clearFor(userId, "credential changing");
         LockscreenCredential profilePassword = null;
         try {
             synchronized (mSpManager) {
@@ -2551,9 +2658,13 @@ public class LockSettingsService extends ILockSettings.Stub {
     public VerifyCredentialResponse checkCredential(LockscreenCredential credential, int userId,
             ICheckCredentialProgressCallback progressCallback) {
         checkReadPermission();
+        final int callingUid = Binder.getCallingUid();
         final long identity = Binder.clearCallingIdentity();
         try {
-            return doVerifyCredential(credential, userId, progressCallback, 0 /* flags */);
+            final VerifyCredentialResponse response =
+                    doVerifyCredential(credential, userId, progressCallback, 0 /* flags */);
+            noteLoginVerification(response, userId, callingUid);
+            return response;
         } finally {
             Binder.restoreCallingIdentity(identity);
             LockscreenCredential.zeroizeIfFromParcel(credential);
@@ -2570,9 +2681,13 @@ public class LockSettingsService extends ILockSettings.Stub {
                     "verifyCredential requires SET_AND_VERIFY_LOCKSCREEN_CREDENTIALS or "
                             + "ACCESS_KEYGUARD_SECURE_STORAGE");
         }
+        final int callingUid = Binder.getCallingUid();
         final long identity = Binder.clearCallingIdentity();
         try {
-            return doVerifyCredential(credential, userId, null /* progressCallback */, flags);
+            final VerifyCredentialResponse response =
+                    doVerifyCredential(credential, userId, null /* progressCallback */, flags);
+            noteLoginVerification(response, userId, callingUid);
+            return response;
         } finally {
             Binder.restoreCallingIdentity(identity);
             LockscreenCredential.zeroizeIfFromParcel(credential);
@@ -2900,6 +3015,7 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     private void removeUser(@UserIdInt int userId) {
+        mLoginVerification.clearFor(userId, "user removed");
         synchronized (mUserCreationAndRemovalLock) {
             // During early boot, don't actually remove the LSS state yet, but rather automatically
             // delay it to later.  We do this because deleting synthetic password protectors
@@ -2955,6 +3071,9 @@ public class LockSettingsService extends ILockSettings.Stub {
     @Override
     public void requireStrongAuth(int strongAuthReason, int userId) {
         checkWritePermission();
+        if (strongAuthReason != STRONG_AUTH_NOT_REQUIRED) {
+            mLoginVerification.clear("strong auth required for user " + userId);
+        }
         mStrongAuth.requireStrongAuth(strongAuthReason, userId);
     }
 
@@ -4208,6 +4327,16 @@ public class LockSettingsService extends ILockSettings.Stub {
         public void unregisterLockSettingsStateListener(
                 @NonNull LockSettingsStateListener listener) {
             mLockSettingsStateListeners.remove(listener);
+        }
+
+        @Override
+        public boolean armLoginVerifiedSwitch(@UserIdInt int userId, @UserIdInt int fromUserId) {
+            return mLoginVerification.arm(userId, fromUserId);
+        }
+
+        @Override
+        public boolean finishLoginVerifiedSwitch(@UserIdInt int userId) {
+            return mLoginVerification.finish(userId);
         }
     }
 

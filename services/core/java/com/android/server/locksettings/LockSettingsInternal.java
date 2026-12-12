@@ -222,4 +222,18 @@ public abstract class LockSettingsInternal {
      * @param listener The listener to be unregistered
      */
     public abstract void unregisterLockSettingsStateListener(LockSettingsStateListener listener);
+
+    /**
+     * A foreground user switch from {@code fromUserId} to {@code userId} starts. Returns whether
+     * the login screen checked {@code userId}'s credential right before it; only then may the
+     * keyguard skip this switch's bouncer, once.
+     */
+    public abstract boolean armLoginVerifiedSwitch(@UserIdInt int userId, @UserIdInt int fromUserId);
+
+    /**
+     * The switch to {@code userId} decides whether to lock: returns true only when the keyguard
+     * skipped this switch's bouncer for a credential the login screen checked. Ends the
+     * verification either way.
+     */
+    public abstract boolean finishLoginVerifiedSwitch(@UserIdInt int userId);
 }

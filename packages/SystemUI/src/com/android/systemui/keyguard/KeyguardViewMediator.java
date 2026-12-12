@@ -494,6 +494,12 @@ public class KeyguardViewMediator implements CoreStartable,
 
     private final Object mDismissToken = new Object();
 
+    /**
+     * The user of the switch in progress whose bouncer is skipped because the login screen checked
+     * that user's credential right before; USER_NULL otherwise.
+     */
+    private int mLoginVerifiedSwitchUser = UserHandle.USER_NULL;
+
     // last known state of the cellular connection
     private final String mPhoneState = TelephonyManager.EXTRA_STATE_IDLE;
 
@@ -696,6 +702,7 @@ public class KeyguardViewMediator implements CoreStartable,
     void handleBeforeUserSwitching(int userId, Runnable resultCallback) {
         Log.d(TAG, String.format("onBeforeUserSwitching %d", userId));
         synchronized (KeyguardViewMediator.this) {
+            mLoginVerifiedSwitchUser = UserHandle.USER_NULL;
             mHandler.removeCallbacksAndMessages(mDismissToken);
             mHandler.removeMessages(START_KEYGUARD_EXIT_ANIM);
             mHandler.removeMessages(DISMISS);
@@ -708,7 +715,13 @@ public class KeyguardViewMediator implements CoreStartable,
             mKeyguardStateController.notifyKeyguardGoingAway(false);
             mUpdateMonitor.setKeyguardGoingAway(false);
             if (mLockPatternUtils.isSecure(userId) && !mShowing) {
-                if (android.multiuser.Flags.credentialCapture()
+                if (mLockPatternUtils.consumeLoginVerifiedSwitch(userId)) {
+                    // The login screen checked this user's credential in the lock settings
+                    // service right before this switch: report it as a bouncer unlock would.
+                    Log.d(TAG, "Skipping keyguard: the login screen checked the credential");
+                    mLoginVerifiedSwitchUser = userId;
+                    mLockPatternUtils.reportSuccessfulPasswordAttempt(userId);
+                } else if (android.multiuser.Flags.credentialCapture()
                         && mContext.getResources().getBoolean(com.android.internal.R.bool
                             .config_multiuserSkipKeyguardWhenSwitchingToUnlockedUsers)
                         && StorageManager.isCeStorageUnlocked(userId)
@@ -732,6 +745,8 @@ public class KeyguardViewMediator implements CoreStartable,
         synchronized (KeyguardViewMediator.this) {
             if(!mLockPatternUtils.isSecure(userId)) {
                 dismiss(null, null);
+                resultCallback.run();
+            } else if (userId == mLoginVerifiedSwitchUser) {
                 resultCallback.run();
             } else if(transitionToBouncerWhileSwitchingUsersFlagEnabled()){
                 // Calling dismiss on a secure user will show the bouncer.
@@ -775,7 +790,12 @@ public class KeyguardViewMediator implements CoreStartable,
     @VisibleForTesting
     void handleUserSwitchComplete(int userId) {
         Log.d(TAG, String.format("onUserSwitchComplete %d", userId));
-        if (!transitionToBouncerWhileSwitchingUsersFlagEnabled()) {
+        if (userId == mLoginVerifiedSwitchUser) {
+            // As after a bouncer unlock: the user is present, which clears the strong auth the
+            // credential check satisfied and lets trust agents and biometrics run.
+            mLoginVerifiedSwitchUser = UserHandle.USER_NULL;
+            sendUserPresentBroadcast();
+        } else if (!transitionToBouncerWhileSwitchingUsersFlagEnabled()) {
             // Calling dismiss on a secure user will show the bouncer
             if (mLockPatternUtils.isSecure(userId)) {
                 // We are calling dismiss with a delay as there are race conditions in some
