@@ -443,7 +443,7 @@ public class LockSettingsService extends ILockSettings.Stub {
                     @Override
                     public void onStrongAuthRequiredChanged(int userId) {
                         if (getStrongAuthForUser(userId) != STRONG_AUTH_NOT_REQUIRED) {
-                            mLoginVerification.clear("strong auth required for user " + userId);
+                            mLoginVerification.clearFor(userId, "strong auth required");
                         }
                     }
                 };
@@ -3071,8 +3071,10 @@ public class LockSettingsService extends ILockSettings.Stub {
     @Override
     public void requireStrongAuth(int strongAuthReason, int userId) {
         checkWritePermission();
-        if (strongAuthReason != STRONG_AUTH_NOT_REQUIRED) {
-            mLoginVerification.clear("strong auth required for user " + userId);
+        if (strongAuthReason != STRONG_AUTH_NOT_REQUIRED && userId == UserHandle.USER_ALL) {
+            mLoginVerification.clear("strong auth required for all users");
+        } else if (strongAuthReason != STRONG_AUTH_NOT_REQUIRED) {
+            mLoginVerification.clearFor(userId, "strong auth required");
         }
         mStrongAuth.requireStrongAuth(strongAuthReason, userId);
     }
