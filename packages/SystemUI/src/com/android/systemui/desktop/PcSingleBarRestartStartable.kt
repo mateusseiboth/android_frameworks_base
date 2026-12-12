@@ -40,8 +40,10 @@ import javax.inject.Inject
  * The status bar window and the shade are built once for the layout in use. When the user changes
  * the single bar setting, its classic layout, the auto hide or the dock, SystemUI ends its process and the system starts it again with the new
  * layout. The same when another user, with another value, takes the screen: SystemUI starts on the
- * login screen (headless system user), before the person whose setting counts signs in. After the
- * restart it starts with that person's value, so it does not loop.
+ * login screen (headless system user), before the person whose setting counts signs in. That
+ * restart happens when the switch starts, still on the login screen (before-switching callback), so
+ * the new process sees the same switch as the old one would have. After the restart it starts with
+ * that person's value, so it does not loop.
  *
  * The system font (Settings.Global pc_system_font, written by Settings > Display > Font) restarts
  * it too: a process reads the font map once, when it starts.
@@ -94,6 +96,20 @@ constructor(
         // UserTracker keeps its callbacks weakly: this one lives in a field.
         userCallback =
             object : UserTracker.Callback {
+                /**
+                 * Before the switch decides anything; the layout read is [newUser]'s. From the
+                 * login screen the restart has to happen now, while user 0's keyguard is still
+                 * disabled: the new process takes the keyguard's state (disabled) from the system,
+                 * and the login verification (LoginVerification in system_server) still counts
+                 * for this switch. Restarting after it (onUserChanged) showed a second keyguard.
+                 * The switch is not told to go on: it waits for this process to end, or its own
+                 * timeout, and goes on with the new process.
+                 */
+                override fun onBeforeUserSwitching(newUser: Int, resultCallback: Runnable) {
+                    if (layout(newUser) == startedWith) return resultCallback.run()
+                    restart()
+                }
+
                 override fun onUserChanged(newUser: Int, userContext: Context) {
                     if (layout() == startedWith) return
                     restart()
@@ -106,13 +122,13 @@ constructor(
      * The options that shape the bar's window: the single bar, its classic layout, auto hide, the
      * dock and the taskbar's size (the shell's maximize bounds follow the taskbar's height).
      */
-    private fun layout() =
+    private fun layout(user: Int = UserHandle.USER_CURRENT) =
         listOf(
-            PcSingleBar.isEnabled(context),
-            PcBarSettings.isClassicBar(context),
-            PcBarSettings.isAutoHide(context),
-            PcBarSettings.isDock(context),
-            PcBarSettings.readTaskbarSize(context),
+            PcSingleBar.isEnabled(context, user),
+            PcBarSettings.isClassicBar(context, user),
+            PcBarSettings.isAutoHide(context, user),
+            PcBarSettings.isDock(context, user),
+            PcBarSettings.readTaskbarSize(context, user),
         )
 
     private fun systemFont(): String? =

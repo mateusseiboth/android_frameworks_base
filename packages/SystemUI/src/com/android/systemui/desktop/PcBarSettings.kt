@@ -80,13 +80,9 @@ object PcBarSettings {
     private val TASKBAR_SCALES = mapOf(0 to 1f, 1 to 1.25f, 2 to 1.5f)
 
     @JvmStatic
-    fun readTaskbarSize(context: Context): Int =
-        Settings.Secure.getIntForUser(
-            context.contentResolver,
-            TASKBAR_SIZE,
-            0,
-            UserHandle.USER_CURRENT,
-        )
+    @JvmOverloads
+    fun readTaskbarSize(context: Context, user: Int = UserHandle.USER_CURRENT): Int =
+        Settings.Secure.getIntForUser(context.contentResolver, TASKBAR_SIZE, 0, user)
 
     @JvmStatic
     fun taskbarScale(context: Context): Float = TASKBAR_SCALES[readTaskbarSize(context)] ?: 1f
@@ -154,13 +150,12 @@ object PcBarSettings {
         )
     }
 
-    private fun read(context: Context, name: String, default: Int): Boolean =
-        Settings.Secure.getIntForUser(
-            context.contentResolver,
-            name,
-            default,
-            UserHandle.USER_CURRENT,
-        ) != 0
+    private fun read(
+        context: Context,
+        name: String,
+        default: Int,
+        user: Int = UserHandle.USER_CURRENT,
+    ): Boolean = Settings.Secure.getIntForUser(context.contentResolver, name, default, user) != 0
 
     @JvmStatic fun isMediaChipEnabled(context: Context): Boolean = read(context, MEDIA_CHIP, 1)
 
@@ -174,11 +169,16 @@ object PcBarSettings {
     fun clockBeforeStatus(context: Context): Flow<Boolean> =
         observe(context, CLOCK_BEFORE_STATUS) { isClockBeforeStatus(context) }
 
-    @JvmStatic fun isAutoHide(context: Context): Boolean = read(context, AUTO_HIDE, 0)
+    @JvmStatic
+    @JvmOverloads
+    fun isAutoHide(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        read(context, AUTO_HIDE, 0, user)
 
     /** The dock, where the layout uses it: not the classic one. */
     @JvmStatic
-    fun isDock(context: Context): Boolean = read(context, DOCK, 0) && !isClassicBar(context)
+    @JvmOverloads
+    fun isDock(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        read(context, DOCK, 0, user) && !isClassicBar(context, user)
 
     @JvmStatic
     fun readDockStatusEndPx(context: Context, displayId: Int): Int =
@@ -243,8 +243,9 @@ object PcBarSettings {
 
     /** The classic layout is part of the single bar: without it the option does nothing. */
     @JvmStatic
-    fun isClassicBar(context: Context): Boolean =
-        PcSingleBar.isEnabled(context) && read(context, CLASSIC_BAR, 0)
+    @JvmOverloads
+    fun isClassicBar(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        PcSingleBar.isEnabled(context, user) && read(context, CLASSIC_BAR, 0, user)
 
     /**
      * Transparency and blur of a PC's bars and panels (Settings > System > Taskbar): translucent

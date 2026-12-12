@@ -39,13 +39,9 @@ object PcSingleBar {
     const val SETTING = "pc_single_bar"
 
     @JvmStatic
-    fun isEnabled(context: Context): Boolean =
-        Settings.Secure.getIntForUser(
-            context.contentResolver,
-            SETTING,
-            0,
-            UserHandle.USER_CURRENT,
-        ) != 0
+    @JvmOverloads
+    fun isEnabled(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        Settings.Secure.getIntForUser(context.contentResolver, SETTING, 0, user) != 0
 
     /**
      * Whether this is a PC (android.hardware.type.pc), whatever the bar layout. Not the screen
