@@ -215,9 +215,13 @@ object PcBarSettings {
             barHeightDp(context) * taskbarScale(context) * context.resources.displayMetrics.density
         )
 
-    /** The single bar and the docks float 10 dp above the screen's bottom edge. */
+    /**
+     * The single bar and the docks float 6 dp above the screen's bottom edge, as the launcher's
+     * PcBarMode.bottomGapDp has it. The status window sits on that bar: with another gap it sits
+     * off the bar's vertical center.
+     */
     @JvmStatic
-    fun bottomGapDp(context: Context): Int = if (isFloating(context)) 10 else 0
+    fun bottomGapDp(context: Context): Int = if (isFloating(context)) 6 else 0
 
     private fun isFloating(context: Context): Boolean =
         !isClassicBar(context) && (PcSingleBar.isEnabled(context) || isDock(context))
