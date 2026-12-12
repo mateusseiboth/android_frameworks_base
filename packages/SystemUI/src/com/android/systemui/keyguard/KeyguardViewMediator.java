@@ -1910,7 +1910,15 @@ public class KeyguardViewMediator implements CoreStartable,
         synchronized (this) {
             if (DEBUG) Log.d(TAG, "onSystemReady");
             mSystemReady = true;
-            doKeyguardLocked(null);
+            final int userId = mSelectedUserInteractor.getSelectedUserId();
+            if (mLockPatternUtils.isSecure(userId)
+                    && mLockPatternUtils.consumeLoginVerifiedSwitch(userId)) {
+                // SystemUI started again during or right after a switch from the login screen (a
+                // bar layout restart): the login screen checked this user's credential just now.
+                Log.d(TAG, "Skipping keyguard at start: the login screen checked the credential");
+            } else {
+                doKeyguardLocked(null);
+            }
             mUpdateMonitor.registerCallback(mUpdateCallback);
             adjustStatusBarLocked();
             mDreamOverlayStateController.addCallback(mDreamOverlayStateCallback);

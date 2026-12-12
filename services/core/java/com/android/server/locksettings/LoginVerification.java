@@ -37,19 +37,26 @@ import com.android.internal.annotations.GuardedBy;
  *   <li>{@link #consume}: the keyguard of SystemUI skips the bouncer of that switch. It may ask
  *       more than once during the switch (keyguard re-enable and user switch callback); every
  *       answer is for that switch only.
- *   <li>{@link #finish}: UserController makes its own lock decision for that switch, and the slot
- *       is emptied whatever it held.
+ *   <li>{@link #finish}: UserController makes its own lock decision for that switch. A skipped
+ *       switch leaves the slot DONE: a SystemUI that starts again right after the switch (a bar
+ *       layout restart) still gets the same answer for that user until {@link #WINDOW_MS} after
+ *       the check. Any other outcome empties the slot.
  * </ol>
+ * Screen off, a strong auth requirement, a credential change, a stopped or removed user and any
+ * other user switch empty the slot at once.
  * Nothing outside system_server can create, extend or re-arm the slot.
  */
 final class LoginVerification {
 
     private static final String TAG = "LoginVerification";
 
-    /** How long a checked credential waits for the switch to its user. */
-    static final long WINDOW_MS = 10_000;
+    /**
+     * How long a checked credential counts, from the check: for the switch to start, and for a
+     * SystemUI restarted during or right after that switch to skip its keyguard.
+     */
+    static final long WINDOW_MS = 40_000;
 
-    private enum State { NONE, VERIFIED, ARMED, SKIPPED }
+    private enum State { NONE, VERIFIED, ARMED, SKIPPED, DONE }
 
     private final Object mLock = new Object();
 
@@ -96,14 +103,19 @@ final class LoginVerification {
     /**
      * The keyguard asks to skip the bouncer of the switch to {@code userId}. True for the armed
      * switch, and again for the same switch until {@link #finish}: SystemUI's keyguard re-enable
-     * and its user switch callback both ask while one switch runs.
+     * and its user switch callback both ask while one switch runs. Once the switch is done, a
+     * SystemUI that started again still gets true until {@link #WINDOW_MS} after the check.
      */
     boolean consume(@UserIdInt int userId) {
         synchronized (mLock) {
             if (mUserId != userId) {
                 return false;
             }
-            if (mState == State.SKIPPED) {
+            if (SystemClock.elapsedRealtime() - mVerifiedAt > WINDOW_MS) {
+                clearLocked("verification expired");
+                return false;
+            }
+            if (mState == State.SKIPPED || mState == State.DONE) {
                 return true;
             }
             if (mState != State.ARMED) {
@@ -116,12 +128,17 @@ final class LoginVerification {
 
     /**
      * UserController decides whether to lock for the switch to {@code userId}: true only when the
-     * keyguard skipped this switch's bouncer. The slot is always empty afterwards.
+     * keyguard skipped this switch's bouncer. Then the slot is DONE for that user until
+     * {@link #WINDOW_MS} after the check; otherwise it is empty.
      */
     boolean finish(@UserIdInt int userId) {
         synchronized (mLock) {
             final boolean isSkipped = mState == State.SKIPPED && mUserId == userId;
-            clearLocked(isSkipped ? "switch done without the bouncer" : "switch done");
+            if (isSkipped) {
+                moveLocked(State.DONE, userId, "switch done without the bouncer");
+            } else {
+                clearLocked("switch done");
+            }
             return isSkipped;
         }
     }
