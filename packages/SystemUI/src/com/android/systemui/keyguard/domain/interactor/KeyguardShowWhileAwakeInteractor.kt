@@ -105,7 +105,11 @@ constructor(
             // The login screen keeps the keyguard disabled for the system user: switching from it
             // re-enables the keyguard. When the login screen checked the user's credential for
             // this switch, the user signed in and the keyguard stays down.
-            .filter { !lockPatternUtils.consumeLoginVerifiedSwitch(selectedUserInteractor.getSelectedUserId()) }
+            .filter {
+                !lockPatternUtils.consumeLoginVerifiedSwitch(
+                    selectedUserInteractor.getSelectedUserId()
+                )
+            }
             .map { ShowWhileAwakeReason.KEYGUARD_REENABLED }
 
     /**

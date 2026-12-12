@@ -24,8 +24,9 @@ import android.util.Slog;
 import com.android.internal.annotations.GuardedBy;
 
 /**
- * One-shot proof that the login screen of a headless system user device checked a user's
- * credential right before switching to that user, so that user's keyguard does not ask again.
+ * Proof, good for a single user switch, that the login screen of a headless system user device
+ * checked a user's credential right before switching to that user, so that user's keyguard does
+ * not ask again.
  *
  * <p>The slot only moves forward, one step per owner, and anything unexpected empties it:
  * <ol>
@@ -33,7 +34,9 @@ import com.android.internal.annotations.GuardedBy;
  *       the user, asked by the login screen app ({@code config_loginScreenPackage}).
  *   <li>{@link #arm}: the user switch from the login screen to exactly that user starts within
  *       {@link #WINDOW_MS} (UserController, inside system_server).
- *   <li>{@link #consume}: the keyguard of SystemUI skips the bouncer of that switch, once.
+ *   <li>{@link #consume}: the keyguard of SystemUI skips the bouncer of that switch. It may ask
+ *       more than once during the switch (keyguard re-enable and user switch callback); every
+ *       answer is for that switch only.
  *   <li>{@link #finish}: UserController makes its own lock decision for that switch, and the slot
  *       is emptied whatever it held.
  * </ol>
