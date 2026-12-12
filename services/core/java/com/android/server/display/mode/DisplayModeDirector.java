@@ -1362,6 +1362,9 @@ public class DisplayModeDirector {
      */
     public final class AppRequestObserver {
         private final boolean mEnableSizeVote;
+        // Per display, the mode id of the last app request turned into a render rate. Only used
+        // to log each downgrade once.
+        private final SparseIntArray mDowngradedModeIds = new SparseIntArray();
 
 
         AppRequestObserver(DisplayManagerFlags flags) {
@@ -1378,14 +1381,27 @@ public class DisplayModeDirector {
                 float requestedMinRefreshRateRange, float requestedMaxRefreshRateRange) {
             Display.Mode requestedMode;
             boolean isExternalDisplay;
+            boolean isNonSeamless;
             synchronized (mLock) {
                 requestedMode = findModeLocked(displayId, modeId, requestedRefreshRate);
                 isExternalDisplay = isExternalDisplayLocked(displayId);
+                isNonSeamless = isNonSeamlessSwitchLocked(displayId, requestedMode);
             }
 
             Vote frameRateVote = getFrameRateVote(
                     requestedMinRefreshRateRange, requestedMaxRefreshRateRange);
             Vote baseModeRefreshRateVote = getBaseModeVote(requestedMode, requestedRefreshRate);
+            if (isNonSeamless) {
+                // The panel keeps its mode: the app only gets the rate as a render frame rate.
+                logDowngrade(displayId, requestedMode);
+                baseModeRefreshRateVote = null;
+                if (frameRateVote == null) {
+                    frameRateVote = Vote.forRenderFrameRates(requestedMode.getRefreshRate(),
+                            requestedMode.getRefreshRate());
+                }
+            } else {
+                mDowngradedModeIds.delete(displayId);
+            }
 
             mVotesStorage.updateVote(displayId, Vote.PRIORITY_APP_REQUEST_RENDER_FRAME_RATE_RANGE,
                     frameRateVote);
@@ -1405,6 +1421,40 @@ public class DisplayModeDirector {
                 mode = findAppModeByIdLocked(displayId, modeId);
             }
             return mode;
+        }
+
+        /**
+         * Whether switching to the app requested mode needs a modeset. Same size modes only list
+         * each other as alternative refresh rates when SurfaceFlinger puts them in the same config
+         * group, so a requested mode missing from the alternatives of the default mode is in a
+         * group that cannot be switched to seamlessly.
+         */
+        @GuardedBy("mLock")
+        private boolean isNonSeamlessSwitchLocked(int displayId, @Nullable Display.Mode mode) {
+            Display.Mode defaultMode = mDefaultModeByDisplay.get(displayId);
+            if (mode == null || defaultMode == null
+                    || (mode.getFlags() & Display.Mode.FLAG_ARR_RENDER_RATE) != 0
+                    || mode.getModeId() == defaultMode.getModeId()
+                    || mode.getPhysicalWidth() != defaultMode.getPhysicalWidth()
+                    || mode.getPhysicalHeight() != defaultMode.getPhysicalHeight()) {
+                return false;
+            }
+            for (float rate : defaultMode.getAlternativeRefreshRates()) {
+                if (Float.compare(rate, mode.getRefreshRate()) == 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void logDowngrade(int displayId, Display.Mode mode) {
+            if (mDowngradedModeIds.get(displayId, INVALID_MODE_ID) == mode.getModeId()) {
+                return;
+            }
+            mDowngradedModeIds.put(displayId, mode.getModeId());
+            Slog.i(TAG, "App request for mode " + mode.getModeId() + " ("
+                    + mode.getRefreshRate() + " Hz) downgraded to a render rate: switching"
+                    + " config groups needs a modeset");
         }
 
         private Vote getFrameRateVote(float minRefreshRate, float maxRefreshRate) {
