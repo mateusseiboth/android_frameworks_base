@@ -446,10 +446,15 @@ public class DisplayRotation {
                 PackageManager.FEATURE_LEANBACK);
         // A PC is fixed to the user's rotation, except one with an accelerometer (a tablet or a
         // convertible), where the Auto-rotate toggle has to start the orientation listener.
-        final boolean isPcWithoutSensor = mService.mIsPc
-                && (mOrientationListener == null || !mOrientationListener.canDetectOrientation());
+        final boolean hasSensor = mOrientationListener != null
+                && mOrientationListener.canDetectOrientation();
+        final boolean isPcWithoutSensor = mService.mIsPc && !hasSensor;
+        // The display flag that keeps content from rotating is a phone and TV matter: a PC whose
+        // accelerometer feeds this display is a tablet or a convertible and rotates.
+        final boolean isPcWithSensor = mService.mIsPc && hasSensor;
         mDefaultFixedToUserRotation =
-                (isCar || isTv || isPcWithoutSensor || !mDisplayContent.shouldRotateWithContent())
+                (isCar || isTv || isPcWithoutSensor
+                        || (!isPcWithSensor && !mDisplayContent.shouldRotateWithContent()))
                 // For debug purposes the next line turns this feature off with:
                 // $ adb shell setprop config.override_forced_orient true
                 // $ adb shell wm size reset
@@ -2156,7 +2161,11 @@ public class DisplayRotation {
         @Override
         public void run() {
             Slog.i(TAG, "Orientation sensor " + (mEnabled ? "on" : "off") + ", user rotation mode "
-                    + mUserRotationMode + ", app orientation " + mCurrentAppOrientation);
+                    + mUserRotationMode + ", app orientation " + mCurrentAppOrientation
+                    + ", fixed to user rotation " + isFixedToUserRotation()
+                    + " (default " + mDefaultFixedToUserRotation + ", set "
+                    + mFixedToUserRotation + "), auto-rotate supported " + mSupportAutoRotation
+                    + ", rotates with content " + mDisplayContent.shouldRotateWithContent());
             if (mEnabled) {
                 super.enable();
             } else {
