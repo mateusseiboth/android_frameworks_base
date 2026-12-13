@@ -676,9 +676,9 @@ class DesktopTasksController(
 
     /**
      * The fullscreen key (F11) on a desk window, as the Immersive button of its header (#240): a
-     * window in full immersive goes back to its bounds, an app hiding its bars fills the screen,
-     * and an app that keeps its bars (or a PC without full immersive) leaves the desk for
-     * fullscreen.
+     * window in full immersive goes back to its bounds, and any other window fills the screen
+     * while staying in its desk (the taskbar keeps it as running, its header stays reachable). Only
+     * a PC without full immersive leaves the desk for fullscreen.
      */
     private fun toggleDesktopTaskImmersive(
         task: RunningTaskInfo,
@@ -693,7 +693,7 @@ class DesktopTasksController(
             )
             return
         }
-        if (task.requestingImmersive && buildDesktopFullImmersivePolicy(context).canEnter()) {
+        if (buildDesktopFullImmersivePolicy(context).canEnter()) {
             snapController.removeTaskIfTiled(displayId, task.taskId)
             desktopImmersiveController.moveTaskToImmersive(task)
             return
@@ -6947,6 +6947,7 @@ class DesktopTasksController(
         val inImmersive = repository.isTaskInFullImmersiveState(taskInfo.taskId)
         val requestingImmersive = taskInfo.requestingImmersive
         enterImmersiveOnRequest(taskInfo, inImmersive, requestingImmersive)
+        desktopImmersiveController.updateBars()
         if (inImmersive && !taskInfo.isFreeform) {
             // The task left the desk while immersive (an app's own fullscreen request, #205). It has
             // no desktop bounds to restore, and moveTaskToNonImmersive requires a freeform task:
