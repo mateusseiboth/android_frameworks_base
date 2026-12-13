@@ -18,10 +18,13 @@ package com.android.wm.shell.desktopmode
 import android.animation.RectEvaluator
 import android.animation.ValueAnimator
 import android.app.ActivityManager.RunningTaskInfo
+import android.app.WindowConfiguration.ACTIVITY_TYPE_HOME
 import android.graphics.Rect
 import android.os.IBinder
 import android.view.SurfaceControl
 import android.view.WindowManager.TRANSIT_CHANGE
+import android.view.WindowManager.TRANSIT_FLAG_KEYGUARD_APPEARING
+import android.view.WindowManager.TRANSIT_FLAG_KEYGUARD_LOCKED
 import android.view.WindowManager.TRANSIT_TO_BACK
 import android.view.animation.DecelerateInterpolator
 import android.window.TransitionInfo
@@ -402,6 +405,7 @@ class DesktopImmersiveController(
                     taskId,
                     pendingTransition.direction,
                 )
+                updateBars(info)
                 return
             }
             logV(
@@ -453,6 +457,7 @@ class DesktopImmersiveController(
      */
     fun updateBars(info: TransitionInfo? = null) {
         val bars = immersiveBars ?: return
+        val isCoveredByTransition = info?.isHomeOrKeyguardTransition() ?: false
         val repository = desktopUserRepositories.current
         val displayIds =
             shellTaskOrganizer.getRunningTasks().map { it.displayId }.toSet() + bars.hiddenDisplays
@@ -470,8 +475,29 @@ class DesktopImmersiveController(
                     taskInfo != null &&
                         taskInfo.isVisible &&
                         !isLeaving &&
+                        !isCoveredByTransition &&
+                        !isRecentsRunning &&
                         !taskInfo.requestingImmersive,
             )
+        }
+    }
+
+    /** Whether Overview is on its way or on screen: the taskbar is needed there. */
+    private var isRecentsRunning = false
+
+    /** Called when the Overview transition starts or ends, to show or hide the bars again. */
+    fun onRecentsRunningChanged(isRunning: Boolean) {
+        if (isRecentsRunning == isRunning) return
+        isRecentsRunning = isRunning
+        updateBars()
+    }
+
+    /** Whether Home comes to the front or the keyguard locks or shows in this transition. */
+    private fun TransitionInfo.isHomeOrKeyguardTransition(): Boolean {
+        val keyguardFlags = TRANSIT_FLAG_KEYGUARD_APPEARING or TRANSIT_FLAG_KEYGUARD_LOCKED
+        if ((flags and keyguardFlags) != 0) return true
+        return changes.any { c ->
+            c.taskInfo?.activityType == ACTIVITY_TYPE_HOME && TransitionUtil.isOpeningType(c.mode)
         }
     }
 
@@ -497,6 +523,7 @@ class DesktopImmersiveController(
             logV("Pending exit transition %s for task#%s finished", transition, pendingTransition)
             pendingImmersiveTransitions.remove(pendingTransition)
         }
+        updateBars()
     }
 
     private fun getImmersiveTransition(transition: IBinder) =
