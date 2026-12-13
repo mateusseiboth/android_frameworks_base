@@ -2116,7 +2116,7 @@ public class LockSettingsService extends ILockSettings.Stub {
                 || UserHandle.getUserId(callingUid) != UserHandle.USER_SYSTEM) {
             throw new SecurityException("Only SystemUI may clear a login verification");
         }
-        mLoginVerification.clear("keyguard shown");
+        mLoginVerification.clearDone("keyguard shown");
     }
 
     /**
