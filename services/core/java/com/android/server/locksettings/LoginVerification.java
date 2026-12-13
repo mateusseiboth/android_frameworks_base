@@ -150,6 +150,20 @@ final class LoginVerification {
         }
     }
 
+    /**
+     * Empties the slot only when it is DONE: the keyguard really showed for a secure user after a
+     * switch from the login screen finished (a dream or timeout lock that never goes through
+     * PhoneWindowManager.lockNow). A slot still VERIFIED, ARMED or SKIPPED belongs to a switch in
+     * progress, which the restarted SystemUI has yet to consume or complete.
+     */
+    void clearDone(String reason) {
+        synchronized (mLock) {
+            if (mState == State.DONE) {
+                clearLocked(reason);
+            }
+        }
+    }
+
     /** Empties the slot when it belongs to {@code userId}. */
     void clearFor(@UserIdInt int userId, String reason) {
         synchronized (mLock) {
