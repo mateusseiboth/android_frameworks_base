@@ -105,6 +105,7 @@ import com.android.wm.shell.desktopmode.DesktopBackNavTransitionObserver;
 import com.android.wm.shell.desktopmode.DesktopDisplayEventHandler;
 import com.android.wm.shell.desktopmode.DesktopImeHandler;
 import com.android.wm.shell.desktopmode.DesktopFullImmersivePolicyFactory;
+import com.android.wm.shell.desktopmode.DesktopImmersiveBars;
 import com.android.wm.shell.desktopmode.DesktopImmersiveController;
 import com.android.wm.shell.desktopmode.DesktopInOrderTransitionObserver;
 import com.android.wm.shell.desktopmode.DesktopMinimizationTransitionHandler;
@@ -1091,6 +1092,7 @@ public abstract class WMShellModule {
             DisplayController displayController,
             ShellTaskOrganizer shellTaskOrganizer,
             ShellCommandHandler shellCommandHandler,
+            RootDisplayAreaOrganizer rootDisplayAreaOrganizer,
             DesktopState desktopState) {
         if (desktopState.canEnterDesktopModeOrShowAppHandle()) {
             return Optional.of(
@@ -1102,7 +1104,9 @@ public abstract class WMShellModule {
                             shellTaskOrganizer,
                             shellCommandHandler,
                             DesktopFullImmersivePolicyFactory.buildDesktopFullImmersivePolicy(
-                                    context)));
+                                    context),
+                            new DesktopImmersiveBars(shellTaskOrganizer,
+                                    rootDisplayAreaOrganizer)));
         }
         return Optional.empty();
     }
