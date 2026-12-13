@@ -72,6 +72,8 @@ constructor(
                 PcBarSettings.CLASSIC_BAR,
                 PcBarSettings.AUTO_HIDE,
                 PcBarSettings.DOCK,
+                PcBarSettings.FLOATING,
+                PcBarSettings.ATTACH_MAXIMIZED,
                 PcBarSettings.TASKBAR_SIZE,
             )
             .forEach {
@@ -120,7 +122,7 @@ constructor(
 
     /**
      * The options that shape the bar's window: the single bar, its classic layout, auto hide, the
-     * dock and the taskbar's size (the shell's maximize bounds follow the taskbar's height).
+     * dock, the floating bar and the taskbar's size (the shell's maximize bounds follow the taskbar's height).
      */
     private fun layout(user: Int = UserHandle.USER_CURRENT) =
         listOf(
@@ -128,6 +130,8 @@ constructor(
             PcBarSettings.isClassicBar(context, user),
             PcBarSettings.isAutoHide(context, user),
             PcBarSettings.isDock(context, user),
+            PcBarSettings.isFloatingEnabled(context, user),
+            PcBarSettings.isAttachMaximized(context, user),
             PcBarSettings.readTaskbarSize(context, user),
         )
 

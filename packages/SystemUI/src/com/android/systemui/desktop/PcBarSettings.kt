@@ -71,6 +71,31 @@ object PcBarSettings {
     const val DOCK = "pc_bar_dock"
 
     /**
+     * The single bar and the docks float 6 dp above the screen's edge, rounded. Off puts them on
+     * the edge with no gap. The classic layout and the two bars' edge to edge taskbar never float.
+     * On when unset.
+     */
+    const val FLOATING = "pc_bar_floating"
+
+    /**
+     * A floating bar sits on the edge, like an edge to edge bar, while the focused window of its
+     * display is maximized, and floats again when none is. Needs [FLOATING]. Off when unset.
+     */
+    const val ATTACH_MAXIMIZED = "pc_bar_attach_maximized"
+
+    /**
+     * Settings.System, written by the shell (PcBarAttachReporter): 1 while the focused window of
+     * the display is maximized. One per display, see [attachedKey]. Launcher3's PcBar keeps the same
+     * name: change both together.
+     */
+    const val ATTACHED = "pc_bar_attached"
+
+    /** The built-in display keeps the plain key; any other display's key ends with its id. */
+    @JvmStatic
+    fun attachedKey(displayId: Int): String =
+        if (displayId == Display.DEFAULT_DISPLAY) ATTACHED else "${ATTACHED}_$displayId"
+
+    /**
      * Size of the taskbar (Settings > System > Taskbar): 0 normal, 1 large (1.25x), 2 larger
      * (1.5x). The bar, its buttons and icons grow by [taskbarScale]. Launcher3's PcBarSize and the
      * shell's DisplayLayout keep the same table: change them together. Normal when unset.
@@ -174,6 +199,28 @@ object PcBarSettings {
     fun isAutoHide(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
         read(context, AUTO_HIDE, 0, user)
 
+    /** Whether the bar floats where the layout allows it ([FLOATING], on when unset). */
+    @JvmStatic
+    @JvmOverloads
+    fun isFloatingEnabled(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        read(context, FLOATING, 1, user)
+
+    /** Whether a floating bar attaches to the edge for a maximized window. */
+    @JvmStatic
+    @JvmOverloads
+    fun isAttachMaximized(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        read(context, ATTACH_MAXIMIZED, 0, user) && isFloating(context, user)
+
+    /** Whether the focused window of [displayId] is maximized now ([ATTACHED]). */
+    @JvmStatic
+    fun isAttached(context: Context, displayId: Int): Boolean =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            attachedKey(displayId),
+            0,
+            UserHandle.USER_CURRENT,
+        ) != 0
+
     /** The dock, where the layout uses it: not the classic one. */
     @JvmStatic
     @JvmOverloads
@@ -204,7 +251,7 @@ object PcBarSettings {
     fun barHeightDp(context: Context): Int =
         when {
             isClassicBar(context) -> 50
-            isFloating(context) -> 56
+            PcSingleBar.isEnabled(context) || isDock(context) -> 56
             else -> 52
         }
 
@@ -223,8 +270,13 @@ object PcBarSettings {
     @JvmStatic
     fun bottomGapDp(context: Context): Int = if (isFloating(context)) 6 else 0
 
-    private fun isFloating(context: Context): Boolean =
-        !isClassicBar(context) && (PcSingleBar.isEnabled(context) || isDock(context))
+    /** The bar floats: the single bar or a dock, with [FLOATING] on. */
+    @JvmStatic
+    @JvmOverloads
+    fun isFloating(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        !isClassicBar(context, user) &&
+            (PcSingleBar.isEnabled(context, user) || isDock(context, user)) &&
+            isFloatingEnabled(context, user)
 
     /**
      * The single bar (not docked): the status window keeps the bar's 10 dp inset and 8 dp padding

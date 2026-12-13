@@ -113,6 +113,10 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private int mNavWidthPx;
     // The floating single bar and its dock sit this far above the screen's bottom edge.
     private int mBottomGapPx;
+    // The floating bar's largest gap, and how far it floats now: 1 floating, 0 on the edge.
+    private int mMaxGapPx;
+    private float mFloatProgress = 1f;
+    private android.animation.ValueAnimator mFloatAnimator;
     // Whether the taskbar, which this window sits on in the single bar, is hidden.
     private boolean mTaskbarHidden;
     // Auto hide of the bars (Settings.Secure pc_bar_autohide). In the two bars layout this window
@@ -485,6 +489,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      */
     private void observeNavWidth() {
         mBottomGapPx = dpToPx(PcBarSettings.bottomGapDp(mContext));
+        mMaxGapPx = mBottomGapPx;
+        observeAttach();
         if (PcBarSettings.isDock(mContext)) {
             observeDockStatusEnd();
             return;
@@ -535,6 +541,56 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                     }
                 },
                 android.os.UserHandle.USER_ALL);
+    }
+
+    /**
+     * A floating bar sits on the edge while the focused window is maximized (the shell reports it,
+     * PcBarSettings.ATTACHED): the window follows the taskbar's own slide down and back, with the
+     * same length and curve (Launcher3's PcBar).
+     */
+    private void observeAttach() {
+        if (!PcBarSettings.isAttachMaximized(mContext)) {
+            return;
+        }
+        mFloatProgress = PcBarSettings.isAttached(mContext, mDisplayId) ? 0f : 1f;
+        applyFloatProgress(mFloatProgress);
+        mContext.getContentResolver().registerContentObserver(
+                android.provider.Settings.System.getUriFor(
+                        PcBarSettings.attachedKey(mDisplayId)),
+                false,
+                new android.database.ContentObserver(new android.os.Handler(
+                        android.os.Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        floatTo(PcBarSettings.isAttached(mContext, mDisplayId) ? 0f : 1f);
+                    }
+                },
+                android.os.UserHandle.USER_ALL);
+    }
+
+    private void floatTo(float target) {
+        if (mFloatAnimator != null) {
+            mFloatAnimator.cancel();
+        }
+        mFloatAnimator = android.animation.ValueAnimator.ofFloat(mFloatProgress, target);
+        mFloatAnimator.setDuration(220);
+        mFloatAnimator.setInterpolator(com.android.app.animation.Interpolators.EMPHASIZED);
+        mFloatAnimator.addUpdateListener(a -> applyFloatProgress((float) a.getAnimatedValue()));
+        mFloatAnimator.start();
+    }
+
+    private void applyFloatProgress(float progress) {
+        mFloatProgress = progress;
+        mBottomGapPx = Math.round(mMaxGapPx * progress);
+        if (mIsSingleBar && !PcBarSettings.isDock(mContext)
+                && !PcBarSettings.isClassicBar(mContext)) {
+            // The single bar's side inset (10 dp) closes with the gap: the 8 dp padding stays.
+            mNavWidthPx = dpToPx(PcBarSettings.SINGLE_BAR_STATUS_END_DP - 10)
+                    + Math.round(dpToPx(10) * progress);
+        }
+        if (mCurrentState != null) {
+            apply(mCurrentState);
+        }
     }
 
     private void applyNavOffset(State state) {
