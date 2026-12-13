@@ -461,6 +461,9 @@ class DesktopTasksController(
                         RecentsTransitionStateListener.stateToString(state),
                     )
                     recentsTransitionState = state
+                    desktopImmersiveController.onRecentsRunningChanged(
+                        RecentsTransitionStateListener.isRunning(state)
+                    )
                 }
             }
         )
@@ -6947,7 +6950,6 @@ class DesktopTasksController(
         val inImmersive = repository.isTaskInFullImmersiveState(taskInfo.taskId)
         val requestingImmersive = taskInfo.requestingImmersive
         enterImmersiveOnRequest(taskInfo, inImmersive, requestingImmersive)
-        desktopImmersiveController.updateBars()
         if (inImmersive && !taskInfo.isFreeform) {
             // The task left the desk while immersive (an app's own fullscreen request, #205). It has
             // no desktop bounds to restore, and moveTaskToNonImmersive requires a freeform task:
@@ -6960,6 +6962,7 @@ class DesktopTasksController(
             )
             repository.removeBoundsBeforeFullImmersive(taskInfo.taskId)
             screenFilledBy.remove(taskInfo.taskId)
+            desktopImmersiveController.updateBars()
             return
         }
         if (
@@ -6973,6 +6976,7 @@ class DesktopTasksController(
         ) {
             exitImmersiveOnAppRequest(taskInfo)
         }
+        desktopImmersiveController.updateBars()
     }
 
     /**
