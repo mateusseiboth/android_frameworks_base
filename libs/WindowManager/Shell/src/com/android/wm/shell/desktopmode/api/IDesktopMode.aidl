@@ -102,10 +102,6 @@ interface IDesktopMode {
                         in @nullable RemoteTransition remoteTransition,
                         in @nullable IMoveToDesktopCallback callback);
 
-    /** Move a task with given `taskId` to the desk `deskId`, and activate that desk */
-    void moveTaskToDesk(int taskId, int deskId, in DesktopModeTransitionSource transitionSource,
-                        in @nullable IMoveToDesktopCallback callback);
-
     /**
      * Removes the default desktop on the given display.
      * @deprecated with multi-desks, we should use `removeDesk()`.
@@ -118,4 +114,8 @@ interface IDesktopMode {
 
     /** Start a transition when launching an intent in desktop mode */
     void startLaunchIntentTransition(in PendingIntent pendingIntent, in Bundle options, in int displayId);
+
+    /** Move a task with given `taskId` to the desk `deskId`, and activate that desk */
+    void moveTaskToDesk(int taskId, int deskId, in DesktopModeTransitionSource transitionSource,
+                        in @nullable IMoveToDesktopCallback callback);
 }
