@@ -449,7 +449,7 @@ class DesktopImmersiveController(
 
     /**
      * Hides the status bar and the taskbar while the window of the display that the person took to
-     * full screen is on screen and its app keeps its bars, and shows them again otherwise. An app
+     * full screen is on screen, focused, and its app keeps its bars, and shows them again otherwise. An app
      * that asks to hide its bars hides them itself. The header comes back with the pointer at the
      * top edge and the taskbar with the pointer at the bottom edge, as for any immersive app.
      *
@@ -474,6 +474,9 @@ class DesktopImmersiveController(
                 shouldHide =
                     taskInfo != null &&
                         taskInfo.isVisible &&
+                        // Another window in front keeps this one visible, but the bars come back
+                        // with it until the full screen window is focused again.
+                        taskInfo.isFocused &&
                         !isLeaving &&
                         !isCoveredByTransition &&
                         !isRecentsRunning &&
