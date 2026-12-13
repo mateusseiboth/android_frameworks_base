@@ -3274,6 +3274,12 @@ public class KeyguardViewMediator implements CoreStartable,
             }
             if (DEBUG) Log.d(TAG, "handleShow");
 
+            if (!showUnlocked && mLockPatternUtils.isSecure(currentUser)) {
+                // The keyguard really shows (the system ignored above never gets here): a login
+                // screen verification still waiting must not let a SystemUI that starts again
+                // skip it. This covers the lock after a screensaver, which skips lockNow.
+                mLockPatternUtils.clearLoginVerification();
+            }
             mKeyguardExitTransition = null;
             mWakeAndUnlocking = false;
             setUnlockAndWakeFromDream(false, WakeAndUnlockUpdateReason.SHOW);

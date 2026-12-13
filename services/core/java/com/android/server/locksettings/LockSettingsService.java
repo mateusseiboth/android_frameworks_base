@@ -2102,6 +2102,24 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     /**
+     * SystemUI's keyguard really showed for a secure user (a lock path that does not go through
+     * PhoneWindowManager.lockNow, such as the lock timeout of a screensaver): ends the login
+     * verification. Same caller check as {@link #consumeLoginVerifiedSwitch}.
+     */
+    @Override
+    public void clearLoginVerification() {
+        final int callingUid = Binder.getCallingUid();
+        if (mLoginScreenAppId == Process.INVALID_UID) {
+            return;
+        }
+        if (UserHandle.getAppId(callingUid) != mSystemUiAppId
+                || UserHandle.getUserId(callingUid) != UserHandle.USER_SYSTEM) {
+            throw new SecurityException("Only SystemUI may clear a login verification");
+        }
+        mLoginVerification.clear("keyguard shown");
+    }
+
+    /**
      * Send credentials for user {@code userId} to {@link RecoverableKeyStoreManager} during an
      * unlock operation.
      */

@@ -116,4 +116,5 @@ interface ILockSettings {
     boolean writeRepairModeCredential(int userId);
     byte getLockPatternSize(int userId);
     boolean consumeLoginVerifiedSwitch(int userId);
+    void clearLoginVerification();
 }
