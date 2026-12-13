@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
 /**
  * The single bar opens the quick settings and the notifications together, from one button. They are
  * two overlays, and the scrim, the Back key and a swipe close one at a time: when one of the pair
- * closes, this closes the other, so a click outside or on the button leaves nothing behind.
+ * closes, this closes the other, so a click outside or on the button leaves nothing behind. With
+ * the separate panels ([PcBarSettings.SEPARATE_SHADE]) there is no pair.
  */
 @SysUISingleton
 class PcMergedShadeStartable
@@ -41,7 +42,7 @@ constructor(
 ) : CoreStartable {
 
     override fun start() {
-        if (!PcSingleBar.isEnabled(context)) return
+        if (!PcSingleBar.isEnabled(context) || PcBarSettings.isSeparateShade(context)) return
         scope.launch {
             var hadBoth = false
             sceneInteractor.currentOverlays.collect { overlays ->

@@ -500,6 +500,13 @@ private fun SingleBarStatusBar(
     // One button for the shade: the status icons and the notifications open the quick settings
     // with the notifications above them (PcMergedShadeStartable).
     val isShadeOpen = viewModel.isQuickSettingsChipHighlighted || viewModel.isNotificationsChipHighlighted
+    // Settings.Secure pc_separate_shade: each button opens and highlights its own panel.
+    val isSeparate = remember(context) { PcBarSettings.isSeparateShade(context) }
+    val onTrayClick =
+        if (isSeparate) viewModel::onQuickSettingsChipClicked else viewModel::onMergedShadeChipClicked
+    val onBellClick =
+        if (isSeparate) viewModel::onNotificationIconChipClicked
+        else viewModel::onMergedShadeChipClicked
     Row(
         horizontalArrangement =
             Arrangement.spacedBy(if (isClassic) 4.dp else 6.dp, Alignment.End),
@@ -537,8 +544,8 @@ private fun SingleBarStatusBar(
             height = if (isClassic) 36.dp else 38.dp,
             spacing = if (isClassic) 12.dp else 10.dp,
             horizontalPadding = 12.dp,
-            isHighlighted = isShadeOpen,
-            onClick = viewModel::onMergedShadeChipClicked,
+            isHighlighted = if (isSeparate) viewModel.isQuickSettingsChipHighlighted else isShadeOpen,
+            onClick = onTrayClick,
         )
         if (!isClockFirst) {
             TwoLineClock(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
@@ -549,8 +556,8 @@ private fun SingleBarStatusBar(
             iconSize = 20.dp,
             badgeSize = 17.dp,
             badgeOffset = DpOffset((-3).dp, 3.dp),
-            isHighlighted = isShadeOpen,
-            onClick = viewModel::onMergedShadeChipClicked,
+            isHighlighted = if (isSeparate) viewModel.isNotificationsChipHighlighted else isShadeOpen,
+            onClick = onBellClick,
             isShadeAnchor = false,
         )
     }
@@ -872,6 +879,9 @@ private fun ClockAndDate(
             modifier =
                 Modifier.onGloballyPositioned { coordinates ->
                         val bounds = coordinates.boundsInWindow()
+                        // The calendar opens under the bar, not under the clock's text: the text
+                        // sits inside the bar, so its bottom edge is above the bar's.
+                        val barBounds = coordinates.findRootCoordinates().boundsInWindow()
                         val clockBounds =
                             RectF(
                                 bounds.left,
@@ -884,9 +894,6 @@ private fun ClockAndDate(
                             else clockBounds
                         )
                     }
-                        // The calendar opens under the bar, not under the clock's text: the text
-                        // sits inside the bar, so its bottom edge is above the bar's.
-                        val barBounds = coordinates.findRootCoordinates().boundsInWindow()
                     .clickable(onClick = viewModel::onClockClicked),
         ) {
             val clockViewModel =
