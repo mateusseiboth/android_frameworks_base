@@ -24,10 +24,12 @@ import android.view.KeyEvent.KEYCODE_DPAD_LEFT
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
 import android.view.KeyEvent.KEYCODE_EQUALS
+import android.view.KeyEvent.KEYCODE_F4
 import android.view.KeyEvent.KEYCODE_LEFT_BRACKET
 import android.view.KeyEvent.KEYCODE_MINUS
 import android.view.KeyEvent.KEYCODE_RIGHT_BRACKET
 import android.view.KeyEvent.KEYCODE_W
+import android.view.KeyEvent.META_ALT_ON
 import android.view.KeyEvent.META_CTRL_ON
 import android.view.KeyEvent.META_META_ON
 import android.view.KeyboardShortcutGroup
@@ -128,6 +130,12 @@ constructor(
             add(
                 shortcutInfo(resources.getString(R.string.system_desktop_mode_close_window)) {
                     command(META_META_ON or META_CTRL_ON, KEYCODE_W)
+                }
+            )
+            //  - Alt + F4
+            add(
+                shortcutInfo(resources.getString(R.string.system_desktop_mode_close_window)) {
+                    command(META_ALT_ON, KEYCODE_F4)
                 }
             )
             // Move between desktops
