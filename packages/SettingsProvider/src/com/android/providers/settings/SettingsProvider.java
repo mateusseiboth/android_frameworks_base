@@ -4403,7 +4403,7 @@ public class SettingsProvider extends ContentProvider {
 
         @VisibleForTesting
         final class UpgradeController {
-            private static final int SETTINGS_VERSION = 237;
+            private static final int SETTINGS_VERSION = 238;
 
             private final int mUserId;
             private final int mDeviceId;
@@ -7107,6 +7107,24 @@ public class SettingsProvider extends ContentProvider {
                         }
                     }
                     currentVersion = 237;
+                }
+
+                // Version 238 (LineageOS for PCs): the web app installer of the WebApp module stays
+                // unavailable while enable_webapp_minter is off, and Chromium then cannot install a
+                // PWA as an app with its own icon and window. Switch it on when nothing set it; a
+                // value the user chose is kept.
+                if (currentVersion == 237) {
+                    if (userId == UserHandle.USER_SYSTEM
+                            && globalSettings.getSettingLocked(Global.ENABLE_WEBAPP_MINTER)
+                                    .isNull()) {
+                        globalSettings.insertSettingOverrideableByRestoreLocked(
+                                Global.ENABLE_WEBAPP_MINTER,
+                                "1",
+                                null /* tag */,
+                                true /* makeDefault */,
+                                SettingsState.SYSTEM_PACKAGE_NAME);
+                    }
+                    currentVersion = 238;
                 }
 
                 // vXXX: Add new settings above this point.
