@@ -21,6 +21,7 @@ import android.annotation.Nullable;
 import android.os.Build;
 import android.os.SystemProperties;
 import android.os.incremental.V4Signature;
+import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.util.Slog;
@@ -59,12 +60,15 @@ public abstract class VerityUtils {
         return Build.VERSION.DEVICE_INITIAL_SDK_INT >= Build.VERSION_CODES.R;
     }
 
-    /** Enables fs-verity for the file without signature. */
+    /**
+     * Enables fs-verity for the file without signature. The exception's cause is the
+     * {@link ErrnoException} of the failure.
+     */
     public static void setUpFsverity(@NonNull String filePath) throws IOException {
         int errno = enableFsverityNative(filePath);
         if (errno != 0) {
             throw new IOException("Failed to enable fs-verity on " + filePath + ": "
-                    + Os.strerror(errno));
+                    + Os.strerror(errno), new ErrnoException("enableFsverity", errno));
         }
     }
 
