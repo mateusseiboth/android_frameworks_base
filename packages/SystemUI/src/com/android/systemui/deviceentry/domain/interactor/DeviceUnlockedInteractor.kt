@@ -453,18 +453,31 @@ constructor(
         when (event) {
             is LockImmediately -> {
                 Log.i(TAG, "locking without delay due to \"$debugReason\"")
-                repository.deviceUnlockStatus.value = DeviceUnlockStatus(false, null)
+                lockDevice()
             }
 
             is ExpectLockWithDelay -> {
                 if (lockAfterDelayInteractor.delayLockIsImmediate()) {
                     Log.i(TAG, "lock timeout is 0, so locking immediately due to \"$debugReason\"")
-                    repository.deviceUnlockStatus.value = DeviceUnlockStatus(false, null)
+                    lockDevice()
                 } else {
                     Log.i(TAG, "waiting for lock timeout due to \"$debugReason\"")
                 }
             }
         }
+    }
+
+    /**
+     * A real unlocked to locked transition ends the login screen verification, so a SystemUI that
+     * starts again does not skip the keyguard of the locked device (the lock after a screensaver
+     * does not go through lockNow). A SystemUI that starts locked never gets here before it
+     * consumed the verification.
+     */
+    private fun lockDevice() {
+        if (repository.deviceUnlockStatus.value.isUnlocked) {
+            lockPatternUtils.clearLoginVerification()
+        }
+        repository.deviceUnlockStatus.value = DeviceUnlockStatus(false, null)
     }
 
     private fun DeviceEntryRestrictionReason?.isInLockdown(): Boolean {
