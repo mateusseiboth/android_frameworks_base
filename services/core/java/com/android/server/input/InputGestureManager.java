@@ -339,6 +339,14 @@ final class InputGestureManager {
                         KeyGestureEvent.KEY_GESTURE_TYPE_QUIT_FOCUSED_DESKTOP_TASK,
                         /* allowCaptureByFocusedWindow = */false
                 ));
+        // Alt+F4 closes the focused window or app, like on every desktop.
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_F4,
+                        KeyEvent.META_ALT_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_QUIT_FOCUSED_DESKTOP_TASK,
+                        /* allowCaptureByFocusedWindow = */false
+                ));
         if (mContext.getResources().getBoolean(
                 com.android.internal.R.bool.config_keyboardShortcutMovesFocusedWindowToDesk)) {
             systemShortcuts.add(
