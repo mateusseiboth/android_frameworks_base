@@ -19,6 +19,7 @@ package com.android.wm.shell.windowdecor
 import android.app.ActivityManager.RunningTaskInfo
 import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.Display
@@ -40,14 +41,22 @@ class PcBarAttachReporter(
     // The task that made each display attached, so only its own changes can end it.
     private val attachedBy = HashMap<Int, Int>()
 
-    private val isEnabled: Boolean
-        get() =
-            Settings.Secure.getIntForUser(
-                context.contentResolver,
-                ATTACH_SETTING,
-                0,
-                UserHandle.USER_CURRENT,
-            ) != 0
+    // Read once: SystemUI restarts when the option changes.
+    private val isEnabled: Boolean =
+        Settings.Secure.getIntForUser(
+            context.contentResolver,
+            ATTACH_SETTING,
+            0,
+            UserHandle.USER_CURRENT,
+        ) != 0
+
+    init {
+        // Settings.System outlives this process, a reboot and a user switch: a stored 1 would
+        // keep the bar on the edge with no maximized window. Every display starts floating.
+        if (isEnabled) {
+            context.getSystemService(DisplayManager::class.java).displays.forEach { clear(it.displayId) }
+        }
+    }
 
     /** [taskInfo] changed, [isFocused] being whether it is the focused task of its display. */
     fun onTaskChanged(taskInfo: RunningTaskInfo, isFocused: Boolean) {
@@ -68,6 +77,15 @@ class PcBarAttachReporter(
     /** [taskInfo] closed, or left the desktop. */
     fun onTaskGone(taskInfo: RunningTaskInfo) {
         if (attachedBy[taskInfo.displayId] == taskInfo.taskId) report(taskInfo.displayId, null)
+    }
+
+    private fun clear(displayId: Int) {
+        Settings.System.putIntForUser(
+            context.contentResolver,
+            attachedKey(displayId),
+            0,
+            UserHandle.USER_CURRENT,
+        )
     }
 
     private fun report(displayId: Int, taskId: Int?) {
