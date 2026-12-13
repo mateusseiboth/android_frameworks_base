@@ -57,6 +57,7 @@ import com.android.compose.modifiers.thenIf
 import com.android.mechanics.behavior.VerticalExpandContainerSpec
 import com.android.mechanics.behavior.verticalExpandContainerBackground
 import com.android.mechanics.compose.modifier.motionDriver
+import com.android.systemui.desktop.PcBarSettings
 import com.android.systemui.desktop.PcGlassSurface
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.desktop.pcGlass
@@ -121,7 +122,10 @@ fun ContentScope.OverlayShade(
     // The single bar has one button for the quick settings and the notifications: they open as one
     // column at the bottom right, the notifications above the quick settings. The quick settings
     // panel tells how tall it is, and the notifications panel stands on top of it.
-    val isStackedOnQuickSettings = isSingleBar && !isFullWidth && isNotificationsPanel
+    // With the separate panels (pc_separate_shade) they open one at a time and nothing stacks.
+    val isSeparate = remember(context) { PcBarSettings.isSeparateShade(context) }
+    val isStackedOnQuickSettings =
+        isSingleBar && !isFullWidth && isNotificationsPanel && !isSeparate
     val quickSettingsHeightPx = if (isStackedOnQuickSettings) PcSingleBar.quickSettingsPanelHeightPx else 0f
     val stackedBottomPadding =
         with(LocalDensity.current) {

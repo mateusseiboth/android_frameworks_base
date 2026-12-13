@@ -64,6 +64,13 @@ object PcBarSettings {
     const val CLASSIC_BAR = "pc_classic_bar"
 
     /**
+     * The notifications and the quick settings as two panels in the single bar (and its classic
+     * layout), each opened from its own button, instead of one column from one button. Off when
+     * unset. Read once per process: SystemUI restarts when it changes ([PcSingleBarRestartStartable]).
+     */
+    const val SEPARATE_SHADE = "pc_separate_shade"
+
+    /**
      * Dock mode of the bar: the taskbar floats above the screen edge, centered and as wide as what
      * it holds (in the single bar, SystemUI's status too). The classic layout ignores it. Off when
      * unset.
@@ -173,6 +180,12 @@ object PcBarSettings {
     @JvmOverloads
     fun isAutoHide(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
         read(context, AUTO_HIDE, 0, user)
+
+    /** The separate panels, where the layout has the combined one: the single bar. */
+    @JvmStatic
+    @JvmOverloads
+    fun isSeparateShade(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        PcSingleBar.isEnabled(context, user) && read(context, SEPARATE_SHADE, 0, user)
 
     /** The dock, where the layout uses it: not the classic one. */
     @JvmStatic

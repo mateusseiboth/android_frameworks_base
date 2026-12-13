@@ -38,7 +38,7 @@ import javax.inject.Inject
 
 /**
  * The status bar window and the shade are built once for the layout in use. When the user changes
- * the single bar setting, its classic layout, the auto hide or the dock, SystemUI ends its process and the system starts it again with the new
+ * the single bar setting, its classic layout, the separate panels, the auto hide or the dock, SystemUI ends its process and the system starts it again with the new
  * layout. The same when another user, with another value, takes the screen: SystemUI starts on the
  * login screen (headless system user), before the person whose setting counts signs in. That
  * restart happens when the switch starts, still on the login screen (before-switching callback), so
@@ -72,6 +72,7 @@ constructor(
                 PcBarSettings.CLASSIC_BAR,
                 PcBarSettings.AUTO_HIDE,
                 PcBarSettings.DOCK,
+                PcBarSettings.SEPARATE_SHADE,
                 PcBarSettings.TASKBAR_SIZE,
             )
             .forEach {
@@ -128,6 +129,7 @@ constructor(
             PcBarSettings.isClassicBar(context, user),
             PcBarSettings.isAutoHide(context, user),
             PcBarSettings.isDock(context, user),
+            PcBarSettings.isSeparateShade(context, user),
             PcBarSettings.readTaskbarSize(context, user),
         )
 
