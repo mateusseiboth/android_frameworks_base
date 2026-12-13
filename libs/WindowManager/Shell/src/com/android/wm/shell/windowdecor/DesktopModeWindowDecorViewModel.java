@@ -155,7 +155,6 @@ import com.android.wm.shell.windowdecor.common.WindowDecorationGestureExclusionT
 import com.android.wm.shell.windowdecor.common.viewhost.WindowDecorViewHost;
 import com.android.wm.shell.windowdecor.common.viewhost.WindowDecorViewHostSupplier;
 import com.android.wm.shell.windowdecor.extension.InsetsStateKt;
-import com.android.wm.shell.windowdecor.extension.TaskInfoKt;
 import com.android.wm.shell.windowdecor.tiling.DesktopTilingDecorViewModel;
 import com.android.wm.shell.windowdecor.tiling.SnapEventHandler;
 import com.android.wm.shell.windowdecor.viewholder.AppHandleViewHolder;
@@ -894,11 +893,11 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
                     DesktopUiEventEnum.DESKTOP_WINDOW_MAXIMIZE_BUTTON_MENU_TAP_TO_RESTORE);
             mDesktopImmersiveController.moveTaskToNonImmersive(decoration.getTaskInfo(),
                     DesktopImmersiveController.ExitReason.USER_INTERACTION);
-        } else if (!TaskInfoKt.getRequestingImmersive(taskInfo)
-                || !DesktopFullImmersivePolicyFactory.buildDesktopFullImmersivePolicy(mContext)
-                        .canEnter()) {
-            // An app that keeps its bars, or a PC without full immersive, gets real fullscreen: the
-            // system bars hide for it and come back with the usual reveal.
+        } else if (!DesktopFullImmersivePolicyFactory.buildDesktopFullImmersivePolicy(mContext)
+                .canEnter()) {
+            // Only a PC without full immersive leaves the desk for real fullscreen. Otherwise any
+            // window, also one whose app keeps its bars, stays in its desk: the taskbar keeps it as
+            // running and its header stays on screen.
             mDesktopModeUiEventLogger.log(decoration.getTaskInfo(),
                     DesktopUiEventEnum.DESKTOP_WINDOW_MAXIMIZE_BUTTON_MENU_TAP_TO_IMMERSIVE);
             moveToFullscreen(taskInfo.taskId);

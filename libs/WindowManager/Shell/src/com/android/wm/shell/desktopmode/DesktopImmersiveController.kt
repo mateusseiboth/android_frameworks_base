@@ -22,6 +22,7 @@ import android.graphics.Rect
 import android.os.IBinder
 import android.view.SurfaceControl
 import android.view.WindowManager.TRANSIT_CHANGE
+import android.view.WindowManager.TRANSIT_TO_BACK
 import android.view.animation.DecelerateInterpolator
 import android.window.TransitionInfo
 import android.window.TransitionRequestInfo
@@ -33,12 +34,14 @@ import com.android.wm.shell.ShellTaskOrganizer
 import com.android.wm.shell.common.DisplayController
 import com.android.wm.shell.desktopmode.data.DesktopRepository
 import com.android.wm.shell.protolog.ShellProtoLogGroup.WM_SHELL_DESKTOP_MODE
+import com.android.wm.shell.shared.TransitionUtil
 import com.android.wm.shell.sysui.ShellCommandHandler
 import com.android.wm.shell.sysui.ShellInit
 import com.android.wm.shell.transition.Transitions
 import com.android.wm.shell.transition.Transitions.TransitionHandler
 import com.android.wm.shell.transition.Transitions.TransitionObserver
 import com.android.wm.shell.windowdecor.OnTaskResizeAnimationListener
+import com.android.wm.shell.windowdecor.extension.requestingImmersive
 import java.io.PrintWriter
 
 /**
@@ -56,6 +59,7 @@ class DesktopImmersiveController(
     private val transactionSupplier: () -> SurfaceControl.Transaction,
     private val fullImmersivePolicy: DesktopFullImmersivePolicy =
         DesktopFullImmersivePolicy(isFullImmersiveDisabled = false),
+    private val immersiveBars: DesktopImmersiveBars? = null,
 ) : TransitionHandler, TransitionObserver {
 
     constructor(
@@ -66,6 +70,7 @@ class DesktopImmersiveController(
         shellTaskOrganizer: ShellTaskOrganizer,
         shellCommandHandler: ShellCommandHandler,
         fullImmersivePolicy: DesktopFullImmersivePolicy,
+        immersiveBars: DesktopImmersiveBars? = null,
     ) : this(
         shellInit,
         transitions,
@@ -75,6 +80,7 @@ class DesktopImmersiveController(
         shellCommandHandler,
         { SurfaceControl.Transaction() },
         fullImmersivePolicy,
+        immersiveBars,
     )
 
     @VisibleForTesting val pendingImmersiveTransitions = mutableListOf<PendingTransition>()
@@ -434,6 +440,39 @@ class DesktopImmersiveController(
                     immersive = false,
                 )
             }
+        updateBars(info)
+    }
+
+    /**
+     * Hides the status bar and the taskbar while the window of the display that the person took to
+     * full screen is on screen and its app keeps its bars, and shows them again otherwise. An app
+     * that asks to hide its bars hides them itself. The header comes back with the pointer at the
+     * top edge and the taskbar with the pointer at the bottom edge, as for any immersive app.
+     *
+     * @param info of the transition that is ready, whose closing or hidden tasks do not count
+     */
+    fun updateBars(info: TransitionInfo? = null) {
+        val bars = immersiveBars ?: return
+        val repository = desktopUserRepositories.current
+        val displayIds =
+            shellTaskOrganizer.getRunningTasks().map { it.displayId }.toSet() + bars.hiddenDisplays
+        displayIds.forEach { id ->
+            val taskId = repository.getTaskInFullImmersiveState(id)
+            val taskInfo = taskId?.let { shellTaskOrganizer.getRunningTaskInfo(it) }
+            val isLeaving =
+                info?.changes?.any { c ->
+                    c.taskInfo?.taskId == taskId &&
+                        (TransitionUtil.isClosingType(c.mode) || c.mode == TRANSIT_TO_BACK)
+                } ?: false
+            bars.update(
+                id,
+                shouldHide =
+                    taskInfo != null &&
+                        taskInfo.isVisible &&
+                        !isLeaving &&
+                        !taskInfo.requestingImmersive,
+            )
+        }
     }
 
     override fun onTransitionMerged(merged: IBinder, playing: IBinder) {
