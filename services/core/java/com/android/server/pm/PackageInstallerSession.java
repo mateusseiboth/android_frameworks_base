@@ -1836,10 +1836,20 @@ public class PackageInstallerSession extends IPackageInstallerSession.Stub {
             long fsVerityEnabledApksSizeBytes = 0;
             List<File> files = getAddedApksLocked();
             for (var file : files) {
-                if (new File(file.getPath() + V4Signature.EXT).exists()) {
-                    VerityUtils.setUpFsverity(file.getPath());
-                    fsVerityEnabledApksSizeBytes += file.length();
+                final File idsig = new File(file.getPath() + V4Signature.EXT);
+                if (!idsig.exists()) {
+                    continue;
                 }
+                try {
+                    VerityUtils.setUpFsverity(file.getPath());
+                } catch (IOException e) {
+                    if (!isFsVerityUnsupportedByFileSystem(e)) {
+                        throw e;
+                    }
+                    dropV4SignatureLocked(file, idsig);
+                    continue;
+                }
+                fsVerityEnabledApksSizeBytes += file.length();
             }
             if (fsVerityEnabledApksSizeBytes > 0) {
                 synchronized (mMetrics) {
@@ -1850,6 +1860,33 @@ public class PackageInstallerSession extends IPackageInstallerSession.Stub {
             throw new PrepareFailure(PackageManager.INSTALL_FAILED_BAD_SIGNATURE,
                     "Failed to enable fs-verity to verify with idsig: " + e);
         }
+    }
+
+    /**
+     * Whether fs-verity failed because the file system does not offer it (an ext4 without the
+     * verity feature, as in a userdata/ folder on a partition made without it), not because the
+     * file is bad. {@link VerityUtils#setUpFsverity} ends its message with the strerror of the
+     * errno, so that is what is compared.
+     */
+    private static boolean isFsVerityUnsupportedByFileSystem(IOException e) {
+        final String message = String.valueOf(e.getMessage());
+        return message.endsWith(Os.strerror(OsConstants.EOPNOTSUPP))
+                || message.endsWith(Os.strerror(OsConstants.ENOTTY));
+    }
+
+    /**
+     * Same as a device that does not support fs-verity (see {@link VerityUtils#isFsVeritySupported},
+     * which keeps the .idsig out of the stage): the APK is checked by its v2/v3 signature, which
+     * covers the whole file and which APK Signature Scheme v4 requires anyway. The .idsig has to
+     * go: with it and without fs-verity on the APK, v4 verification fails ("The APK does not have
+     * fs-verity") at install and at every boot scan.
+     */
+    @GuardedBy("mLock")
+    private void dropV4SignatureLocked(File apk, File idsig) throws IOException {
+        Slog.w(TAG, "fs-verity is not available for " + apk + ", installing without the v4"
+                + " signature (" + idsig.getName() + "); the v2/v3 signature is still verified");
+        Files.delete(idsig.toPath());
+        mResolvedStagedFiles.removeIf(f -> f.getAbsolutePath().equals(idsig.getAbsolutePath()));
     }
 
     @GuardedBy("mLock")
