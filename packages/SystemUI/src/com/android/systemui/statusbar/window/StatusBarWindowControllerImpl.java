@@ -490,13 +490,14 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private void observeNavWidth() {
         mBottomGapPx = dpToPx(PcBarSettings.bottomGapDp(mContext));
         mMaxGapPx = mBottomGapPx;
-        observeAttach();
         if (PcBarSettings.isDock(mContext)) {
             observeDockStatusEnd();
+            observeAttach();
             return;
         }
         if (!PcBarSettings.isClassicBar(mContext)) {
             mNavWidthPx = dpToPx(PcBarSettings.SINGLE_BAR_STATUS_END_DP);
+            observeAttach();
             return;
         }
         mNavWidthPx = PcBarSettings.readNavWidthPx(mContext);
