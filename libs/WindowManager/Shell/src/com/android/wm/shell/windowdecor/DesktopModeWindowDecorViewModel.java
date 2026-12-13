@@ -206,6 +206,8 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
     private final @ShellBackgroundThread ShellExecutor mBgExecutor;
     private final Choreographer mMainChoreographer;
     private final DisplayController mDisplayController;
+    // Tells the PC's floating bar when a window is maximized (pc_bar_attach_maximized).
+    private final PcBarAttachReporter mPcBarAttachReporter;
     private final SyncTransactionQueue mSyncQueue;
     private final DesktopTasksController mDesktopTasksController;
     private final DesktopImmersiveController mDesktopImmersiveController;
@@ -482,6 +484,7 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
         mDesktopUserRepositories = desktopUserRepositories;
         mShellController = shellController;
         mDisplayController = displayController;
+        mPcBarAttachReporter = new PcBarAttachReporter(context, displayController);
         mDisplayInsetsController = displayInsetsController;
         mSyncQueue = syncQueue;
         mTransitions = transitions;
@@ -624,6 +627,7 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
         final WindowDecorationWrapper decor = mWindowDecorByTaskId.get(taskInfo.taskId);
         if (decor != null) {
             decor.relayout(decor.getTaskInfo(), isFocusedGlobally, decor.getExclusionRegion());
+            mPcBarAttachReporter.onTaskChanged(decor.getTaskInfo(), isFocusedOnDisplay);
         }
     }
 
@@ -664,6 +668,7 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
         // Pass the current global focus status to avoid updates outside of a ShellTransition.
         decoration.relayout(
                 taskInfo, decoration.getHasGlobalFocus(), decoration.getExclusionRegion());
+        mPcBarAttachReporter.onTaskChanged(taskInfo, taskInfo.isFocused);
         mActivityOrientationChangeHandler.ifPresent(handler ->
                 handler.handleActivityOrientationChange(oldTaskInfo, taskInfo));
     }
@@ -807,6 +812,7 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
         if (decoration == null) return;
 
         decoration.close();
+        mPcBarAttachReporter.onTaskGone(taskInfo);
         final int displayId = taskInfo.displayId;
         if (mEventReceiversByDisplay.contains(displayId)
                 && !DesktopModeFlags.ENABLE_HANDLE_INPUT_FIX.isTrue()) {
