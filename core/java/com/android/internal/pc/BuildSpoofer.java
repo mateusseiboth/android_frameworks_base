@@ -20,7 +20,6 @@ import android.annotation.NonNull;
 import android.os.Build;
 import android.util.Slog;
 
-import java.lang.reflect.Field;
 import java.util.Map;
 
 /**
@@ -66,26 +65,27 @@ final class BuildSpoofer {
         setBoolean("IS_ENG", "eng".equals(type));
     }
 
+    /**
+     * Reflection cannot write these fields: ART marks the static finals of {@code Build} and
+     * {@code Build.VERSION} write-protected and {@code Field.set} refuses them. JNI is allowed
+     * to, so the write goes through the native side.
+     */
     private static void set(Class<?> owner, String name, String value) {
         if (value == null) {
             return;
         }
-        try {
-            final Field field = owner.getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(null, value);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Slog.w(TAG, "Cannot set Build." + name, e);
+        if (!setStaticString(owner, name, value)) {
+            Slog.w(TAG, "Cannot set Build." + name);
         }
     }
 
     private static void setBoolean(String name, boolean value) {
-        try {
-            final Field field = Build.class.getDeclaredField(name);
-            field.setAccessible(true);
-            field.setBoolean(null, value);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Slog.w(TAG, "Cannot set Build." + name, e);
+        if (!setStaticBoolean(Build.class, name, value)) {
+            Slog.w(TAG, "Cannot set Build." + name);
         }
     }
+
+    private static native boolean setStaticString(Class<?> owner, String name, String value);
+
+    private static native boolean setStaticBoolean(Class<?> owner, String name, boolean value);
 }
