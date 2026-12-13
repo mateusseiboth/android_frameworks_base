@@ -94,6 +94,7 @@ import com.android.internal.jank.Cuj.CUJ_DESKTOP_MODE_ENTER_APP_HANDLE_DRAG_RELE
 import com.android.internal.jank.Cuj.CUJ_DESKTOP_MODE_MOVE_FROM_SPLIT_SCREEN
 import com.android.internal.jank.Cuj.CUJ_DESKTOP_MODE_SNAP_RESIZE
 import com.android.internal.jank.InteractionJankMonitor
+import com.android.internal.policy.AppCloseRequest
 import com.android.internal.policy.DesktopModeCompatPolicy
 import com.android.internal.policy.SystemBarUtils.getDesktopViewAppHeaderHeightPx
 import com.android.internal.protolog.ProtoLog
@@ -2141,6 +2142,8 @@ class DesktopTasksController(
         NOT_CLOSED_UNKNOWN_TASK,
         // Close request is sent to SplitScreenController.
         CLOSE_REQUESTED_SPLIT_SCREEN,
+        // Close request is sent to the app, which finishes its task itself.
+        CLOSE_REQUESTED_APP,
         // Closed task in fullscreen
         CLOSED_FULLSCREEN,
         // Closed task in desktop mode
@@ -2159,6 +2162,13 @@ class DesktopTasksController(
         if (lockTaskChangeListener.isTaskLocked) {
             logW("closeTask(taskId=%d): %s", taskId, CloseTaskResult.NOT_CLOSED_TASK_LOCKED)
             return CloseTaskResult.NOT_CLOSED_TASK_LOCKED
+        }
+        val activity = task.topActivity ?: task.baseActivity
+        if (activity != null && AppCloseRequest.isHandledByApp(context, activity, task.userId)) {
+            // A Linux window: its client is asked first and the app finishes the task itself.
+            AppCloseRequest.send(context, activity, taskId, task.userId)
+            logI("closeTask(taskId=%d): %s", taskId, CloseTaskResult.CLOSE_REQUESTED_APP)
+            return CloseTaskResult.CLOSE_REQUESTED_APP
         }
         if (splitScreenController.isTaskInSplitScreen(taskId)) {
             splitScreenController.closeTask(taskId)
