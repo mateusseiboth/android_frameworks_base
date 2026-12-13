@@ -19,6 +19,7 @@ package com.android.systemui.deviceentry.domain.interactor
 import android.security.Flags.secureLockDevice
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import com.android.internal.widget.LockPatternUtils
 import com.android.systemui.CoreStartable
 import com.android.systemui.Flags
 import com.android.systemui.Flags.strongAuthRequiredAfterSignOutMessageFix
@@ -49,6 +50,7 @@ import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.securelockdevice.domain.interactor.SecureLockDeviceInteractor
 import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import com.android.systemui.user.data.repository.UserSwitcherRepository
+import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
 import dagger.Lazy
 import javax.inject.Inject
@@ -93,6 +95,8 @@ constructor(
     private val keyguardEnabledInteractor: KeyguardEnabledInteractor,
     private val lockAfterDelayInteractor: LockAfterDelayInteractor,
     private val userSwitcherRepository: UserSwitcherRepository,
+    private val lockPatternUtils: LockPatternUtils,
+    private val selectedUserInteractor: SelectedUserInteractor,
 ) : ExclusiveActivatable() {
     private val faceEnrolledAndEnabled = biometricSettingsInteractor.isFaceAuthEnrolledAndEnabled
     private val fingerprintEnrolledAndEnabled =
@@ -327,11 +331,26 @@ constructor(
     }
 
     private suspend fun handleUnlockEvents() {
+        unlockIfLoginScreenVerified()
         // Unlock the device when a new unlock source is detected.
         deviceUnlockSource.collect {
             Log.i(TAG, "unlocking due to \"$it\"")
             repository.deviceUnlockStatus.value = DeviceUnlockStatus(true, it)
         }
+    }
+
+    /**
+     * A SystemUI that starts again during or right after a switch from the login screen (a bar
+     * layout restart) unlocks as after a bouncer entry: the lock settings service saw the login
+     * screen check this user's credential just now, and answers only for that switch.
+     */
+    private fun unlockIfLoginScreenVerified() {
+        if (repository.deviceUnlockStatus.value.isUnlocked) return
+        val userId = selectedUserInteractor.getSelectedUserId()
+        if (!lockPatternUtils.consumeLoginVerifiedSwitch(userId)) return
+        Log.i(TAG, "unlocking: the login screen checked the credential of user $userId")
+        repository.deviceUnlockStatus.value =
+            DeviceUnlockStatus(true, DeviceUnlockSource.BouncerInput)
     }
 
     private suspend fun handleLockEvents() {

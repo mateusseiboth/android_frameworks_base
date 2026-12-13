@@ -16,6 +16,7 @@
 
 package com.android.systemui.deviceentry.domain.interactor
 
+import com.android.internal.widget.lockPatternUtils
 import com.android.systemui.authentication.domain.interactor.authenticationInteractor
 import com.android.systemui.deviceentry.data.repository.deviceEntryRepository
 import com.android.systemui.flags.fakeSystemPropertiesHelper
@@ -32,6 +33,7 @@ import com.android.systemui.log.table.logcatTableLogBuffer
 import com.android.systemui.power.domain.interactor.powerInteractor
 import com.android.systemui.securelockdevice.domain.interactor.secureLockDeviceInteractor
 import com.android.systemui.user.data.repository.userSwitcherRepository
+import com.android.systemui.user.domain.interactor.selectedUserInteractor
 import com.android.systemui.util.settings.data.repository.userAwareSecureSettingsRepository
 
 val Kosmos.deviceUnlockedInteractor by Fixture {
@@ -52,6 +54,8 @@ val Kosmos.deviceUnlockedInteractor by Fixture {
             keyguardEnabledInteractor = keyguardEnabledInteractor,
             lockAfterDelayInteractor = lockAfterDelayInteractor,
             userSwitcherRepository = userSwitcherRepository,
+            lockPatternUtils = lockPatternUtils,
+            selectedUserInteractor = selectedUserInteractor,
         )
         .apply { activateIn(testScope) }
 }
