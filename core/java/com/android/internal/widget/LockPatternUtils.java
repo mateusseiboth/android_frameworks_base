@@ -283,6 +283,18 @@ public class LockPatternUtils {
         }
     }
 
+    /**
+     * For SystemUI's keyguard only: the keyguard is shown for a secure user, so a login screen
+     * verification still waiting must not let a SystemUI that starts again skip it.
+     */
+    public void clearLoginVerification() {
+        try {
+            getLockSettings().clearLoginVerification();
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
     @UnsupportedAppUsage
     public DevicePolicyManager getDevicePolicyManager() {
         if (mDevicePolicyManager == null) {
