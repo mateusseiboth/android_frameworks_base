@@ -452,9 +452,12 @@ public class DisplayRotation {
         final boolean isPcWithoutSensor = mService.mIsPc && !hasSensor;
         // The display flag that keeps content from rotating is a phone and TV matter: a PC whose
         // accelerometer feeds its built-in panel is a tablet or a convertible and rotates. A monitor
-        // made the default display (Use only the external display) does not turn with the PC.
+        // made the default display (Use only the external display) does not turn with the PC: it is
+        // reported as internal too, so the display HAL says which one the primary display is.
+        final boolean isMonitorAsDefault = isDefaultDisplay
+                && SystemProperties.getBoolean("vendor.pc.display.primary_is_monitor", false);
         final boolean isPcWithSensor = mService.mIsPc && hasSensor
-                && mDisplayContent.getDisplayInfo().type == TYPE_INTERNAL;
+                && mDisplayContent.getDisplayInfo().type == TYPE_INTERNAL && !isMonitorAsDefault;
         mDefaultFixedToUserRotation =
                 (isCar || isTv || isPcWithoutSensor
                         || (!isPcWithSensor && !mDisplayContent.shouldRotateWithContent()))
