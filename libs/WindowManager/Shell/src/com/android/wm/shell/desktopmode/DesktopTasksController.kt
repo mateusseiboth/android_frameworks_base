@@ -7254,6 +7254,22 @@ class DesktopTasksController(
             }
         }
 
+        override fun moveTaskToDesk(
+            taskId: Int,
+            deskId: Int,
+            transitionSource: DesktopModeTransitionSource,
+            callback: IMoveToDesktopCallback?,
+        ) {
+            executeRemoteCallWithTaskPermission(controller, "moveTaskToDesk") { c ->
+                c.moveTaskToDesk(
+                    taskId = taskId,
+                    deskId = deskId,
+                    transitionSource = transitionSource,
+                    callback = callback,
+                )
+            }
+        }
+
         override fun removeDefaultDeskInDisplay(
             displayId: Int,
             transitionSource: DesktopModeTransitionSource,
