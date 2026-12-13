@@ -1865,13 +1865,14 @@ public class PackageInstallerSession extends IPackageInstallerSession.Stub {
     /**
      * Whether fs-verity failed because the file system does not offer it (an ext4 without the
      * verity feature, as in a userdata/ folder on a partition made without it), not because the
-     * file is bad. {@link VerityUtils#setUpFsverity} ends its message with the strerror of the
-     * errno, so that is what is compared.
+     * file is bad. {@link VerityUtils#setUpFsverity} carries the errno as the cause.
      */
     private static boolean isFsVerityUnsupportedByFileSystem(IOException e) {
-        final String message = String.valueOf(e.getMessage());
-        return message.endsWith(Os.strerror(OsConstants.EOPNOTSUPP))
-                || message.endsWith(Os.strerror(OsConstants.ENOTTY));
+        if (!(e.getCause() instanceof ErrnoException errnoException)) {
+            return false;
+        }
+        return errnoException.errno == OsConstants.EOPNOTSUPP
+                || errnoException.errno == OsConstants.ENOTTY;
     }
 
     /**
