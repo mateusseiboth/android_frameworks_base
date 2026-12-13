@@ -75,6 +75,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
@@ -872,12 +873,20 @@ private fun ClockAndDate(
                 Modifier.onGloballyPositioned { coordinates ->
                         val bounds = coordinates.boundsInWindow()
                         val clockBounds =
-                            RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                            RectF(
+                                bounds.left,
+                                bounds.top,
+                                bounds.right,
+                                if (isSingleBar) bounds.bottom else barBounds.bottom,
+                            )
                         viewModel.onClockBoundsChanged(
                             if (isSingleBar) PcSingleBar.toScreen(view, clockBounds)
                             else clockBounds
                         )
                     }
+                        // The calendar opens under the bar, not under the clock's text: the text
+                        // sits inside the bar, so its bottom edge is above the bar's.
+                        val barBounds = coordinates.findRootCoordinates().boundsInWindow()
                     .clickable(onClick = viewModel::onClockClicked),
         ) {
             val clockViewModel =
