@@ -258,7 +258,15 @@ public class DisplayLayout {
         if (single && readPcSetting(context, "pc_classic_bar")) {
             return 50 * scale;
         }
-        return single || readPcSetting(context, "pc_bar_dock") ? 56 * scale + 6 : 52 * scale;
+        if (!single && !readPcSetting(context, "pc_bar_dock")) {
+            return 52 * scale;
+        }
+        // The floating bar keeps a 6 dp gap (pc_bar_floating, on when unset). With pc_bar_attach_
+        // maximized the maximized windows stop above the bar alone: the bar sits on the edge for them.
+        boolean floating = Settings.Secure.getIntForUser(context.getContentResolver(),
+                "pc_bar_floating", 1, UserHandle.USER_CURRENT) != 0;
+        boolean attaches = readPcSetting(context, "pc_bar_attach_maximized");
+        return 56 * scale + (floating && !attaches ? 6 : 0);
     }
 
     private static boolean readPcSetting(Context context, String name) {
