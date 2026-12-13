@@ -18,9 +18,7 @@ package com.android.server;
 
 import static com.android.server.input.InputManagerService.SW_HEADPHONE_INSERT;
 import static com.android.server.input.InputManagerService.SW_HEADPHONE_INSERT_BIT;
-import static com.android.server.input.InputManagerService.SW_LINEOUT_INSERT;
 import static com.android.server.input.InputManagerService.SW_LINEOUT_INSERT_BIT;
-import static com.android.server.input.InputManagerService.SW_VIDEOOUT_INSERT;
 import static com.android.server.input.InputManagerService.SW_VIDEOOUT_INSERT_BIT;
 import static com.android.server.input.InputManagerService.SW_MICROPHONE_INSERT;
 import static com.android.server.input.InputManagerService.SW_MICROPHONE_INSERT_BIT;
@@ -135,12 +133,6 @@ final class WiredAccessoryManager implements WiredAccessoryCallbacks {
                     == 1) {
                 switchValues |= SW_MICROPHONE_INSERT_BIT;
             }
-            if (mInputManager.getSwitchState(-1, InputDevice.SOURCE_ANY, SW_LINEOUT_INSERT) == 1) {
-                switchValues |= SW_LINEOUT_INSERT_BIT;
-            }
-            if (mInputManager.getSwitchState(-1, InputDevice.SOURCE_ANY, SW_VIDEOOUT_INSERT) == 1) {
-                switchValues |= SW_VIDEOOUT_INSERT_BIT;
-            }
             // Making our best guess here.
             int headphone = switchValues & SW_HEADSET_INSERT_BITS;
             if (headphone != 0) {
@@ -148,14 +140,6 @@ final class WiredAccessoryManager implements WiredAccessoryCallbacks {
                             0,
                             headphone,
                             headphone,
-                            true /*isSynchronous*/);
-            }
-            int lineout_or_hdmi = switchValues & SW_AVOUT_INSERT_BITS;
-            if (lineout_or_hdmi != 0) {
-                notifyWiredAccessoryChanged(
-                            0,
-                            lineout_or_hdmi,
-                            lineout_or_hdmi,
                             true /*isSynchronous*/);
             }
         }
@@ -227,6 +211,13 @@ final class WiredAccessoryManager implements WiredAccessoryCallbacks {
                     + " bits=" + switchCodeToString(switchValues, switchMask)
                     + " mask=" + Integer.toHexString(switchMask));
         }
+
+        // A PC's sound card reports a display's sound (HDMI, DisplayPort) as an input device with both
+        // SW_LINEOUT_INSERT and SW_VIDEOOUT_INSERT, and HdmiAudioJackObserver already connects it, with
+        // the PCM the audio HAL has to open as its address. The same display from here would come with no
+        // address, as a second HDMI device. Line out has no device in the audio policy of a PC.
+        switchMask &= ~SW_AVOUT_INSERT_BITS;
+        if (switchMask == 0) return;
 
         synchronized (mLock) {
             // Extracting the logic for unit test
