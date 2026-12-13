@@ -249,7 +249,7 @@ constructor(
             }
         card.clipToOutline = true
         card.elevation = themed.resources.displayMetrics.density * ELEVATION_DP
-        card.addView(buildContent(themed, entry, card))
+        card.addView(buildContent(themed, entry, card).apply { reserveCloseRail(themed, this) })
         close = buildCloseButton(themed, entry)
         card.addView(close)
         card.setOnClickListener { onCardClicked(entry) }
@@ -313,8 +313,25 @@ constructor(
         close.isInvisible = event.actionMasked == MotionEvent.ACTION_HOVER_EXIT
     }
 
+    /**
+     * The X has a rail of its own at the card's end, so it never covers the app's expand chevron or
+     * actions. The rail is empty space while the X is hidden, so the card does not jump on hover.
+     */
+    private fun reserveCloseRail(themed: Context, content: View) {
+        val rail = findDp(themed, CLOSE_SIZE_DP + 2 * CLOSE_MARGIN_DP)
+        content.layoutParams =
+            FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                )
+                .apply { marginEnd = rail }
+    }
+
+    private fun findDp(context: Context, dp: Float): Int =
+        (context.resources.displayMetrics.density * dp).toInt()
+
     private fun buildCloseButton(themed: Context, entry: NotificationEntry): View {
-        val size = (themed.resources.displayMetrics.density * CLOSE_SIZE_DP).toInt()
+        val size = findDp(themed, CLOSE_SIZE_DP)
         return ImageButton(themed).apply {
             // The same X as the notification rows' on hover.
             setImageResource(R.drawable.notification_dismiss_button_icon)
@@ -323,8 +340,8 @@ constructor(
             visibility = View.INVISIBLE
             layoutParams =
                 FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
-                    val margin = size / 4
-                    setMargins(margin, margin, margin, margin)
+                    val margin = findDp(themed, CLOSE_MARGIN_DP)
+                    setMargins(margin, findDp(themed, CLOSE_TOP_DP), margin, margin)
                 }
             setOnClickListener { hideFromUser(entry.key, "closed") }
         }
@@ -395,7 +412,9 @@ constructor(
         const val ANIMATION_MS = 250L
         const val SLIDE_DP = 48f
         const val ELEVATION_DP = 8f
-        const val CLOSE_SIZE_DP = 32f
+        const val CLOSE_SIZE_DP = 28f
+        const val CLOSE_MARGIN_DP = 4f
+        const val CLOSE_TOP_DP = 8f
         const val SWIPE_AWAY_FRACTION = 3
         const val CHECK_INTERVAL_MS = 1000L
     }
