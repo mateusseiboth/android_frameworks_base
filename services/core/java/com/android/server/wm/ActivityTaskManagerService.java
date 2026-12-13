@@ -272,6 +272,7 @@ import com.android.internal.app.ProcessMap;
 import com.android.internal.messages.nano.SystemMessageProto.SystemMessage;
 import com.android.internal.notification.SystemNotificationChannels;
 import com.android.internal.os.TransferPipe;
+import com.android.internal.policy.AppCloseRequest;
 import com.android.internal.policy.AttributeCache;
 import com.android.internal.policy.KeyguardDismissCallback;
 import com.android.internal.protolog.ProtoLog;
@@ -2313,11 +2314,34 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
             final int pid = Binder.getCallingPid();
             final long ident = Binder.clearCallingIdentity();
             try {
+                final Task task = mRootWindowContainer.anyTaskForId(taskId,
+                        MATCH_ATTACHED_TASK_OR_RECENT_TASKS);
+                if (task != null && requestCloseFromApp(task)) {
+                    return true;
+                }
                 return removeTask(taskId, "remove-by-pid#" + pid);
             } finally {
                 Binder.restoreCallingIdentity(ident);
             }
         }
+    }
+
+    /**
+     * The taskbar and Overview close a task here. A task whose top activity answers a close itself
+     * (see {@link AppCloseRequest}) is asked to close instead of being removed.
+     *
+     * @return true when the app got the request and the task must not be removed now
+     */
+    private boolean requestCloseFromApp(@NonNull Task task) {
+        final ActivityRecord top = task.getTopNonFinishingActivity();
+        if (top == null
+                || !AppCloseRequest.isHandledByApp(mContext, top.mActivityComponent, top.mUserId)) {
+            return false;
+        }
+        // Sent from the handler: the broadcast takes the activity manager lock.
+        mH.post(() -> AppCloseRequest.send(mContext, top.mActivityComponent, task.mTaskId,
+                top.mUserId));
+        return true;
     }
 
     boolean removeTask(int taskId, @NonNull String reason) {
