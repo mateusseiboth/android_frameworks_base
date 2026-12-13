@@ -102,6 +102,10 @@ interface IDesktopMode {
                         in @nullable RemoteTransition remoteTransition,
                         in @nullable IMoveToDesktopCallback callback);
 
+    /** Move a task with given `taskId` to the desk `deskId`, and activate that desk */
+    void moveTaskToDesk(int taskId, int deskId, in DesktopModeTransitionSource transitionSource,
+                        in @nullable IMoveToDesktopCallback callback);
+
     /**
      * Removes the default desktop on the given display.
      * @deprecated with multi-desks, we should use `removeDesk()`.
