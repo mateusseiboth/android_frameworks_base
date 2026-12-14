@@ -14,85 +14,12 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_hotspot">
-    <target android:name="ring1">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="strokeAlpha"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo="0.2" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="ring1_group">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleX"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo=".9" />
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleY"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo=".9" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="ring2">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="strokeAlpha"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="200"
-                    android:valueFrom="1"
-                    android:valueTo="0.2" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="ring2_group">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleX"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="200"
-                    android:valueFrom="1"
-                    android:valueTo=".9" />
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleY"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="200"
-                    android:valueFrom="1"
-                    android:valueTo=".9" />
-            </set>
-        </aapt:attr>
-    </target>
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20.36,4.15 Q24.45,10 20.36,15.85 L18.72,14.7 Q22.01,10 18.72,5.3 Z M3.64,15.85 Q-0.45,10 3.64,4.15 L5.28,5.3 Q1.99,10 5.28,14.7 Z M16.9,5.89 Q20.35,10 16.9,14.11 L15.37,12.83 Q17.74,10 15.37,7.17 Z M7.1,14.11 Q3.65,10 7.1,5.89 L8.63,7.17 Q6.26,10 8.63,12.83 Z M13,13.6 L13,21 L11,21 L11,13.6 Z M10,10 C10,8.9 10.9,8 12,8 C13.1,8 14,8.9 14,10 C14,11.1 13.1,12 12,12 C10.9,12 10,11.1 10,10 Z" />
+</vector>

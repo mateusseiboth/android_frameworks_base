@@ -14,85 +14,15 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_bluetooth_buds">
-    <target android:name="circle_left">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="translateX"
-                    android:startOffset="0"
-                    android:valueTo="23.7"
-                    android:valueFrom="26.7" />
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="scaleX"
-                    android:startOffset="0"
-                    android:valueTo="1"
-                    android:valueFrom="0.6" />
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="scaleY"
-                    android:startOffset="0"
-                    android:valueTo="1"
-                    android:valueFrom="0.6" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="circle_left_path">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="50"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="0"
-                    android:valueTo="1"
-                    android:valueFrom="0" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="circle_right">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="translateX"
-                    android:startOffset="0"
-                    android:valueTo="41.75"
-                    android:valueFrom="38.75" />
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="scaleX"
-                    android:startOffset="0"
-                    android:valueTo="1"
-                    android:valueFrom="0.6" />
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="scaleY"
-                    android:startOffset="0"
-                    android:valueTo="1"
-                    android:valueFrom="0.6" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="circle_right_path">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="50"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="0"
-                    android:valueTo="1"
-                    android:valueFrom="0" />
-            </set>
-        </aapt:attr>
-    </target>
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.72,6.7 L10.92,9.58 L10.92,3 Q10.92,2.55 11.24,2.24 Q11.55,1.92 12,1.92 Q12.41,1.92 12.72,2.2 L17.72,6.7 Q18.05,7 18.08,7.44 Q18.1,7.89 17.8,8.22 Q17.76,8.26 17.72,8.3 L13.61,12 L17.72,15.7 Q18.05,16 18.08,16.44 Q18.1,16.89 17.8,17.22 Q17.76,17.26 17.72,17.3 L12.72,21.8 Q12.39,22.1 11.94,22.08 Q11.5,22.05 11.2,21.72 Q10.92,21.41 10.92,21 L10.92,14.42 L7.72,17.3 L6.28,15.7 L10.39,12 L6.28,8.3 Z M13.08,9.58 L15.39,7.5 L13.08,5.42 Z M13.08,14.42 L13.08,18.58 L15.39,16.5 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M19.35,12 C19.35,11.23 19.98,10.6 20.75,10.6 C21.52,10.6 22.15,11.23 22.15,12 C22.15,12.77 21.52,13.4 20.75,13.4 C19.98,13.4 19.35,12.77 19.35,12 Z M1.85,12 C1.85,11.23 2.48,10.6 3.25,10.6 C4.02,10.6 4.65,11.23 4.65,12 C4.65,12.77 4.02,13.4 3.25,13.4 C2.48,13.4 1.85,12.77 1.85,12 Z" />
+</vector>

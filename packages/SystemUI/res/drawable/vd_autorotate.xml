@@ -15,75 +15,11 @@
     limitations under the License.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:name="root_vector"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <group
-        android:name="root_group"
-        android:pivotX="32"
-        android:pivotY="32"
-        android:scaleX="0.726"
-        android:scaleY="0.726"
-        android:translateX="-20"
-        android:translateY="-20">
-        <group
-            android:name="box_group"
-            android:pivotX="32"
-            android:pivotY="32"
-            android:rotation="-45">
-
-            <path
-                android:name="box_path_a"
-                android:pathData="M24.4375 22.3438C24.4375 21.7915 24.8852 21.3438 25.4375 21.3438H38.5625C39.1148 21.3438 39.5625 21.7915 39.5625 22.3438V41.6562C39.5625 42.2085 39.1148 42.6562 38.5625 42.6562H25.4375C24.8852 42.6562 24.4375 42.2085 24.4375 41.6562V22.3438Z"
-                android:strokeWidth="3"
-                android:strokeColor="#ffffff"
-                android:strokeLineCap="round"
-                android:trimPathStart="0.607"
-                android:trimPathEnd="1"
-                android:trimPathOffset="0.412" />
-
-            <path
-                android:name="box_path_b"
-                android:pathData="M24.4375 22.3438C24.4375 21.7915 24.8852 21.3438 25.4375 21.3438H38.5625C39.1148 21.3438 39.5625 21.7915 39.5625 22.3438V41.6562C39.5625 42.2085 39.1148 42.6562 38.5625 42.6562H25.4375C24.8852 42.6562 24.4375 42.2085 24.4375 41.6562V22.3438Z"
-                android:strokeWidth="3"
-                android:strokeColor="#ffffff"
-                android:strokeLineCap="round"
-                android:trimPathEnd="0.393"
-                android:trimPathOffset="0.52" />
-
-            <group
-                android:name="arrow_group_a"
-                android:rotation="45"
-                android:translateX="25.1"
-                android:translateY="21.34">
-                <path
-                    android:name="arrow_path_a"
-                    android:pathData="M0 -5.49219V-1.49012e-07H5.53906"
-                    android:strokeWidth="3"
-                    android:strokeColor="#ffffff"
-                    android:strokeLineCap="round"
-                    android:strokeLineJoin="round" />
-            </group>
-
-            <group
-                android:name="arrow_group_b"
-                android:rotation="-135"
-                android:translateX="38.8"
-                android:translateY="42.66">
-                <path
-                    android:name="arrow_path_b"
-                    android:pathData="M0 -5.49219V-1.49012e-07H5.53906"
-                    android:strokeWidth="3"
-                    android:strokeColor="#ffffff"
-                    android:strokeLineCap="round"
-                    android:strokeLineJoin="round" />
-            </group>
-
-        </group>
-    </group>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21.42,14.52 Q19.73,20.82 13.27,21.67 Q8.06,22.35 4.93,18.81 L4.67,20 L2.72,19.59 L3.44,16.17 Q3.53,15.76 3.88,15.54 Q4.22,15.31 4.63,15.4 Q4.68,15.41 4.73,15.42 L8.06,16.51 L7.44,18.4 Q9.7,20.12 13.01,19.68 Q18.15,19.01 19.49,14.01 Z M2.58,9.48 Q4.27,3.18 10.73,2.33 Q15.94,1.65 19.07,5.19 L19.33,4 L21.28,4.41 L20.56,7.83 Q20.47,8.24 20.12,8.46 Q19.78,8.69 19.37,8.6 Q19.32,8.59 19.27,8.58 L15.94,7.49 L16.56,5.6 Q14.3,3.88 10.99,4.32 Q5.85,4.99 4.51,9.99 Z M10.35,8 L13.65,8 C14.26,8 14.75,8.49 14.75,9.1 L14.75,14.9 C14.75,15.51 14.26,16 13.65,16 L10.35,16 C9.74,16 9.25,15.51 9.25,14.9 L9.25,9.1 C9.25,8.49 9.74,8 10.35,8 Z" />
 </vector>
-
-
-

@@ -14,13 +14,12 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-<vector
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="24dp"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
-    android:viewportWidth="24.0"
-    android:viewportHeight="24.0">
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M7.4,10.94H2.45V5.99l2,0.01v1.53l4.61,-4.61c0.64,-0.64 1.67,-0.66 2.29,-0.04l8.18,8.18h-2.83l-6.48,-6.48L5.86,8.95H7.4V10.94zM16.6,13.06l0.01,2h1.53l-4.36,4.36l-6.48,-6.48H4.46l8.19,8.19c0.62,0.62 1.65,0.6 2.29,-0.04l4.61,-4.61l0.01,0.01v1.53h1.99v-4.95H16.6z"/>
+        android:pathData="M21.42,14.52 Q19.73,20.82 13.27,21.67 Q8.06,22.35 4.93,18.81 L4.67,20 L2.72,19.59 L3.44,16.17 Q3.53,15.76 3.88,15.54 Q4.22,15.31 4.63,15.4 Q4.68,15.41 4.73,15.42 L8.06,16.51 L7.44,18.4 Q9.7,20.12 13.01,19.68 Q18.15,19.01 19.49,14.01 Z M2.58,9.48 Q4.27,3.18 10.73,2.33 Q15.94,1.65 19.07,5.19 L19.33,4 L21.28,4.41 L20.56,7.83 Q20.47,8.24 20.12,8.46 Q19.78,8.69 19.37,8.6 Q19.32,8.59 19.27,8.58 L15.94,7.49 L16.56,5.6 Q14.3,3.88 10.99,4.32 Q5.85,4.99 4.51,9.99 Z M10.35,8 L13.65,8 C14.26,8 14.75,8.49 14.75,9.1 L14.75,14.9 C14.75,15.51 14.26,16 13.65,16 L10.35,16 C9.74,16 9.25,15.51 9.25,14.9 L9.25,9.1 C9.25,8.49 9.74,8 10.35,8 Z" />
 </vector>

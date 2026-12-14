@@ -14,63 +14,12 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_data_saver">
-    <target android:name="circle_group">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="rotation"
-                    android:valueFrom="0"
-                    android:valueTo="-180" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="plus_group_exit">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="250"
-                    android:interpolator="@anim/ease"
-                    android:propertyName="scaleX"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo=".25" />
-                <objectAnimator
-                    android:duration="250"
-                    android:interpolator="@anim/ease"
-                    android:propertyName="scaleY"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo=".25" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="plus_path_exit">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="25"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="75"
-                    android:valueFrom="1"
-                    android:valueTo="0" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="plus_path_entry">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="0"
-                    android:propertyName="fillAlpha"
-                    android:startOffset="0"
-                    android:valueFrom="0"
-                    android:valueTo="0" />
-            </set>
-        </aapt:attr>
-    </target>
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M16.41,3.7 Q19.27,5.22 20.59,8.18 Q21.9,11.13 21.12,14.27 Q20.34,17.41 17.79,19.41 Q15.24,21.4 12,21.4 Q8.76,21.4 6.21,19.41 Q3.66,17.41 2.88,14.27 Q2.1,11.13 3.41,8.18 Q4.73,5.22 7.59,3.7 L8.67,5.73 Q3.77,8.34 5.11,13.72 Q6.45,19.1 12,19.1 Q17.55,19.1 18.89,13.72 Q20.23,8.34 15.33,5.73 Z M13,8.6 L13,11 L15.4,11 L15.4,13 L13,13 L13,15.4 L11,15.4 L11,13 L8.6,13 L8.6,11 L11,11 L11,8.6 Z" />
+</vector>

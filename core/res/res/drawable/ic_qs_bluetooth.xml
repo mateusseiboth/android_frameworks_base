@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
     Copyright (C) 2016 The Android Open Source Project
 
@@ -14,12 +15,12 @@
     limitations under the License.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-        android:width="24dp"
-        android:height="24dp"
-        android:viewportWidth="24.0"
-        android:viewportHeight="24.0"
-        android:tint="?android:attr/colorControlNormal">
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?android:attr/colorControlNormal">
     <path
         android:fillColor="@android:color/white"
-        android:pathData="M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41L11,22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59L13,5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z"/>
+        android:pathData="M7.72,6.7 L10.92,9.58 L10.92,3 Q10.92,2.55 11.24,2.24 Q11.55,1.92 12,1.92 Q12.41,1.92 12.72,2.2 L17.72,6.7 Q18.05,7 18.08,7.44 Q18.1,7.89 17.8,8.22 Q17.76,8.26 17.72,8.3 L13.61,12 L17.72,15.7 Q18.05,16 18.08,16.44 Q18.1,16.89 17.8,17.22 Q17.76,17.26 17.72,17.3 L12.72,21.8 Q12.39,22.1 11.94,22.08 Q11.5,22.05 11.2,21.72 Q10.92,21.41 10.92,21 L10.92,14.42 L7.72,17.3 L6.28,15.7 L10.39,12 L6.28,8.3 Z M13.08,9.58 L15.39,7.5 L13.08,5.42 Z M13.08,14.42 L13.08,18.58 L15.39,16.5 Z" />
 </vector>
