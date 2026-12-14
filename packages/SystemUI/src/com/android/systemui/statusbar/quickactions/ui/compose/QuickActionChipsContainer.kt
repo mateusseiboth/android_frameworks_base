@@ -75,7 +75,7 @@ fun QuickActionChipsContainer(
                         Launch(chip = chip, isDarkProvider = isDarkProvider)
                     }
                     is QuickActionChipModel.PopupChip -> {
-                        Popup(chip = chip)
+                        Popup(chip = chip, isDarkProvider = isDarkProvider)
                     }
                     is QuickActionChipModel.Hidden -> {}
                 }
@@ -163,7 +163,11 @@ private val chipTextStyle
         )
 
 @Composable
-private fun Popup(chip: QuickActionChipModel.PopupChip, modifier: Modifier = Modifier) {
+private fun Popup(
+    chip: QuickActionChipModel.PopupChip,
+    isDarkProvider: (Rect) -> Boolean,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
 
     val boundsCache = remember { RectF() }
@@ -191,14 +195,21 @@ private fun Popup(chip: QuickActionChipModel.PopupChip, modifier: Modifier = Mod
     val equalizer = chip.equalizer
     val title = (chip.chipContent as? ChipContent.Text)?.text
     if (equalizer != null && title != null) {
-        MediaTitleChip(
+        // The bar's own ink (black on a light bar, white on a dark one), as the clock has.
+        WithAdaptiveTint(
+            highlightModel = ChipHighlightModel.Transparent,
+            isDarkProvider = isDarkProvider,
             modifier = positionedModifier,
-            title = title,
-            equalizer = equalizer,
-            isSelected = chip.isPopupShown,
-            contentDescription = chip.contentDescription,
-            onClick = { chip.togglePopup(context, RectF(boundsCache)) },
-        )
+        ) { ink ->
+            MediaTitleChip(
+                title = title,
+                equalizer = equalizer,
+                ink = ink,
+                isSelected = chip.isPopupShown,
+                contentDescription = chip.contentDescription,
+                onClick = { chip.togglePopup(context, RectF(boundsCache)) },
+            )
+        }
     } else if (chip.chipId == QuickActionChipId.ShareScreenPrivacyIndicator) {
         QuickActionChip(
             modifier = positionedModifier,

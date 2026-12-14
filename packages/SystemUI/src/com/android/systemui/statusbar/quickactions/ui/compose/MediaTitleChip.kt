@@ -23,7 +23,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -52,6 +51,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -77,6 +78,8 @@ import kotlin.math.cos
 fun MediaTitleChip(
     title: String,
     equalizer: ChipEqualizer,
+    /** The bar's ink: the title's color, and the fill's at a low alpha. */
+    ink: Color,
     isSelected: Boolean,
     contentDescription: ContentDescription?,
     onClick: () -> Unit,
@@ -84,8 +87,8 @@ fun MediaTitleChip(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val isDark = isSystemInDarkTheme()
-    val ink = MaterialTheme.colorScheme.onSurface
+    // Light ink means a dark bar.
+    val isDark = ink.luminance() > 0.5f
     // A faint fill of the bar's ink, stronger while hovered or while the popup is open.
     val fillAlpha =
         when {
@@ -118,7 +121,7 @@ fun MediaTitleChip(
                     .padding(start = 8.dp, end = 10.dp),
         ) {
             Equalizer(
-                color = equalizer.accent ?: MaterialTheme.colorScheme.primary,
+                color = readableAccent(equalizer.accent ?: MaterialTheme.colorScheme.primary, ink),
                 isPlaying = equalizer.isPlaying,
             )
             ChipTitle(
@@ -130,6 +133,15 @@ fun MediaTitleChip(
         }
     }
 }
+
+/**
+ * The art's tone, kept readable on the bar: the art's tones are light (made for dark cards), so on a
+ * light bar the tone is taken part of the way to the bar's dark ink.
+ */
+private fun readableAccent(accent: Color, ink: Color): Color =
+    if (ink.luminance() > 0.5f) accent else lerp(accent, ink, LIGHT_BAR_ACCENT_DARKEN)
+
+private const val LIGHT_BAR_ACCENT_DARKEN = 0.45f
 
 /** The title: one line, fading at its end when it does not fit, scrolling while hovered. */
 @Composable
