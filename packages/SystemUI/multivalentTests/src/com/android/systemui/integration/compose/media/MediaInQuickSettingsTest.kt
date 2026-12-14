@@ -35,6 +35,7 @@ import com.android.systemui.integration.SystemUiIntegrationTest
 import com.android.systemui.jank.interactionJankMonitor
 import com.android.systemui.kosmos.runCurrent
 import com.android.systemui.kosmos.runTest
+import com.android.systemui.media.pulse.ui.viewmodel.pulseViewModelFactory
 import com.android.systemui.media.remedia.data.repository.fakeActiveMediaData
 import com.android.systemui.media.remedia.data.repository.setFakeCurrentMediaData
 import com.android.systemui.notifications.intelligence.rules.ui.viewmodel.notificationRulesParentViewModelFactory
@@ -106,6 +107,7 @@ class MediaInQuickSettingsTest : SysuiTestCase() {
             notificationStackScrollView = { kosmos.notificationScrollView },
             notificationsPlaceholderViewModelFactory =
                 kosmos.notificationsPlaceholderViewModelFactory,
+            pulseViewModelFactory = kosmos.pulseViewModelFactory,
         )
 
     @Before
