@@ -70,6 +70,8 @@ import dagger.assisted.Assisted;
 import dagger.assisted.AssistedFactory;
 import dagger.assisted.AssistedInject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -128,6 +130,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private final android.os.Handler mHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mHideTop = () -> setTopRevealed(false);
+    // Undoes what the window follows on a PC (the taskbar, the bar's settings) while attached.
+    private final List<Runnable> mUnfollow = new ArrayList<>();
 
     private final ConfigurationController.ConfigurationListener mConfigurationListener =
             new ConfigurationController.ConfigurationListener() {
@@ -203,6 +207,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     @Override
     public void attach() {
         mStatusBarWindowView.setStatusBarConfigurationController(mStatusBarConfigurationController);
+        // Before the layout params: they take the bar's position from what this reads.
+        followBar();
         // Now that the status bar window encompasses the sliding panel and its
         // translucent backdrop, the entire thing is made TRANSLUCENT and is
         // hardware-accelerated.
@@ -210,8 +216,10 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         mLp = getBarLayoutParams(mContext.getDisplay().getRotation());
         Trace.endSection();
 
+        boolean added = false;
         try {
             mWindowManager.addView(mStatusBarWindowView, mLp);
+            added = true;
             mMultiDisplayLogger.logStatusBarWindowAdded(mDisplayId);
         } catch (WindowManager.InvalidDisplayException e) {
             mMultiDisplayLogger.logStatusBarWindowAddFailure(mDisplayId);
@@ -230,12 +238,24 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
 
         mContentInsetsProvider.addCallback(this::calculateStatusBarLocationsForAllRotations);
         calculateStatusBarLocationsForAllRotations();
-        mIsAttached = true;
+        // A window the display refused is not in the window manager: nothing may update it.
+        mIsAttached = added;
         apply(mCurrentState);
     }
 
+    /**
+     * The store stops the controller of a removed display from a background thread, while the
+     * bar's listeners update the window from the main thread (#337): the window leaves on the main
+     * thread, so no update runs between the attached check and the removal, nor after it.
+     */
     @Override
     public void stop() {
+        mHandler.post(this::removeWindow);
+    }
+
+    private void removeWindow() {
+        mIsAttached = false;
+        unfollowBar();
         try {
             mWindowManager.removeView(mStatusBarWindowView);
             mMultiDisplayLogger.logStatusBarWindowRemoved(mDisplayId);
@@ -458,6 +478,18 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         View container = getBackgroundView();
         container.setBackground(null);
         setContainerWidth(container, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    /**
+     * What the single bar's window follows while it is attached: the width its contents want, the
+     * taskbar it sits on and the settings that place it there. All of it ends in
+     * {@link #unfollowBar}: the controller of a removed display stayed among the taskbar's
+     * listeners, and the next reveal of an auto hidden taskbar updated its removed window (#337).
+     */
+    private void followBar() {
+        if (!mIsSingleBar) {
+            return;
+        }
         // A window that provides insets is laid out by the window manager with no requested size,
         // and a WRAP_CONTENT width then becomes the display's: the width goes in pixels instead,
         // the width the contents want (measured without the window's limit, DesktopStatusBar).
@@ -472,15 +504,43 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             }
             return kotlin.Unit.INSTANCE;
         });
+        mUnfollow.add(() -> PcSingleBar.setContentWidthListener(mStatusBarWindowView, null));
         observeNavWidth();
         // The taskbar hides for a fullscreen app: this half of the bar goes with it, out of sight
-        // and out of the way of the app's touches.
-        PcSingleBar.addTaskbarHiddenListener(hidden -> {
+        // and out of the way of the app's touches. The listener gets the state at once.
+        kotlin.jvm.functions.Function1<Boolean, kotlin.Unit> onTaskbarHidden = hidden -> {
             mTaskbarHidden = hidden;
             mStatusBarWindowView.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
             apply(mCurrentState);
             return kotlin.Unit.INSTANCE;
-        });
+        };
+        PcSingleBar.addTaskbarHiddenListener(onTaskbarHidden);
+        mUnfollow.add(() -> PcSingleBar.removeTaskbarHiddenListener(onTaskbarHidden));
+    }
+
+    /** Ends {@link #followBar} and the window's pending moves: it is leaving the window manager. */
+    private void unfollowBar() {
+        mUnfollow.forEach(Runnable::run);
+        mUnfollow.clear();
+        if (mFloatAnimator != null) {
+            mFloatAnimator.cancel();
+        }
+        mHandler.removeCallbacks(mHideTop);
+    }
+
+    /** Runs {@code action} on each change of the Settings.System {@code name}, until unfollowed. */
+    private void observeSystemSetting(String name, Runnable action) {
+        android.database.ContentObserver observer =
+                new android.database.ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        action.run();
+                    }
+                };
+        mContext.getContentResolver().registerContentObserver(
+                android.provider.Settings.System.getUriFor(name), false, observer,
+                android.os.UserHandle.USER_ALL);
+        mUnfollow.add(() -> mContext.getContentResolver().unregisterContentObserver(observer));
     }
 
     /**
@@ -501,22 +561,14 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             return;
         }
         mNavWidthPx = PcBarSettings.readNavWidthPx(mContext);
-        mContext.getContentResolver().registerContentObserver(
-                android.provider.Settings.System.getUriFor(PcBarSettings.NAV_WIDTH_PX),
-                false,
-                new android.database.ContentObserver(new android.os.Handler(
-                        android.os.Looper.getMainLooper())) {
-                    @Override
-                    public void onChange(boolean selfChange) {
-                        int width = PcBarSettings.readNavWidthPx(mContext);
-                        if (width == mNavWidthPx) {
-                            return;
-                        }
-                        mNavWidthPx = width;
-                        apply(mCurrentState);
-                    }
-                },
-                android.os.UserHandle.USER_ALL);
+        observeSystemSetting(PcBarSettings.NAV_WIDTH_PX, () -> {
+            int width = PcBarSettings.readNavWidthPx(mContext);
+            if (width == mNavWidthPx) {
+                return;
+            }
+            mNavWidthPx = width;
+            apply(mCurrentState);
+        });
     }
 
     /**
@@ -525,23 +577,14 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      */
     private void observeDockStatusEnd() {
         mNavWidthPx = PcBarSettings.readDockStatusEndPx(mContext, mDisplayId);
-        mContext.getContentResolver().registerContentObserver(
-                android.provider.Settings.System.getUriFor(
-                        PcBarSettings.dockStatusEndKey(mDisplayId)),
-                false,
-                new android.database.ContentObserver(new android.os.Handler(
-                        android.os.Looper.getMainLooper())) {
-                    @Override
-                    public void onChange(boolean selfChange) {
-                        int end = PcBarSettings.readDockStatusEndPx(mContext, mDisplayId);
-                        if (end == mNavWidthPx) {
-                            return;
-                        }
-                        mNavWidthPx = end;
-                        apply(mCurrentState);
-                    }
-                },
-                android.os.UserHandle.USER_ALL);
+        observeSystemSetting(PcBarSettings.dockStatusEndKey(mDisplayId), () -> {
+            int end = PcBarSettings.readDockStatusEndPx(mContext, mDisplayId);
+            if (end == mNavWidthPx) {
+                return;
+            }
+            mNavWidthPx = end;
+            apply(mCurrentState);
+        });
     }
 
     /**
@@ -555,18 +598,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         }
         mFloatProgress = PcBarSettings.isAttached(mContext, mDisplayId) ? 0f : 1f;
         applyFloatProgress(mFloatProgress);
-        mContext.getContentResolver().registerContentObserver(
-                android.provider.Settings.System.getUriFor(
-                        PcBarSettings.attachedKey(mDisplayId)),
-                false,
-                new android.database.ContentObserver(new android.os.Handler(
-                        android.os.Looper.getMainLooper())) {
-                    @Override
-                    public void onChange(boolean selfChange) {
-                        floatTo(PcBarSettings.isAttached(mContext, mDisplayId) ? 0f : 1f);
-                    }
-                },
-                android.os.UserHandle.USER_ALL);
+        observeSystemSetting(PcBarSettings.attachedKey(mDisplayId),
+                () -> floatTo(PcBarSettings.isAttached(mContext, mDisplayId) ? 0f : 1f));
     }
 
     private void floatTo(float target) {
