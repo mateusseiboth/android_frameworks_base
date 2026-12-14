@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
@@ -34,12 +36,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.desktop.PcBarSettings
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.scene.shared.model.Overlays
@@ -109,8 +113,7 @@ fun ContentScope.QuickActionsPanel(
 ) {
     val density = LocalDensity.current
     val edgePaddingPx = with(density) { QuickActions.Dimensions.EdgePadding.roundToPx() }
-    val context = LocalContext.current
-    val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
+    val placement = rememberPanelPlacement(viewModel)
 
     val panelModifier =
         modifier
@@ -123,24 +126,19 @@ fun ContentScope.QuickActionsPanel(
                 var y = 0
 
                 if (anchorBounds != null) {
-                    val chipCenterX =
-                        anchorBounds.left + ((anchorBounds.right - anchorBounds.left) / 2f)
-
-                    val desiredX = chipCenterX - (popupWidth / 2f)
+                    val desired = placement.place(anchorBounds, popupWidth, popupHeight)
                     val maxRight = constraints.maxWidth - edgePaddingPx
                     x =
-                        desiredX
-                            .roundToInt()
-                            .coerceIn(edgePaddingPx, maxOf(edgePaddingPx, maxRight - popupWidth))
-
-                    // The single bar is at the bottom of the screen: the popup opens above it.
-                    val desiredY =
-                        if (isSingleBar) anchorBounds.top - popupHeight else anchorBounds.bottom
+                        desired.x.coerceIn(
+                            edgePaddingPx,
+                            maxOf(edgePaddingPx, maxRight - popupWidth),
+                        )
                     val maxBottom = constraints.maxHeight - edgePaddingPx
                     y =
-                        desiredY
-                            .roundToInt()
-                            .coerceIn(edgePaddingPx, maxOf(edgePaddingPx, maxBottom - popupHeight))
+                        desired.y.coerceIn(
+                            edgePaddingPx,
+                            maxOf(edgePaddingPx, maxBottom - popupHeight),
+                        )
                 }
 
                 layout(constraints.maxWidth, constraints.maxHeight) {
@@ -194,6 +192,52 @@ fun ContentScope.QuickActionsPanel(
     }
 }
 
+/** Where a popup [width] by [height] goes for the chip at [anchor], before it is kept on screen. */
+private fun interface PanelPlacement {
+    fun place(anchor: RectF, width: Int, height: Int): IntOffset
+}
+
+/**
+ * The popups are centered on their chip, below it in the two bars and above the single bar (whose
+ * chips report the bar's top as theirs). The media popup has its own place
+ * ([mediaPanelPlacement]).
+ */
+@Composable
+private fun rememberPanelPlacement(viewModel: StatusBarPopupViewModel): PanelPlacement {
+    val context = LocalContext.current
+    val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
+    if (viewModel is MediaControlPopupViewModel) {
+        val isCentered by
+            remember(context) { PcBarSettings.mediaChipCentered(context) }
+                .collectAsState(initial = PcBarSettings.isMediaChipCentered(context))
+        val gapPx = with(LocalDensity.current) { QuickActions.Dimensions.MediaGap.roundToPx() }
+        return remember(isSingleBar, isCentered, gapPx) {
+            mediaPanelPlacement(isSingleBar, isCentered, gapPx)
+        }
+    }
+    return remember(isSingleBar) { centeredPanelPlacement(isSingleBar) }
+}
+
+private fun centeredPanelPlacement(isSingleBar: Boolean) = PanelPlacement { anchor, width, height ->
+    IntOffset(
+        (anchor.centerX() - width / 2f).roundToInt(),
+        (if (isSingleBar) anchor.top - height else anchor.bottom).roundToInt(),
+    )
+}
+
+/**
+ * The media popup. Two bars: right below the chip, starting where the chip starts (the chip sits
+ * next to the date, at the left), or centered under it when it is centered (Center the media
+ * player). The single bar and its classic layout: above the bar, centered on the chip in the status
+ * area. Never at the top right.
+ */
+private fun mediaPanelPlacement(isSingleBar: Boolean, isCentered: Boolean, gapPx: Int) =
+    PanelPlacement { anchor, width, height ->
+        val x = if (isSingleBar || isCentered) anchor.centerX() - width / 2f else anchor.left
+        val y = if (isSingleBar) anchor.top - height - gapPx else anchor.bottom + gapPx
+        IntOffset(x.roundToInt(), y.roundToInt())
+    }
+
 object QuickActions {
     object Elements {
         val Panel = ElementKey("QuickActionsOverlayPanel")
@@ -202,5 +246,9 @@ object QuickActions {
     object Dimensions {
         val EdgePadding: Dp
             @Composable @ReadOnlyComposable get() = 12.dp
+
+        /** Between the media popup and its bar. */
+        val MediaGap: Dp
+            @Composable @ReadOnlyComposable get() = 8.dp
     }
 }

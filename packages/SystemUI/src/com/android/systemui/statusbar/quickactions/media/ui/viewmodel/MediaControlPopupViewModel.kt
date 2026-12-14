@@ -20,31 +20,25 @@ import com.android.systemui.media.controls.ui.controller.MediaHierarchyManager
 import com.android.systemui.media.controls.ui.view.MediaHost
 import com.android.systemui.media.controls.ui.view.MediaHostState
 import com.android.systemui.media.dagger.MediaModule
-import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
+import com.android.systemui.media.pulse.ui.viewmodel.PulseViewModel
+import com.android.systemui.statusbar.quickactions.domain.interactor.QuickActionsInteractor
 import com.android.systemui.statusbar.quickactions.popups.ui.viewmodel.StatusBarPopupViewModel
-import com.android.systemui.media.remedia.data.repository.MediaRepositoryImpl
-import com.android.systemui.statusbar.quickactions.media.data.ActiveMediaSessions
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import javax.inject.Named
-import kotlinx.coroutines.flow.StateFlow
 
+/**
+ * The popup of the bar's media chip. With the media controls in Compose it shows the PC's media
+ * player ([PulseViewModel]), every session that plays, with a media notification or not; else the
+ * legacy carousel in [mediaHost].
+ */
 class MediaControlPopupViewModel
 @AssistedInject
 constructor(
-    val mediaViewModelFactory: MediaViewModel.Factory,
+    val pulseViewModelFactory: PulseViewModel.Factory,
     @param:Named(MediaModule.POPUP) val mediaHost: MediaHost,
-    activeMediaSessions: ActiveMediaSessions,
-    private val mediaRepository: MediaRepositoryImpl,
+    private val quickActionsInteractor: QuickActionsInteractor,
 ) : StatusBarPopupViewModel {
-
-    /** What plays without a media card (no media notification), with its controls. */
-    val activeSession: StateFlow<ActiveMediaSessions.Session?> = activeMediaSessions.current
-
-    /** Whether the media cards have something to show; else the popup shows [activeSession]. */
-    val hasMediaCards: Boolean
-        get() = mediaRepository.currentMedia.any { it.isActive }
-
 
     init {
         with(mediaHost) {
@@ -55,6 +49,11 @@ constructor(
             disableScrolling = true
             init(MediaHierarchyManager.LOCATION_STATUS_BAR_POPUP)
         }
+    }
+
+    /** Closes the popup: the player opened the app. */
+    fun close() {
+        quickActionsInteractor.close()
     }
 
     @AssistedFactory

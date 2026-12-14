@@ -19,9 +19,8 @@ package com.android.systemui.statusbar.quickactions.media.ui.viewmodel
 import android.content.applicationContext
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.media.controls.ui.view.qsMediaHost
-import com.android.systemui.media.remedia.ui.viewmodel.factory.mediaViewModelFactory
-import com.android.systemui.media.remedia.data.repository.mediaRepository
-import com.android.systemui.statusbar.quickactions.media.domain.interactor.activeMediaSessions
+import com.android.systemui.media.pulse.ui.viewmodel.pulseViewModelFactory
+import com.android.systemui.statusbar.quickactions.domain.interactor.quickActionsInteractor
 import com.android.systemui.statusbar.quickactions.media.domain.interactor.mediaControlChipInteractor
 
 val Kosmos.mediaControlPopupViewModelFactory by
@@ -29,10 +28,9 @@ val Kosmos.mediaControlPopupViewModelFactory by
         object : MediaControlPopupViewModel.Factory {
             override fun create() =
                 MediaControlPopupViewModel(
+                    pulseViewModelFactory = pulseViewModelFactory,
                     mediaHost = qsMediaHost,
-                    mediaViewModelFactory = mediaViewModelFactory,
-                    activeMediaSessions = activeMediaSessions,
-                    mediaRepository = mediaRepository,
+                    quickActionsInteractor = quickActionsInteractor,
                 )
         }
     }

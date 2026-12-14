@@ -180,7 +180,12 @@ private fun Popup(chip: QuickActionChipModel.PopupChip, modifier: Modifier = Mod
                 boundsInWindow.bottom,
             )
             // The single bar's window is not at the screen's corner, the popups are placed on it.
-            if (isSingleBar) boundsCache.set(PcSingleBar.toScreen(view, boundsCache))
+            if (isSingleBar) {
+                boundsCache.set(PcSingleBar.toScreen(view, boundsCache))
+                // Its window is as high as the bar: the popups open above the bar, not over it,
+                // so the chip's top becomes the window's (the bar's) top.
+                boundsCache.top -= boundsInWindow.top
+            }
         }
 
     if (chip.chipId == QuickActionChipId.ShareScreenPrivacyIndicator) {
