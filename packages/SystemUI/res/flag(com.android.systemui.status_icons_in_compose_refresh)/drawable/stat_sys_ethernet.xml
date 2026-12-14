@@ -15,18 +15,15 @@
   ~ limitations under the License.
   -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:autoMirrored="true"
-    android:width="18.2dp"
-    android:height="11.7dp"
-    android:viewportWidth="51.36"
-    android:viewportHeight="33.04">
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:autoMirrored="true">
     <path
         android:fillColor="#FFF"
-        android:pathData="M13.9 2.56l-3.08-2.55L0 13.04l10.82 13.04 3.08-2.55L5.2 13.04l8.7-10.48zM12.36 15.04h4v-4h-4v4zm20-4h-4v4h4v-4zm-12 4h4v-4h-4v4zm13.54-15.04l-3.08 2.55L39.52 13.04l-8.7 10.48 3.08 2.55L44.72 13.04 33.9 0z"/>
+        android:pathData="M9.7,2.75 L14.3,2.75 C14.96,2.75 15.5,3.29 15.5,3.95 L15.5,7.8 C15.5,8.46 14.96,9 14.3,9 L13,9 L13,11 L17.75,11 L17.75,17.87 Q17.51,18.44 17.51,19.25 Q17.51,20.57 18.14,21.25 L16.2,21.25 C15.54,21.25 15,20.71 15,20.05 L15,16.2 C15,15.54 15.54,15 16.2,15 L17.4,15 L17.4,13 L6.6,13 L6.6,15 L7.8,15 C8.46,15 9,15.54 9,16.2 L9,20.05 C9,20.71 8.46,21.25 7.8,21.25 L3.45,21.25 C2.79,21.25 2.25,20.71 2.25,20.05 L2.25,16.2 C2.25,15.54 2.79,15 3.45,15 L4.6,15 L4.6,12 Q4.6,11.59 4.89,11.29 Q5.19,11 5.6,11 L11,11 L11,9 L9.7,9 C9.04,9 8.5,8.46 8.5,7.8 L8.5,3.95 C8.5,3.29 9.04,2.75 9.7,2.75 Z" />
     <path
         android:fillColor="#FFF"
-        android:pathData="M47.36,29.04l4.000000,0.000000l0.000000,4.000000l-4.000000,0.000000z"/>
-    <path
-        android:fillColor="#FFF"
-        android:pathData="M47.36,9.04l4.000000,0.000000l0.000000,16.100000l-4.000000,0.000000z"/>
+        android:pathData="M21.25,11.25 L21.25,15.75 L19.25,15.75 L19.25,11.25 Z M19.01,19.25 C19.01,18.57 19.57,18.01 20.25,18.01 C20.93,18.01 21.49,18.57 21.49,19.25 C21.49,19.93 20.93,20.49 20.25,20.49 C19.57,20.49 19.01,19.93 19.01,19.25 Z" />
 </vector>

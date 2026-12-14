@@ -115,7 +115,9 @@ public class PhoneStatusBarPolicy
     private static final String TAG = "PhoneStatusBarPolicy";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
-    static final int LOCATION_STATUS_ICON_ID = PrivacyType.TYPE_LOCATION.getIconId();
+    // The bar's own pin, drawn with the other status icons. The permission screens keep
+    // perm_group_location, which PrivacyType.TYPE_LOCATION still returns.
+    static final int LOCATION_STATUS_ICON_ID = R.drawable.stat_sys_location;
 
     private final String mSlotHotspot;
     private final String mSlotBluetooth;
