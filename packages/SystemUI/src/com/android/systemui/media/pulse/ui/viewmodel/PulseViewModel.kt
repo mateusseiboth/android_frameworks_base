@@ -255,8 +255,11 @@ constructor(
             positionAtMs = null,
             speed = if (session.state == MediaSessionState.Playing) 1f else 0f,
             durationMs = if (session.canShowSeekbar) session.durationMs else 0L,
-            outputName = session.outputDevice.name,
-            outputIcon = session.outputDevice.icon,
+            // The pipeline may name no output (nothing routed yet): the media output then.
+            outputName = session.outputDevice.name?.takeIf { it.isNotBlank() } ?: localOutput?.name,
+            outputIcon =
+                session.outputDevice.icon.takeIf { !session.outputDevice.name.isNullOrBlank() }
+                    ?: localOutput?.icon,
             onOutputClick = { session.outputDevice.onClick(null) },
             onPlayPause = session.playPauseAction.toPulseAction()?.onClick,
             previous = session.leftAction.toPulseAction(),
