@@ -16,14 +16,7 @@
 
 package com.android.systemui.media.pulse.ui.compose
 
-import android.content.Context
-import android.media.MediaMetadata
-import android.media.session.MediaController
 import android.media.session.MediaSession
-import android.media.session.PlaybackState
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,8 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +44,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,89 +53,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.systemui.media.pulse.ui.model.PulseQueueItem
+import com.android.systemui.media.pulse.ui.viewmodel.PulseQueue
+import com.android.systemui.media.pulse.ui.viewmodel.PulseViewModel
 import com.android.systemui.res.R
 
-/**
- * The queue of a session while the player is shown: what comes after the item that plays now.
- * Empty when the session exposes no queue (MediaController.getQueue).
- */
-@Stable
-class PulseQueue(private val controller: MediaController?) {
-    var items by mutableStateOf(emptyList<PulseQueueItem>())
-        private set
-
-    private var activeId = MediaSession.QueueItem.UNKNOWN_ID.toLong()
-
-    private val callback =
-        object : MediaController.Callback() {
-            override fun onQueueChanged(queue: List<MediaSession.QueueItem>?) = refresh()
-
-            override fun onMetadataChanged(metadata: MediaMetadata?) = refresh()
-
-            override fun onPlaybackStateChanged(state: PlaybackState?) {
-                // Playback states come often (each seek, each buffering): read the queue again
-                // only when another item plays.
-                val id = state?.activeQueueItemId ?: MediaSession.QueueItem.UNKNOWN_ID.toLong()
-                if (id != activeId) refresh()
-            }
-        }
-
-    fun start() {
-        val controller = controller ?: return
-        controller.registerCallback(callback, Handler(Looper.getMainLooper()))
-        refresh()
-    }
-
-    fun stop() {
-        controller?.unregisterCallback(callback)
-    }
-
-    fun play(item: PulseQueueItem) {
-        controller?.transportControls?.skipToQueueItem(item.id)
-    }
-
-    private fun refresh() {
-        val controller = controller ?: return
-        val queue =
-            runCatching { controller.queue.orEmpty() }
-                .onFailure { Log.w(TAG, "queue of ${controller.packageName}", it) }
-                .getOrDefault(emptyList())
-        activeId =
-            controller.playbackState?.activeQueueItemId
-                ?: MediaSession.QueueItem.UNKNOWN_ID.toLong()
-        val current = queue.indexOfFirst { it.queueId == activeId }
-        items =
-            queue.drop(current + 1).take(MAX_ITEMS).map { item ->
-                PulseQueueItem(
-                    id = item.queueId,
-                    title = item.description.title ?: "",
-                    subtitle = item.description.subtitle,
-                    art = item.description.iconBitmap?.takeUnless { it.isRecycled },
-                )
-            }
-    }
-
-    private companion object {
-        const val TAG = "PulseQueue"
-        /** The most items the expanded queue shows. */
-        const val MAX_ITEMS = 8
-    }
-}
-
-/** [PulseQueue] of the session with [token], read while the caller is composed. */
+/** [PulseQueue] of the session with [token], followed while the caller is composed. */
 @Composable
-fun rememberPulseQueue(token: MediaSession.Token?): PulseQueue {
-    val context = LocalContext.current
-    val queue = remember(token) { PulseQueue(token?.let { createController(context, it) }) }
-    DisposableEffect(queue) {
-        queue.start()
-        onDispose { queue.stop() }
-    }
+fun rememberPulseQueue(viewModel: PulseViewModel, token: MediaSession.Token?): PulseQueue {
+    val queue = remember(viewModel, token) { viewModel.createQueue(token) }
+    LaunchedEffect(queue) { queue.follow() }
     return queue
 }
-
-private fun createController(context: Context, token: MediaSession.Token): MediaController? =
-    runCatching { MediaController(context, token) }.getOrNull()
 
 /**
  * The queue peek under the player: the next two items, a click plays one. A handle shows the rest

@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.theming.ThemeStyle
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.util.Log
 import androidx.compose.runtime.derivedStateOf
@@ -105,6 +106,10 @@ constructor(
     fun onSessionSelected(index: Int) {
         selectedKey = sessions.getOrNull(index)?.key
     }
+
+    /** The queue of the session with [token], read off the main thread. */
+    fun createQueue(token: MediaSession.Token?): PulseQueue =
+        PulseQueue(context, token, backgroundDispatcher)
 
     override suspend fun onActivated() {
         activeMediaSessions.all.collect(::readLooseColors)

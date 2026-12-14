@@ -92,7 +92,7 @@ fun PulsePlayer(
     val sessions = viewModel.sessions
     val session = viewModel.selected ?: return
     val palette = rememberPulsePalette(session.colors)
-    val queue = rememberPulseQueue(session.token)
+    val queue = rememberPulseQueue(viewModel, session.token)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier) {
         PulseCard(
             session = session,
