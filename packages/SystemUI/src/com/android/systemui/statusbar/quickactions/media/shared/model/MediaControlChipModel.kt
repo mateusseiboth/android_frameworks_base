@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.quickactions.media.shared.model
 
+import androidx.compose.ui.graphics.Color
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.media.controls.shared.model.MediaAction
 
@@ -30,6 +31,10 @@ sealed interface MediaControlChipModel {
     val next: MediaAction?
     /** Stops the playback, which ends the session and takes the chip away. */
     val close: Runnable?
+    /** Whether it plays now: the chip's equalizer moves only then. */
+    val isPlaying: Boolean
+    /** The art's main tone, for the chip's equalizer; null without art (the theme's then). */
+    val accent: Color?
 
     data class Legacy(
         val appIcon: android.graphics.drawable.Icon?,
@@ -41,6 +46,8 @@ sealed interface MediaControlChipModel {
         override val previous: MediaAction? = null,
         override val next: MediaAction? = null,
         override val close: Runnable? = null,
+        override val isPlaying: Boolean = false,
+        override val accent: Color? = null,
     ) : MediaControlChipModel
 
     data class Compose(
@@ -51,5 +58,7 @@ sealed interface MediaControlChipModel {
         override val previous: MediaAction? = null,
         override val next: MediaAction? = null,
         override val close: Runnable? = null,
+        override val isPlaying: Boolean = false,
+        override val accent: Color? = null,
     ) : MediaControlChipModel
 }

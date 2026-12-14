@@ -16,11 +16,15 @@
 
 package com.android.systemui.statusbar.quickactions.media.domain.interactor
 
+import android.app.WallpaperColors
 import android.content.Context
+import android.content.theming.ThemeStyle
+import android.graphics.Bitmap
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.util.Log
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.Color
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
@@ -30,6 +34,8 @@ import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.media.remedia.data.model.MediaDataModel
 import com.android.systemui.media.remedia.data.repository.MediaRepositoryImpl
 import com.android.systemui.media.remedia.shared.flag.MediaControlsInComposeFlag
+import com.android.systemui.media.remedia.shared.model.MediaSessionState
+import com.android.systemui.monet.ColorScheme
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.quickactions.media.data.ActiveMediaSessions
 import com.android.systemui.statusbar.quickactions.media.shared.model.MediaControlChipModel
@@ -186,7 +192,34 @@ constructor(
                     controls.skipToNext()
                 },
             close = Runnable { controls.stop() },
+            isPlaying = isPlaying,
+            accent = art?.let(::accentOf),
         )
+    }
+
+    // The last art and its tone: a session reports often (each position), its art rarely changes.
+    private var lastArt: Bitmap? = null
+    private var lastAccent: Color? = null
+
+    /**
+     * The art's main tone, as the media pipeline reads it for the cards. Runs on the background
+     * scope, where the sessions' flow is collected.
+     */
+    @Synchronized
+    private fun accentOf(art: Bitmap): Color? {
+        if (art === lastArt) return lastAccent
+        lastArt = art
+        lastAccent =
+            runCatching {
+                    if (art.isRecycled) return@runCatching null
+                    val scheme =
+                        ColorScheme(WallpaperColors.fromBitmap(art), false, ThemeStyle.CONTENT)
+                            .materialScheme
+                    Color(scheme.getPrimaryFixed())
+                }
+                .onFailure { Log.w(TAG, "tone of the art", it) }
+                .getOrNull()
+        return lastAccent
     }
 
     private fun sessionAction(iconRes: Int, descriptionRes: Int, run: () -> Unit): MediaAction =
@@ -206,6 +239,8 @@ constructor(
             previous = playbackStateActions?.getActionById(R.id.actionPrev),
             next = playbackStateActions?.getActionById(R.id.actionNext),
             close = token?.let { stopOf(it) },
+            isPlaying = state != MediaSessionState.Paused,
+            accent = colorScheme?.primary,
         )
 
     private fun MediaData.toMediaControlChipModel(): MediaControlChipModel =
@@ -217,6 +252,7 @@ constructor(
             previous = semanticActions?.getActionById(R.id.actionPrev),
             next = semanticActions?.getActionById(R.id.actionNext),
             close = token?.let { stopOf(it) },
+            isPlaying = isPlaying == true,
         )
 
     private fun stopOf(token: MediaSession.Token): Runnable = Runnable {

@@ -271,7 +271,7 @@ private fun TitleChipText(
  * Reports whether [text] is wider than the space it gets, and draws it in an offscreen layer
  * when it is, which the fade of [fadeEdges] needs.
  */
-private fun Modifier.measureOverflow(
+internal fun Modifier.measureOverflow(
     text: String,
     textStyle: TextStyle,
     textMeasurer: TextMeasurer,
@@ -369,7 +369,7 @@ private fun ChipIcons(
     }
 }
 
-private fun Modifier.fadeEdges(
+internal fun Modifier.fadeEdges(
     fadeEdges: () -> ChipTextFadeEdges,
     fadeLength: Dp,
 ): Modifier = drawWithCache {

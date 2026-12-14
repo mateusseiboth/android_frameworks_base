@@ -21,12 +21,12 @@ import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.lifecycle.HydratedActivatable
-import com.android.systemui.media.controls.shared.model.MediaAction
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.quickactions.media.domain.interactor.MediaControlChipInteractor
 import com.android.systemui.statusbar.quickactions.media.shared.model.MediaControlChipModel
 import com.android.systemui.statusbar.quickactions.popups.ui.viewmodel.StatusBarPopupChipViewModel
 import com.android.systemui.statusbar.quickactions.shared.model.ChipContent
+import com.android.systemui.statusbar.quickactions.shared.model.ChipEqualizer
 import com.android.systemui.statusbar.quickactions.shared.model.ChipIcon
 import com.android.systemui.statusbar.quickactions.shared.model.QuickActionChipId
 import com.android.systemui.statusbar.quickactions.shared.model.QuickActionChipModel
@@ -85,49 +85,19 @@ constructor(
     }
 
     /**
-     * The chip with the app icon, the title of what is playing and its buttons: previous, play or
-     * pause, next and close, so the common actions need no popup.
+     * The chip with an equalizer in the art's tone and the title of what plays. Its buttons are in
+     * the popup a click opens.
      */
     private fun MediaControlChipModel.toTitleChipModel(): QuickActionChipModel =
         QuickActionChipModel.PopupChip(
             chipId = QuickActionChipId.MediaControl,
-            icons = listOf(getDefaultIcon()),
+            icons = emptyList(),
             chipContent = ChipContent.Text(songName.toString()),
+            contentDescription =
+                ContentDescription.Loaded(listOfNotNull(appName, songName).joinToString(", ")),
             popupViewModelFactory = popupViewModelFactory,
             isTitleChip = true,
-            trailingIcons =
-                listOfNotNull(
-                    previous?.toChipIcon(),
-                    createIcon(),
-                    next?.toChipIcon(),
-                    close?.let { closeIcon(it) },
-                ),
-        )
-
-    /** A previous or next button; null when the app gives that slot no action. */
-    private fun MediaAction.toChipIcon(): ChipIcon? {
-        val drawable = icon?.constantState?.newDrawable()?.mutate() ?: icon ?: return null
-        val run = action ?: return null
-        return ChipIcon(
-            icon =
-                Icon.Loaded(
-                    drawable = drawable,
-                    contentDescription =
-                        contentDescription?.let { ContentDescription.Loaded(it.toString()) },
-                ),
-            onClick = { run.run() },
-        )
-    }
-
-    private fun closeIcon(close: Runnable): ChipIcon =
-        ChipIcon(
-            icon =
-                Icon.Resource(
-                    resId = R.drawable.ic_close,
-                    contentDescription =
-                        ContentDescription.Resource(R.string.accessibility_desc_close),
-                ),
-            onClick = { close.run() },
+            equalizer = ChipEqualizer(accent = accent, isPlaying = isPlaying),
         )
 
     private fun MediaControlChipModel.createIcon(): ChipIcon {

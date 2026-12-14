@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.quickactions.shared.model
 
 import android.content.Context
 import android.graphics.RectF
+import androidx.compose.ui.graphics.Color
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.statusbar.chips.ui.model.Chronometer
@@ -57,6 +58,12 @@ data class ChipIcon(
     /** False for an icon that keeps its own colors (a full color app icon). */
     val isTinted: Boolean = true,
 )
+
+/**
+ * The media chip's equalizer: small bars in [accent] (the art's tone, or the theme's when null)
+ * that move while [isPlaying] and stand still otherwise.
+ */
+data class ChipEqualizer(val accent: Color?, val isPlaying: Boolean)
 
 /** Content displayed to the right of the popup chip icons */
 sealed class ChipContent {
@@ -105,8 +112,13 @@ sealed class QuickActionChipModel {
          * and a maximum, and a title that scrolls while the pointer is over the chip.
          */
         val isTitleChip: Boolean = false,
-        /** Buttons after the chip's content (the media chip's previous, play or pause, next, close). */
+        /** Buttons after the chip's content. */
         val trailingIcons: List<ChipIcon> = emptyList(),
+        /**
+         * The media chip: a quiet chip with this equalizer before its title, and no buttons (they
+         * are in its popup).
+         */
+        val equalizer: ChipEqualizer? = null,
     ) : QuickActionChipModel() {
         override val logName = "Shown(id=$chipId, toggled=$isPopupShown)"
     }

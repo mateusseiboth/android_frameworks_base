@@ -188,7 +188,18 @@ private fun Popup(chip: QuickActionChipModel.PopupChip, modifier: Modifier = Mod
             }
         }
 
-    if (chip.chipId == QuickActionChipId.ShareScreenPrivacyIndicator) {
+    val equalizer = chip.equalizer
+    val title = (chip.chipContent as? ChipContent.Text)?.text
+    if (equalizer != null && title != null) {
+        MediaTitleChip(
+            modifier = positionedModifier,
+            title = title,
+            equalizer = equalizer,
+            isSelected = chip.isPopupShown,
+            contentDescription = chip.contentDescription,
+            onClick = { chip.togglePopup(context, RectF(boundsCache)) },
+        )
+    } else if (chip.chipId == QuickActionChipId.ShareScreenPrivacyIndicator) {
         QuickActionChip(
             modifier = positionedModifier,
             isSelected = chip.isPopupShown,
