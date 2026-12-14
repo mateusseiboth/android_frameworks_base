@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
   ~ Copyright (C) 2019 The Android Open Source Project
   ~
@@ -13,14 +14,13 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License
   -->
-
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="17dp"
     android:height="17dp"
-    android:tint="?android:attr/colorError"
-    android:viewportWidth="24.0"
-    android:viewportHeight="24.0">
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?android:attr/colorError">
     <path
         android:fillColor="@android:color/white"
-        android:pathData="M19,7H5v1.63c3.96,1.28 7.09,4.41 8.37,8.37H19V7z" />
+        android:pathData="M7.25,7.25 L16.75,7.25 C17.3,7.25 17.75,7.7 17.75,8.25 L17.75,15.75 C17.75,16.3 17.3,16.75 16.75,16.75 L13.51,16.75 C12.44,13.29 9.71,10.56 6.25,9.49 L6.25,8.25 C6.25,7.7 6.7,7.25 7.25,7.25 Z" />
 </vector>

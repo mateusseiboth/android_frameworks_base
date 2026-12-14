@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
   ~ Copyright (C) 2026 The Android Open Source Project
   ~
@@ -13,15 +14,12 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
   -->
-
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:viewportWidth="13.23"
-    android:viewportHeight="16.23"
-    android:width="14.0dp"
-    android:height="17.28dp">
-
-  <path
-      android:pathData="M10.646,6.146C9.937,6.146 9.333,5.896 8.833,5.396C8.333,4.896 8.083,4.284 8.083,3.562C8.083,2.854 8.333,2.25 8.833,1.75C9.333,1.25 9.937,1 10.646,1C11.368,1 11.979,1.25 12.479,1.75C12.979,2.25 13.229,2.854 13.229,3.562C13.229,4.284 12.979,4.896 12.479,5.396C11.979,5.896 11.368,6.146 10.646,6.146Z"
-      android:fillColor="#E6D490"/>
-
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#E6D490"
+        android:pathData="M15,5.25 C15,3.46 16.46,2 18.25,2 C20.04,2 21.5,3.46 21.5,5.25 C21.5,7.04 20.04,8.5 18.25,8.5 C16.46,8.5 15,7.04 15,5.25 Z" />
 </vector>
