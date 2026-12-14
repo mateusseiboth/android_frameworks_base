@@ -14,48 +14,12 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
   -->
-
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_screenrecord">
-    <target android:name="center">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
-                    android:valueType="pathType"
-                    android:startOffset="0"
-                    android:valueFrom="@string/path_screenrecord_center_on"
-                    android:valueTo="@string/path_screenrecord_center_off" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="center_group">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="rotation"
-                    android:startOffset="0"
-                    android:valueFrom="180"
-                    android:valueTo="0" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="outer_group">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="rotation"
-                    android:startOffset="0"
-                    android:valueFrom="360"
-                    android:valueTo="0" />
-            </set>
-        </aapt:attr>
-    </target>
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,12 Q3,8.27 5.64,5.64 Q8.27,3 12,3 Q15.73,3 18.36,5.64 Q21,8.27 21,12 Q21,15.73 18.36,18.36 Q15.73,21 12,21 Q8.27,21 5.64,18.36 Q3,15.73 3,12 Z M5,12 Q5,14.9 7.05,16.95 Q9.1,19 12,19 Q14.9,19 16.95,16.95 Q19,14.9 19,12 Q19,9.1 16.95,7.05 Q14.9,5 12,5 Q9.1,5 7.05,7.05 Q5,9.1 5,12 Z M7.75,12 C7.75,9.65 9.65,7.75 12,7.75 C14.35,7.75 16.25,9.65 16.25,12 C16.25,14.35 14.35,16.25 12,16.25 C9.65,16.25 7.75,14.35 7.75,12 Z" />
+</vector>

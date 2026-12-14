@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
     Copyright (C) 2017 The Android Open Source Project
 
@@ -14,11 +15,11 @@
     limitations under the License.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-        android:width="4.44dp"
-        android:height="15.0dp"
-        android:viewportWidth="7.1"
-        android:viewportHeight="24.0">
+    android:width="4.44dp"
+    android:height="15.0dp"
+    android:viewportWidth="7.1"
+    android:viewportHeight="24.0">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M3.6000004,13.2l-3.6,0.0 3.6,7.3 0.0,0.0 0.0,0.0 0.0,0.0 0.0,0.0 3.5,-7.3z"/>
+        android:pathData="M0.65,13.35 L6.45,13.35 Q6.75,13.35 6.75,13.65 Q6.75,13.72 6.72,13.78 L3.82,19.78 Q3.75,19.92 3.65,19.95 Q3.55,19.99 3.42,19.92 Q3.33,19.87 3.28,19.78 L0.38,13.78 Q0.31,13.65 0.35,13.55 Q0.38,13.45 0.52,13.38 Q0.58,13.35 0.65,13.35 Z" />
 </vector>
