@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M22.15,8.75 L17.75,8.75 L17.75,14.91 L12.71,19.96 Q12.41,20.25 12,20.25 Q11.59,20.25 11.29,19.96 L7.83,16.49 L5.4,14.06 L3.12,11.79 L1.68,10.34 Q1.38,10.05 1.38,9.63 Q1.38,9.22 1.68,8.93 Q5.95,4.65 12,4.65 Q17.92,4.65 22.15,8.75 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21.25,11.25 L21.25,15.75 L19.25,15.75 L19.25,11.25 Z M19.01,19.25 C19.01,18.57 19.57,18.01 20.25,18.01 C20.93,18.01 21.49,18.57 21.49,19.25 C21.49,19.93 20.93,20.49 20.25,20.49 C19.57,20.49 19.01,19.93 19.01,19.25 Z" />
+</vector>

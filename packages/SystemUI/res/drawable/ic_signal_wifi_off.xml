@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
   ~ Copyright (C) 2025 The Android Open Source Project
   ~
@@ -13,14 +14,15 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
   -->
-
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-  <path
-      android:pathData="M762,876 L414,526q-31,7 -59.5,19T301,574q-21,14 -46.5,14.5T212,571q-18,-18 -16.5,-43.5T217,487q23,-17 48.5,-31t52.5,-26l-90,-90q-26,14 -50.5,29.5T130,403q-20,16 -45.5,16T42,401q-18,-18 -17,-43t21,-41q22,-18 45,-34.5t49,-30.5l-56,-56q-11,-11 -11,-28t11,-28q11,-11 28,-11t28,11l679,679q12,12 12,28.5T819,876q-12,11 -28.5,11.5T762,876ZM480,840q-42,0 -71,-29.5T380,740q0,-42 29,-71t71,-29q42,0 71,29t29,71q0,41 -29,70.5T480,840ZM753,565q-16,16 -37.5,15.5T678,564l-10,-10 -10,-10 -96,-96q-13,-13 -5,-27t28,-9q45,11 85.5,31t75.5,47q18,14 20.5,36.5T753,565ZM918,401q-17,18 -42,18.5T831,404q-72,-59 -161.5,-91.5T480,280q-21,0 -40.5,1.5T400,286q-25,4 -45,-10.5T331,236q-4,-25 11,-45t40,-24q24,-4 48.5,-5.5T480,160q125,0 235.5,41.5T914,316q20,17 21,42t-17,43Z"
-      android:fillColor="#ffffff"/>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M20.88,11.79 L18.1,14.56 L8.56,5.03 Q10.2,4.65 12,4.65 Q18.05,4.65 22.32,8.93 Q22.62,9.22 22.62,9.63 Q22.62,10.05 22.32,10.34 Z M3.69,7.22 L14.56,18.1 L12.71,19.96 Q12.41,20.25 12,20.25 Q11.59,20.25 11.29,19.96 L7.83,16.49 L5.4,14.06 L3.12,11.79 L1.68,10.34 Q1.38,10.05 1.38,9.63 Q1.38,9.22 1.68,8.93 Q2.64,7.97 3.69,7.22 Z" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M4.71,3.29 L20.71,19.29 L19.29,20.71 L3.29,4.71 L4.71,3.29 Z" />
 </vector>
-
