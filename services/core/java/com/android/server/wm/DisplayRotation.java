@@ -784,6 +784,12 @@ public class DisplayRotation {
                 && fixedToUserRotation == IWindowManager.FIXED_TO_USER_ROTATION_ENABLED;
         mFixedToUserRotation = isStoredFixedIgnored
                 ? IWindowManager.FIXED_TO_USER_ROTATION_DEFAULT : fixedToUserRotation;
+        if (isStoredFixedIgnored) {
+            // Write the default back so the stale flag leaves this user's display settings
+            // file. This only updates the stored entry; it does not apply settings again.
+            mDisplayWindowSettings.setFixedToUserRotation(mDisplayContent,
+                    IWindowManager.FIXED_TO_USER_ROTATION_DEFAULT);
+        }
         if (mLaptopController != null) {
             mLaptopController.refreshConfig();
         }
