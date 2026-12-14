@@ -90,8 +90,6 @@ import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.development.ui.compose.BuildNumber
 import com.android.systemui.development.ui.viewmodel.BuildNumberViewModel
 import com.android.systemui.lifecycle.rememberViewModel
-import com.android.systemui.media.pulse.ui.compose.PulsePlayer
-import com.android.systemui.media.pulse.ui.viewmodel.PulseViewModel
 import com.android.systemui.media.remedia.ui.compose.Media
 import com.android.systemui.media.remedia.ui.compose.MediaPresentationStyle
 import com.android.systemui.notifications.ui.composable.SnoozableHeadsUpNotificationPlaceholder
@@ -137,7 +135,6 @@ constructor(
     private val quickSettingsContainerViewModelFactory: QuickSettingsContainerViewModel.Factory,
     private val notificationStackScrollView: Lazy<NotificationScrollView>,
     private val notificationsPlaceholderViewModelFactory: NotificationsPlaceholderViewModel.Factory,
-    private val pulseViewModelFactory: PulseViewModel.Factory,
 ) : Overlay {
 
     override val key = Overlays.QuickSettingsShade
@@ -236,7 +233,6 @@ constructor(
                 QuickSettingsContainer(
                     contentViewModel = contentViewModel,
                     containerViewModel = quickSettingsContainerViewModel,
-                    pulseViewModelFactory = pulseViewModelFactory,
                 )
             }
             SnoozableHeadsUpNotificationPlaceholder(
@@ -269,7 +265,6 @@ private fun useBrightnessMirrorInOverlay(): Boolean {
 private fun ContentScope.QuickSettingsContainer(
     contentViewModel: QuickSettingsShadeOverlayContentViewModel,
     containerViewModel: QuickSettingsContainerViewModel,
-    pulseViewModelFactory: PulseViewModel.Factory,
     modifier: Modifier = Modifier,
 ) {
     val isEditing by containerViewModel.editModeViewModel.isEditing.collectAsStateWithLifecycle()
@@ -335,7 +330,6 @@ private fun ContentScope.QuickSettingsContainer(
             ShadeBodyState.Default -> {
                 QuickSettingsLayout(
                     qsContainerViewModel = containerViewModel,
-                    pulseViewModelFactory = pulseViewModelFactory,
                     toolbarViewModelFactory = contentViewModel.toolbarViewModelFactory,
                     buildNumberViewModelFactory = contentViewModel.buildNumberViewModelFactory,
                     isTransparencyEnabled = contentViewModel.isTransparencyEnabled,
@@ -352,7 +346,6 @@ private fun ContentScope.QuickSettingsContainer(
 @Composable
 private fun ContentScope.QuickSettingsLayout(
     qsContainerViewModel: QuickSettingsContainerViewModel,
-    pulseViewModelFactory: PulseViewModel.Factory,
     toolbarViewModelFactory: ToolbarViewModel.Factory,
     buildNumberViewModelFactory: BuildNumberViewModel.Factory,
     isTransparencyEnabled: Boolean,
@@ -398,10 +391,8 @@ private fun ContentScope.QuickSettingsLayout(
         VerticalSeparator(QuickSettingsShade.Dimensions.ToolbarBottomPadding)
 
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            // A PC shows its own media player (Pulse), the one the bar's media chip opens.
-            if (isPc) {
-                PcMediaPlayer(pulseViewModelFactory)
-            } else {
+            // A PC shows media only in the notifications shade and in the bar's media chip.
+            if (!isPc) {
                 Media(
                     viewModelFactory = qsContainerViewModel.mediaViewModelFactory,
                     presentationStyle = MediaPresentationStyle.Compact,
@@ -672,21 +663,4 @@ object QuickSettingsShade {
             }
         }
     }
-}
-
-/**
- * The PC's media player in quick settings, with the panel's spacing under it while something plays
- * (nothing at all otherwise).
- */
-@Composable
-private fun PcMediaPlayer(pulseViewModelFactory: PulseViewModel.Factory) {
-    val context = LocalContext.current
-    val pulse =
-        rememberViewModel("QuickSettingsShadeOverlay.Pulse") {
-            pulseViewModelFactory.create(context)
-        }
-    PulsePlayer(
-        viewModel = pulse,
-        modifier = Modifier.padding(bottom = QuickSettingsShade.Dimensions.VerticalPadding),
-    )
 }

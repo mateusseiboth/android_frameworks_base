@@ -36,7 +36,6 @@ import com.android.systemui.compose.modifiers.resIdToTestTag
 import com.android.systemui.desktop.domain.interactor.enableUsingDesktopStatusBar
 import com.android.systemui.flags.EnableSceneContainer
 import com.android.systemui.lifecycle.rememberViewModel
-import com.android.systemui.media.pulse.ui.viewmodel.pulseViewModelFactory
 import com.android.systemui.motion.createSysUiComposeMotionTestRule
 import com.android.systemui.qs.composefragment.dagger.usingMediaInComposeFragment
 import com.android.systemui.qs.ui.composable.QuickSettingsShadeOverlay
@@ -120,7 +119,6 @@ class QuickSettingsShadeTransitionTest() : SysuiTestCase() {
             notificationStackScrollView = { notificationScrollView },
             notificationsPlaceholderViewModelFactory =
                 kosmos.notificationsPlaceholderViewModelFactory,
-            pulseViewModelFactory = kosmos.pulseViewModelFactory,
         )
 
     private val goneScene =
