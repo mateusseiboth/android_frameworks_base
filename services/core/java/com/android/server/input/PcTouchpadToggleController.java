@@ -38,6 +38,11 @@ import java.util.Objects;
  * ideapad-laptop, hp-wmi and others send them) into F21, F22 and F23, and some firmware sends a plain
  * F21 from the i8042 keyboard. The keys count only when they come from a built-in device, and they never
  * reach apps. The touchpad is disabled the way tablet mode disables it, and stays off after a restart.
+ *
+ * <p>A key held with Meta, Shift, Ctrl or Alt is a shortcut, not the touchpad key: the Copilot key of
+ * the built-in keyboard sends Meta+Shift+F23, which must reach the assistant gesture. The touchpad keys
+ * come alone (the WMI hotkey devices have no modifiers of their own); Fn is not checked, since a
+ * keyboard that reports it holds it for the touchpad key.
  */
 final class PcTouchpadToggleController implements InputManager.InputDeviceListener {
 
@@ -45,6 +50,10 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
 
     // 1 while the key turned the built-in touchpad off.
     private static final String SETTING_TOUCHPAD_OFF = "pc_touchpad_off";
+
+    // Modifiers that make the key a shortcut (Copilot: Meta+Shift+F23).
+    private static final int SHORTCUT_MODIFIERS = KeyEvent.META_META_MASK | KeyEvent.META_SHIFT_MASK
+            | KeyEvent.META_CTRL_MASK | KeyEvent.META_ALT_MASK;
 
     private final Context mContext;
     private final Handler mHandler;
@@ -79,6 +88,9 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
         final int keyCode = event.getKeyCode();
         if (keyCode != KeyEvent.KEYCODE_F21 && keyCode != KeyEvent.KEYCODE_F22
                 && keyCode != KeyEvent.KEYCODE_F23) {
+            return false;
+        }
+        if ((event.getMetaState() & SHORTCUT_MODIFIERS) != 0) {
             return false;
         }
         final InputDevice device = event.getDevice();
