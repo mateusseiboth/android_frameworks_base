@@ -4403,7 +4403,7 @@ public class SettingsProvider extends ContentProvider {
 
         @VisibleForTesting
         final class UpgradeController {
-            private static final int SETTINGS_VERSION = 238;
+            private static final int SETTINGS_VERSION = 239;
 
             private final int mUserId;
             private final int mDeviceId;
@@ -7125,6 +7125,28 @@ public class SettingsProvider extends ContentProvider {
                                 SettingsState.SYSTEM_PACKAGE_NAME);
                     }
                     currentVersion = 238;
+                }
+
+                // Version 239 (LineageOS for PCs): pc_bar_autohide hid the taskbar and the top bar
+                // together. Each has its own switch now, pc_taskbar_autohide and
+                // pc_top_bar_autohide, and both start from the old value, so the person's choice
+                // stays as it was. The old value is kept, for a build that still reads it.
+                if (currentVersion == 238) {
+                    final Setting barAutoHide = secureSettings.getSettingLocked("pc_bar_autohide");
+                    if (!barAutoHide.isNull()) {
+                        for (String name : List.of("pc_taskbar_autohide", "pc_top_bar_autohide")) {
+                            if (!secureSettings.getSettingLocked(name).isNull()) {
+                                continue;
+                            }
+                            secureSettings.insertSettingOverrideableByRestoreLocked(
+                                    name,
+                                    barAutoHide.getValue(),
+                                    null /* tag */,
+                                    false /* makeDefault */,
+                                    SettingsState.SYSTEM_PACKAGE_NAME);
+                        }
+                    }
+                    currentVersion = 239;
                 }
 
                 // vXXX: Add new settings above this point.

@@ -127,14 +127,28 @@ object PcBarSettings {
     const val DOCK_STATUS_END_PX = "pc_dock_status_end_px"
 
     /**
-     * Auto hide of the bars: the taskbar (and the top bar of the two bars layout) hide until the
-     * pointer reaches the screen edge, and reserve no space while hidden. Off when unset.
+     * Auto hide of the taskbar: it hides until the pointer reaches the screen's bottom edge, and
+     * reserves no space while hidden. In the single bar and its classic layout it hides the whole
+     * bar, SystemUI's status window with it. Off when unset. Launcher3, the shell's DisplayLayout
+     * and the crash guard (PcBarCrashGuard) read the same name: change them together.
      */
-    const val AUTO_HIDE = "pc_bar_autohide"
+    const val TASKBAR_AUTO_HIDE = "pc_taskbar_autohide"
 
     /**
-     * Settings.System, written by the launcher's taskbar while auto hide is on: 1 while the taskbar
-     * is shown over the apps, 0 while it is hidden. The status window of the single bar follows it.
+     * Auto hide of the top bar of the two bars layout: it hides until the pointer reaches the
+     * screen's top edge, and reserves no space while hidden. The single bar has no top bar and
+     * ignores it. Off when unset.
+     *
+     * Both replace pc_bar_autohide, which hid the two bars together: the settings database copies
+     * its value to each of them once, when it upgrades (SettingsProvider, version 239), and keeps
+     * it.
+     */
+    const val TOP_BAR_AUTO_HIDE = "pc_top_bar_autohide"
+
+    /**
+     * Settings.System, written by the launcher's taskbar while its auto hide is on: 1 while the
+     * taskbar is shown over the apps, 0 while it is hidden. The status window of the single bar
+     * follows it.
      */
     const val BAR_REVEALED = "pc_bar_revealed"
 
@@ -203,8 +217,14 @@ object PcBarSettings {
 
     @JvmStatic
     @JvmOverloads
-    fun isAutoHide(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
-        read(context, AUTO_HIDE, 0, user)
+    fun isTaskbarAutoHide(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        read(context, TASKBAR_AUTO_HIDE, 0, user)
+
+    /** The top bar's auto hide, where the layout has a top bar: not the single bar. */
+    @JvmStatic
+    @JvmOverloads
+    fun isTopBarAutoHide(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        !PcSingleBar.isEnabled(context, user) && read(context, TOP_BAR_AUTO_HIDE, 0, user)
 
     /** The separate panels, where the layout has the combined one: the single bar. */
     @JvmStatic

@@ -51,11 +51,12 @@ constructor(
     }
 
     /**
-     * With auto hide on, the taskbar says through Settings.System when it is shown over the apps
-     * (PcBarSettings.BAR_REVEALED): this half of the bar shows and hides with it.
+     * With the taskbar's auto hide on, the taskbar says through Settings.System when it is shown
+     * over the apps (PcBarSettings.BAR_REVEALED): this half of the bar shows and hides with it. The
+     * status windows take the state while they are attached (StatusBarWindowControllerImpl).
      */
     private fun followAutoHide() {
-        if (!PcBarSettings.isAutoHide(context)) return
+        if (!PcBarSettings.isTaskbarAutoHide(context)) return
         val report = { PcSingleBar.reportAutoHidden(!PcBarSettings.isBarRevealed(context)) }
         report()
         context.contentResolver.registerContentObserver(
