@@ -29,7 +29,6 @@ import android.hardware.usb.UsbConstants;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
-import android.os.UserHandle;
 
 import com.android.internal.messages.nano.SystemMessageProto.SystemMessage;
 import com.android.internal.notification.SystemNotificationChannels;
@@ -91,13 +90,17 @@ class MtpNotificationManager {
         intent.putExtra(UsbManager.EXTRA_DEVICE, device);
         intent.addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY | Intent.FLAG_RECEIVER_FOREGROUND);
 
-        // Simple notification clicks are immutable
+        // Simple notification clicks are immutable.
+        // Deliver the click to the user whose context registered mReceiver (the profile group
+        // parent this manager was created for). Sending it to UserHandle.SYSTEM made user 0's
+        // manager handle the tap on headless system user devices, which then tried to launch
+        // the resolver for the non-current user 0 and nothing opened.
         final PendingIntent openIntent = PendingIntent.getBroadcastAsUser(
                 mContext,
                 device.getDeviceId(),
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE,
-                UserHandle.SYSTEM);
+                mContext.getUser());
         builder.setContentIntent(openIntent);
 
         final Notification notification = builder.build();
