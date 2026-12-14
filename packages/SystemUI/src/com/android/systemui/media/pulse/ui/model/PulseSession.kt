@@ -48,7 +48,7 @@ data class PulseSession(
     val isPlaying: Boolean,
     /** Where playback was at [positionAtMs] (SystemClock.elapsedRealtime), moving at [speed]. */
     val positionMs: Long,
-    val positionAtMs: Long,
+    val positionAtMs: Long?,
     val speed: Float,
     /** 0 when the session has no duration: the player then shows no progress line. */
     val durationMs: Long,
