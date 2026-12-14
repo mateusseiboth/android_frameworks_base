@@ -121,10 +121,10 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private android.animation.ValueAnimator mFloatAnimator;
     // Whether the taskbar, which this window sits on in the single bar, is hidden.
     private boolean mTaskbarHidden;
-    // Auto hide of the bars (Settings.Secure pc_bar_autohide). In the two bars layout this window
-    // is the top bar: it is a thin strip at the screen's top edge until the pointer reaches it,
-    // and it provides no inset either way.
-    private final boolean mIsAutoHide;
+    // Auto hide of the top bar (Settings.Secure pc_top_bar_autohide), only in the two bars layout,
+    // where this window is the top bar: it is a thin strip at the screen's top edge until the
+    // pointer reaches it, and it provides no inset either way.
+    private final boolean mIsTopBarAutoHide;
     private boolean mTopRevealed;
     private final int mEdgeHeight;
     private final android.os.Handler mHandler =
@@ -155,7 +155,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             MultiDisplayStatusBarLogger multiDisplayLogger) {
         mContext = context;
         mIsSingleBar = PcSingleBar.isEnabled(context);
-        mIsAutoHide = PcBarSettings.isAutoHide(context);
+        mIsTopBarAutoHide = PcBarSettings.isTopBarAutoHide(context);
         mEdgeHeight = Math.max(2, Math.round(
                 EDGE_DP * context.getResources().getDisplayMetrics().density));
         mDisplayId = displayId;
@@ -352,7 +352,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             gestureInsetsProvider.setMinimalInsetsSizeInDisplayCutoutSafe(
                     Insets.of(0, safeTouchRegionHeight, 0, 0));
         }
-        if (mIsSingleBar || mIsAutoHide) {
+        if (mIsSingleBar || mIsTopBarAutoHide) {
             // No status bar inset, not even an empty one: whoever controls it would hide this
             // window's surface with it, and an empty inset has no animation to show it again. The
             // window hides with the taskbar instead (PcSingleBarTaskbarStartable).
@@ -642,7 +642,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     }
 
     private boolean isAutoHideTopBar() {
-        return mIsAutoHide && !mIsSingleBar;
+        return mIsTopBarAutoHide && !mIsSingleBar;
     }
 
     /** The top bar's height: only the edge strip while it is hidden by the auto hide. */
@@ -766,7 +766,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      * re-drawing this window and other windows. This method provides the correct insets.
      */
     private Insets getInsets(int height) {
-        return mIsSingleBar || mIsAutoHide ? Insets.NONE : Insets.of(0, height, 0, 0);
+        return mIsSingleBar || mIsTopBarAutoHide ? Insets.NONE : Insets.of(0, height, 0, 0);
     }
 
     private void apply(State state) {

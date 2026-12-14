@@ -38,9 +38,10 @@ import javax.inject.Inject
 
 /**
  * The status bar window and the shade are built once for the layout in use. When the user changes
- * the single bar setting, its classic layout, the separate panels, the auto hide or the dock, SystemUI ends its process and the system starts it again with the new
- * layout. The same when another user, with another value, takes the screen: SystemUI starts on the
- * login screen (headless system user), before the person whose setting counts signs in. That
+ * the single bar setting, its classic layout, the separate panels, the auto hide of the taskbar or
+ * of the top bar, or the dock, SystemUI ends its process and the system starts it again with the
+ * new layout. The same when another user, with another value, takes the screen: SystemUI starts on
+ * the login screen (headless system user), before the person whose setting counts signs in. That
  * restart happens when the switch starts, still on the login screen (before-switching callback), so
  * the new process sees the same switch as the old one would have. After the restart it starts with
  * that person's value, so it does not loop.
@@ -70,7 +71,8 @@ constructor(
         listOf(
                 PcSingleBar.SETTING,
                 PcBarSettings.CLASSIC_BAR,
-                PcBarSettings.AUTO_HIDE,
+                PcBarSettings.TASKBAR_AUTO_HIDE,
+                PcBarSettings.TOP_BAR_AUTO_HIDE,
                 PcBarSettings.DOCK,
                 PcBarSettings.SEPARATE_SHADE,
                 PcBarSettings.FLOATING,
@@ -122,14 +124,17 @@ constructor(
     }
 
     /**
-     * The options that shape the bar's window: the single bar, its classic layout, auto hide, the
-     * dock, the floating bar and the taskbar's size (the shell's maximize bounds follow the taskbar's height).
+     * The options that shape the bar's window: the single bar, its classic layout, the auto hide
+     * of the taskbar (the shell's maximize bounds leave it out) and of the top bar, the dock, the
+     * floating bar and the taskbar's size (the shell's maximize bounds follow the taskbar's
+     * height).
      */
     private fun layout(user: Int = UserHandle.USER_CURRENT) =
         listOf(
             PcSingleBar.isEnabled(context, user),
             PcBarSettings.isClassicBar(context, user),
-            PcBarSettings.isAutoHide(context, user),
+            PcBarSettings.isTaskbarAutoHide(context, user),
+            PcBarSettings.isTopBarAutoHide(context, user),
             PcBarSettings.isDock(context, user),
             PcBarSettings.isSeparateShade(context, user),
             PcBarSettings.isFloatingEnabled(context, user),

@@ -27,11 +27,12 @@ import java.util.Set;
 
 /**
  * A PC's bar layout options that SystemUI and the launcher's taskbar build their windows from
- * (Settings > System > Taskbar): auto hide, the dock and the classic layout. When SystemUI or the
- * launcher keeps crashing, they go back to their defaults, so an option that crashes the bar cannot
- * leave the person without a usable screen and without the Settings page that turns it off (a Dell
- * Latitude 7490 after turning on auto hide). SystemUI restarts with the default layout on the
- * change. The names are SystemUI's PcBarSettings: change both together.
+ * (Settings > System > Taskbar): the auto hide of the taskbar and of the top bar, the dock and the
+ * classic layout. When SystemUI or the launcher keeps crashing, they go back to their defaults, so
+ * an option that crashes the bar cannot leave the person without a usable screen and without the
+ * Settings page that turns it off (a Dell Latitude 7490 after turning on auto hide). SystemUI
+ * restarts with the default layout on the change. The names are SystemUI's PcBarSettings: change
+ * both together.
  */
 final class PcBarCrashGuard {
     private static final String TAG = "PcBarCrashGuard";
@@ -40,7 +41,7 @@ final class PcBarCrashGuard {
             Set.of("com.android.systemui", "com.android.launcher3");
 
     private static final List<String> LAYOUT_SETTINGS =
-            List.of("pc_bar_autohide", "pc_bar_dock", "pc_classic_bar");
+            List.of("pc_taskbar_autohide", "pc_top_bar_autohide", "pc_bar_dock", "pc_classic_bar");
 
     private PcBarCrashGuard() {}
 
