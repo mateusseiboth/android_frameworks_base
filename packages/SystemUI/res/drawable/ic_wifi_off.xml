@@ -14,14 +14,15 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_wifi">
-    <target
-        android:name="mask"
-        android:animation="@animator/slash_mask_in" />
-    <target
-        android:name="slash_path"
-        android:animation="@animator/slash_path_in" />
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20.88,11.79 L18.1,14.56 L8.56,5.03 Q10.2,4.65 12,4.65 Q18.05,4.65 22.32,8.93 Q22.62,9.22 22.62,9.63 Q22.62,10.05 22.32,10.34 Z M3.69,7.22 L14.56,18.1 L12.71,19.96 Q12.41,20.25 12,20.25 Q11.59,20.25 11.29,19.96 L7.83,16.49 L5.4,14.06 L3.12,11.79 L1.68,10.34 Q1.38,10.05 1.38,9.63 Q1.38,9.22 1.68,8.93 Q2.64,7.97 3.69,7.22 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.71,3.29 L20.71,19.29 L19.29,20.71 L3.29,4.71 L4.71,3.29 Z" />
+</vector>

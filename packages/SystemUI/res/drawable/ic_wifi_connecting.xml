@@ -14,86 +14,13 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_wifi_connect">
-    <target android:name="line1_path">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="fillAlpha"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="200"
-                    android:valueFrom="1"
-                    android:valueTo="0.2" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="line2_path">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="fillAlpha"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="0"
-                    android:valueFrom="1"
-                    android:valueTo="0.1" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="line2_offset">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleX"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="0"
-                    android:valueFrom=".80"
-                    android:valueTo=".72" /> <!--90% of the starting value -->
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleY"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="0"
-                    android:valueFrom=".80"
-                    android:valueTo=".72" /> <!--90% of the starting value -->
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="line1_offset">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleX"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="200"
-                    android:valueFrom=".80"
-                    android:valueTo=".72" /> <!--90% of the starting value -->
-                <objectAnimator
-                    android:duration="600"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="scaleY"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:startOffset="200"
-                    android:valueFrom=".80"
-                    android:valueTo=".72" /> <!--90% of the starting value -->
-            </set>
-        </aapt:attr>
-    </target>
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.3"
+        android:pathData="M20.88,11.79 L12.71,19.96 Q12.41,20.25 12,20.25 Q11.59,20.25 11.29,19.96 L7.83,16.49 L5.4,14.06 L3.12,11.79 L1.68,10.34 Q1.38,10.05 1.38,9.63 Q1.38,9.22 1.68,8.93 Q5.95,4.65 12,4.65 Q18.05,4.65 22.32,8.93 Q22.62,9.22 22.62,9.63 Q22.62,10.05 22.32,10.34 Z" />
+</vector>
