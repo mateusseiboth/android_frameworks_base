@@ -2275,6 +2275,19 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         }
     }
 
+    /** The Copilot key of a laptop: Meta+Shift+F23 (InputGestureManager). */
+    private static boolean isCopilotKey(KeyGestureEvent event) {
+        return Arrays.stream(event.getKeycodes()).anyMatch(
+                (keycode) -> keycode == KeyEvent.KEYCODE_F23);
+    }
+
+    /** The default digital assistant app setting of the current user. */
+    private void showAssistantSettings(int displayId) {
+        startActivityAsUser(new Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                UserHandle.CURRENT_OR_SELF, displayId);
+    }
+
     private void showSystemSettings(int displayId) {
         startActivityAsUser(new Intent(android.provider.Settings.ACTION_SETTINGS),
                 UserHandle.CURRENT_OR_SELF, displayId);
@@ -4126,7 +4139,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 boolean isLongPress = event.isLongPress();
                 boolean isPowerLongPress = isLongPress && isPowerKeyPressed;
                 boolean shouldLaunchAssist = complete && (canLaunchApp || isLongPress);
-                if (shouldLaunchAssist) {
+                if (shouldLaunchAssist && canLaunchApp && isCopilotKey(event) && !hasAssistant()) {
+                    // PC: no assistant app is chosen (none comes preinstalled), and Android would
+                    // do nothing. The Copilot key opens the screen to choose one instead.
+                    showAssistantSettings(displayId);
+                } else if (shouldLaunchAssist) {
                     launchAssistAction(
                             isLongPress ? null : Intent.EXTRA_ASSIST_INPUT_HINT_KEYBOARD,
                             deviceId, event.getDisplayId(), mInjector.getUptimeMillis(),
