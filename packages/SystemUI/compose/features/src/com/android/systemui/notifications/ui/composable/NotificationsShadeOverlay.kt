@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -46,9 +47,12 @@ import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.compose.lifecycle.LaunchedEffectWithLifecycle
 import com.android.internal.jank.InteractionJankMonitor
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.keyguard.ui.composable.elements.LockscreenElements
 import com.android.systemui.keyguard.ui.composable.elements.NotificationStackElementProvider
 import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.media.pulse.ui.compose.PulsePlayer
+import com.android.systemui.media.pulse.ui.viewmodel.PulseViewModel
 import com.android.systemui.media.remedia.ui.compose.Media
 import com.android.systemui.media.remedia.ui.compose.MediaPresentationStyle
 import com.android.systemui.notifications.intelligence.rules.shared.NmContextualDisplayLaunch
@@ -81,6 +85,7 @@ constructor(
     private val stackScrollView: Lazy<NotificationScrollView>,
     private val jankMonitor: InteractionJankMonitor,
     private val notificationStackElementProvider: Lazy<NotificationStackElementProvider>,
+    private val pulseViewModelFactory: PulseViewModel.Factory,
 ) : Overlay {
     override val key = Overlays.NotificationsShade
 
@@ -115,6 +120,16 @@ constructor(
                 viewModel.notificationsPlaceholderViewModelFactory.create(
                     Overlays.NotificationsShade
                 )
+            }
+        // A PC shows its own media player (Pulse) here, the one of the bar and quick settings.
+        val context = LocalContext.current
+        val pulse =
+            if (remember(context) { PcSingleBar.isPc(context) }) {
+                rememberViewModel("NotificationsShadeOverlay-pulseViewModel") {
+                    pulseViewModelFactory.create(context)
+                }
+            } else {
+                null
             }
         val notificationRulesParentViewModel =
             if (NmContextualDisplayLaunch.isEnabled) {
@@ -210,7 +225,21 @@ constructor(
                     stackTopPadding = notificationStackPadding,
                     stackBottomPadding = { notificationStackPadding },
                     aboveNotifications = { modifier ->
-                        if (viewModel.showMedia) {
+                        if (pulse != null) {
+                            if (viewModel.isMediaAllowed && pulse.selected != null) {
+                                Element(
+                                    key = Media.Elements.MediaCarousel,
+                                    modifier =
+                                        modifier.padding(horizontal = notificationStackPadding),
+                                ) {
+                                    PulsePlayer(
+                                        viewModel = pulse,
+                                        modifier =
+                                            Modifier.padding(bottom = notificationStackPadding),
+                                    )
+                                }
+                            }
+                        } else if (viewModel.showMedia) {
                             Element(
                                 key = Media.Elements.MediaCarousel,
                                 modifier = modifier.padding(horizontal = notificationStackPadding),
@@ -224,7 +253,9 @@ constructor(
                                 )
                             }
                         }
-                        if (viewModel.isEmptyShadeVisible) {
+                        // The empty state reads only the media pipeline: not while Pulse shows a
+                        // session that has no media notification.
+                        if (viewModel.isEmptyShadeVisible && pulse?.selected == null) {
                             EmptyNotificationShade(
                                 viewModelFactory = viewModel.emptyShadeViewModelFactory,
                                 modifier = modifier.padding(horizontal = notificationStackPadding),

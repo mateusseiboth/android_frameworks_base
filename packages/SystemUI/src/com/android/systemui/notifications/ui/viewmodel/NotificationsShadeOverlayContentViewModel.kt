@@ -120,6 +120,18 @@ constructor(
                         .isQuickSettingsEnabled() && mediaCarouselInteractor.hasActiveMedia.value
             )
 
+    /**
+     * Whether media may show here at all (quick settings are not disabled). A PC's own player
+     * (Pulse) shows only then, and only while something plays.
+     */
+    val isMediaAllowed: Boolean by
+        shadeStatusBarComponentsInteractor.disableFlags
+            .map { it.isQuickSettingsEnabled() }
+            .hydratedStateOf(
+                initialValue =
+                    shadeStatusBarComponentsInteractor.disableFlags.value.isQuickSettingsEnabled()
+            )
+
     private val hasNotifications: Boolean by
         activeNotificationsInteractor.areAnyNotificationsPresent.hydratedStateOf(
             traceName = "hasNotifications",
