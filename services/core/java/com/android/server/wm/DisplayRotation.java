@@ -446,8 +446,7 @@ public class DisplayRotation {
                 PackageManager.FEATURE_LEANBACK);
         // A PC is fixed to the user's rotation, except one with an accelerometer (a tablet or a
         // convertible), where the Auto-rotate toggle has to start the orientation listener.
-        final boolean hasSensor = mOrientationListener != null
-                && mOrientationListener.canDetectOrientation();
+        final boolean hasSensor = hasOrientationSensor();
         final boolean isPcWithoutSensor = mService.mIsPc && !hasSensor;
         // The display flag that keeps content from rotating is a phone and TV matter: a PC whose
         // accelerometer feeds this display is a tablet or a convertible and rotates.
@@ -768,8 +767,17 @@ public class DisplayRotation {
         return oldRotation != Surface.ROTATION_180 && newRotation != Surface.ROTATION_180;
     }
 
+    private boolean hasOrientationSensor() {
+        return mOrientationListener != null && mOrientationListener.canDetectOrientation();
+    }
+
     void restoreSettings(int userRotationMode, int userRotation, int fixedToUserRotation) {
-        mFixedToUserRotation = fixedToUserRotation;
+        // A stored "always fixed" flag (from an older build or a wm command) would keep the
+        // accelerometer of a PC that has one switched off, so such a PC ignores it.
+        final boolean isStoredFixedIgnored = mService.mIsPc && hasOrientationSensor()
+                && fixedToUserRotation == IWindowManager.FIXED_TO_USER_ROTATION_ENABLED;
+        mFixedToUserRotation = isStoredFixedIgnored
+                ? IWindowManager.FIXED_TO_USER_ROTATION_DEFAULT : fixedToUserRotation;
         if (mLaptopController != null) {
             mLaptopController.refreshConfig();
         }
