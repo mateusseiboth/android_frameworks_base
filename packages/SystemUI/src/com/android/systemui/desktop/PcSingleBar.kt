@@ -143,6 +143,15 @@ object PcSingleBar {
         listener(isTaskbarHidden)
     }
 
+    /**
+     * Ends [addTaskbarHiddenListener]: the window of a removed display leaves the window manager,
+     * and an update of its layout after that throws (#337). Main thread only.
+     */
+    @JvmStatic
+    fun removeTaskbarHiddenListener(listener: (Boolean) -> Unit) {
+        taskbarHiddenListeners -= listener
+    }
+
     /** The window manager's state of the taskbar's window. */
     @JvmStatic
     fun reportTaskbarHidden(hidden: Boolean) {
