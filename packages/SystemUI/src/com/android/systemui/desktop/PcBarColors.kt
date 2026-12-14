@@ -126,12 +126,16 @@ fun pcGlassColor(
 /** Blur radius behind a PC's frosted surfaces, the taskbar's and the app library's too. */
 val PcGlassBlurRadius = 48.dp
 
-/** [PcBarSettings.glass] as a state: whether a PC's bars and panels are frosted now. */
+/**
+ * [PcBarSettings.glass] as a state: whether a PC's bars and panels are frosted now. It starts from
+ * the setting read at once, so a popup opens frosted instead of flashing opaque for a frame.
+ */
 @Composable
 fun rememberPcGlass(): State<Boolean> {
     val context = LocalContext.current
     val glass = remember(context) { PcBarSettings.glass(context) }
-    return glass.collectAsState(initial = false)
+    val initial = remember(context) { PcBarSettings.isGlass(context) }
+    return glass.collectAsState(initial = initial)
 }
 
 /**

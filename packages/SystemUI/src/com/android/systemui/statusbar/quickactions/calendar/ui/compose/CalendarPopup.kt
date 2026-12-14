@@ -18,8 +18,10 @@ package com.android.systemui.statusbar.quickactions.calendar.ui.compose
 
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,12 +53,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.systemui.desktop.PcGlassSurface
+import com.android.systemui.desktop.pcGlass
+import com.android.systemui.desktop.pcGlassColor
+import com.android.systemui.desktop.rememberPcGlass
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.quickactions.calendar.shared.model.CalendarEventModel
 import com.android.systemui.statusbar.quickactions.calendar.ui.viewmodel.CalendarPopupViewModel
 import java.util.TimeZone
 
-/** Calendar popup under the desktop status bar clock: the month, today marked, next events. */
+/**
+ * Calendar popup under the desktop status bar clock: the month, today marked, next events. Frosted
+ * like the shade panels with Transparency and blur on, else the theme's bright surface.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarPopup(viewModel: CalendarPopupViewModel, modifier: Modifier = Modifier) {
@@ -65,27 +74,46 @@ fun CalendarPopup(viewModel: CalendarPopupViewModel, modifier: Modifier = Modifi
     var events by remember { mutableStateOf(emptyList<CalendarEventModel>()) }
     LaunchedEffect(viewModel) { events = viewModel.findUpcomingEvents(now) }
 
+    val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
+    val isGlass by rememberPcGlass()
+    val surface =
+        if (isGlass) {
+            pcGlassColor(context, isDark, PcGlassSurface.PANEL)
+        } else {
+            MaterialTheme.colorScheme.surfaceBright
+        }
+    // With the glass only the screen behind is blurred here, as the shade does; the tone is painted
+    // by the date picker and by the part below it, side by side so it is never doubled. The date
+    // picker has to paint its own: its year list covers the month with that color. No shadow on the
+    // glass, it would darken the blurred screen; a thin edge keeps the panel apart instead.
+    val blur =
+        if (isGlass) Modifier.pcGlass(Color.Transparent, CalendarPopup.CornerRadius) else Modifier
+    val edge = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.08f else 0.06f)
     Surface(
         shape = RoundedCornerShape(CalendarPopup.CornerRadius),
-        color = MaterialTheme.colorScheme.surfaceBright,
-        shadowElevation = 2.dp,
-        modifier = modifier.width(CalendarPopup.Width),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = if (isGlass) 0.dp else 2.dp,
+        border = if (isGlass) BorderStroke(1.dp, edge) else null,
+        modifier = modifier.width(CalendarPopup.Width).then(blur),
     ) {
-        Column(modifier = Modifier.padding(bottom = 12.dp)) {
+        Column {
             DatePicker(
                 state = datePickerState,
                 title = null,
                 headline = null,
                 showModeToggle = false,
-                colors =
-                    DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+                colors = DatePickerDefaults.colors(containerColor = surface),
             )
-            UpcomingEvents(events = events, onEventClicked = viewModel::onEventClicked)
-            TextButton(
-                onClick = { viewModel.onDayOpened(datePickerState.selectedDateMillis ?: now) },
-                modifier = Modifier.align(Alignment.End).padding(horizontal = 12.dp),
-            ) {
-                Text(stringResource(R.string.status_bar_calendar_open))
+            Column(modifier = Modifier.fillMaxWidth().background(surface).padding(bottom = 12.dp)) {
+                UpcomingEvents(events = events, onEventClicked = viewModel::onEventClicked)
+                TextButton(
+                    onClick = { viewModel.onDayOpened(datePickerState.selectedDateMillis ?: now) },
+                    modifier = Modifier.align(Alignment.End).padding(horizontal = 12.dp),
+                ) {
+                    Text(stringResource(R.string.status_bar_calendar_open))
+                }
             }
         }
     }
