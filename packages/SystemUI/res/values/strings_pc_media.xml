@@ -29,4 +29,11 @@
          queue. -->
     <string name="pc_media_queue_more">Show more of the queue</string>
     <string name="pc_media_queue_less">Show less of the queue</string>
+    <!-- PC media player: where media plays, on the output pill, when the device has no name of
+         its own. [CHAR LIMIT=24] -->
+    <string name="pc_media_output_speakers">Speakers</string>
+    <string name="pc_media_output_headphones">Headphones</string>
+    <!-- PC media player: accessibility labels of buttons the playing app does not offer. -->
+    <string name="pc_media_shuffle">Shuffle</string>
+    <string name="pc_media_queue">Queue</string>
 </resources>

@@ -64,6 +64,8 @@ data class PulseSession(
     /** Null when the session cannot seek. */
     val onSeek: ((Long) -> Unit)?,
     val onOpen: ((Expandable) -> Unit)?,
+    /** Ends the session (stops what plays); the player's small close button. */
+    val onClose: (() -> Unit)?,
     /** For the queue, read from the session while the player is shown. */
     val token: MediaSession.Token?,
 )
@@ -75,4 +77,6 @@ data class PulseQueueItem(
     val title: CharSequence,
     val subtitle: CharSequence?,
     val art: android.graphics.Bitmap?,
+    /** 0 when the app does not tell. */
+    val durationMs: Long,
 )

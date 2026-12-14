@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +43,9 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.compose.animation.Expandable
 import com.android.systemui.animation.Expandable
+import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.shared.model.asImageBitmap
 import com.android.systemui.common.ui.compose.Icon
@@ -79,8 +81,9 @@ import kotlin.math.sin
 /**
  * The PC's media player (Pulse, design concept 2 of the owner): a card tinted from the album art,
  * dots to switch between the sessions when several play, the art with the title and the output,
- * a wavy progress line, a play button that morphs, and the next items of the queue when the
- * session has one. The bar's media chip opens it in a popup; quick settings show it too. Nothing
+ * a wavy progress line, a row of five buttons around a play button that morphs, and the next items
+ * of the queue when the session has one. The bar's media chip opens it in a popup, and the
+ * notifications shade shows it. Nothing
  * when no session plays. [onOpened] runs after a click on the art opened the app.
  */
 @Composable
@@ -93,6 +96,7 @@ fun PulsePlayer(
     val session = viewModel.selected ?: return
     val palette = rememberPulsePalette(session.colors)
     val queue = rememberPulseQueue(viewModel, session.token)
+    var isQueueExpanded by remember(session.token) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier) {
         PulseCard(
             session = session,
@@ -101,9 +105,18 @@ fun PulsePlayer(
             onSessionSelected = viewModel::onSessionSelected,
             palette = palette,
             onOpened = onOpened,
+            // The queue button shows the whole queue, or only its next items again.
+            onQueueToggle =
+                if (queue.items.size > PULSE_QUEUE_PEEK_ITEMS) {
+                    { isQueueExpanded = !isQueueExpanded }
+                } else {
+                    null
+                },
         )
         PulseQueuePeek(
             queue = queue,
+            isExpanded = isQueueExpanded,
+            onExpandedChange = { isQueueExpanded = it },
             accent = palette.accent,
             secondary = palette.secondary,
             textColor = palette.text,
@@ -156,6 +169,7 @@ private fun PulseCard(
     onSessionSelected: (Int) -> Unit,
     palette: PulsePalette,
     onOpened: () -> Unit,
+    onQueueToggle: (() -> Unit)?,
 ) {
     val shape = RoundedCornerShape(22.dp)
     Column(
@@ -195,8 +209,7 @@ private fun PulseCard(
                 Text(
                     text = session.title,
                     color = palette.text,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = TitleStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -231,16 +244,46 @@ private fun PulseCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         ) {
-            ActionSlot(action = session.leading, tint = palette.text, hover = palette.track)
-            ActionSlot(action = session.previous, tint = palette.text, hover = palette.track)
+            ActionSlot(
+                action = session.leading,
+                placeholder = R.drawable.pc_media_shuffle,
+                placeholderLabel = R.string.pc_media_shuffle,
+                palette = palette,
+            )
+            ActionSlot(
+                action = session.previous,
+                placeholder = R.drawable.ic_media_prev,
+                placeholderLabel = R.string.controls_media_button_prev,
+                palette = palette,
+            )
             PulsePlayButton(
                 isPlaying = session.isPlaying,
                 containerColor = palette.accent,
                 contentColor = palette.onAccent,
                 onClick = session.onPlayPause,
             )
-            ActionSlot(action = session.next, tint = palette.text, hover = palette.track)
-            ActionSlot(action = session.trailing, tint = palette.text, hover = palette.track)
+            ActionSlot(
+                action = session.next,
+                placeholder = R.drawable.ic_media_next,
+                placeholderLabel = R.string.controls_media_button_next,
+                palette = palette,
+            )
+            ActionSlot(
+                action =
+                    session.trailing
+                        ?: onQueueToggle?.let { toggle ->
+                            PulseAction(
+                                Icon.Resource(
+                                    R.drawable.pc_media_queue,
+                                    ContentDescription.Resource(R.string.pc_media_queue),
+                                ),
+                                toggle,
+                            )
+                        },
+                placeholder = R.drawable.pc_media_queue,
+                placeholderLabel = R.string.pc_media_queue,
+                palette = palette,
+            )
         }
     }
 }
@@ -264,7 +307,10 @@ private fun tintBrush(from: Color, to: Color, width: Float, height: Float): Brus
 
 private const val GRADIENT_DEGREES = 160.0
 
-/** The dots of the sessions and their count when several play, else the app. */
+/**
+ * The dots of the sessions at the start (one pill for the session shown), the app and the count
+ * of sessions when several play, and a small close button at the end.
+ */
 @Composable
 private fun Header(
     session: PulseSession,
@@ -274,45 +320,67 @@ private fun Header(
     palette: PulsePalette,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        if (sessions.size > 1) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sessions.forEachIndexed { index, item ->
                 SessionDot(
                     isSelected = index == selectedIndex,
                     description = stringResource(R.string.pc_media_show_session, item.appName),
                     palette = palette,
-                    onClick = { onSessionSelected(index) },
+                    onClick = { onSessionSelected(index) }.takeIf { sessions.size > 1 },
                 )
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text =
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            text =
+                if (sessions.size > 1) {
                     pluralStringResource(
                         R.plurals.pc_media_sessions,
                         sessions.size,
                         session.appName,
                         sessions.size,
-                    ),
-                color = palette.muted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        } else {
-            session.appIcon?.let { icon ->
-                Icon(
-                    icon = icon,
-                    tint = Color.Unspecified,
-                    modifier = Modifier.padding(end = 8.dp).size(16.dp).clip(CircleShape),
-                )
-            }
-            Text(
-                text = session.appName,
-                color = palette.muted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+                    )
+                } else {
+                    session.appName
+                },
+            color = palette.muted,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+        session.onClose?.let { close -> CloseButton(palette = palette, onClick = close) }
+    }
+}
+
+/** The small button that ends the session, at the header's end. */
+@Composable
+private fun CloseButton(palette: PulsePalette, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier.padding(start = 6.dp)
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (isHovered) palette.track else Color.Transparent)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+    ) {
+        Icon(
+            icon =
+                Icon.Resource(
+                    R.drawable.ic_close,
+                    ContentDescription.Resource(R.string.accessibility_desc_close),
+                ),
+            tint = palette.muted,
+            modifier = Modifier.size(14.dp),
+        )
     }
 }
 
@@ -322,7 +390,7 @@ private fun SessionDot(
     isSelected: Boolean,
     description: String,
     palette: PulsePalette,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val width by animateDpAsState(if (isSelected) 18.dp else 6.dp, label = "PulseDot.width")
     val color by
@@ -334,9 +402,16 @@ private fun SessionDot(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier.clip(RoundedCornerShape(8.dp))
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 2.dp, vertical = 6.dp)
-                .semantics { contentDescription = description },
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(role = Role.Button, onClick = onClick).semantics {
+                            contentDescription = description
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(vertical = 6.dp),
     ) {
         Box(Modifier.size(width = width, height = 6.dp).background(color, CircleShape))
     }
@@ -423,30 +498,54 @@ private fun OutputPill(session: PulseSession, palette: PulsePalette) {
     }
 }
 
-/** A round button of the row, or its room when the session has no such action. */
+/**
+ * A round button of the row. When the session has no such action, the button's usual icon dimmed
+ * and disabled, so the row keeps its shape.
+ */
 @Composable
-private fun ActionSlot(action: PulseAction?, tint: Color, hover: Color) {
-    if (action == null) {
-        Spacer(Modifier.width(ButtonSize))
-        return
-    }
+private fun ActionSlot(
+    action: PulseAction?,
+    placeholder: Int,
+    placeholderLabel: Int,
+    palette: PulsePalette,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isEnabled = action != null
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier.size(ButtonSize)
                 .clip(CircleShape)
-                .background(if (isHovered) hover else Color.Transparent)
+                .background(if (isHovered && isEnabled) palette.track else Color.Transparent)
                 .clickable(
+                    enabled = isEnabled,
                     interactionSource = interactionSource,
                     indication = ripple(),
                     role = Role.Button,
-                    onClick = action.onClick,
+                    onClick = { action?.onClick?.invoke() },
                 ),
     ) {
-        Icon(icon = action.icon, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(
+            icon =
+                action?.icon
+                    ?: Icon.Resource(placeholder, ContentDescription.Resource(placeholderLabel)),
+            tint = if (isEnabled) palette.text else palette.text.copy(alpha = DISABLED_ALPHA),
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
+
+private const val DISABLED_ALPHA = 0.3f
+
+/** The title, in the theme's heading face (the mock's display font). */
+private val TitleStyle
+    @Composable
+    get() =
+        MaterialTheme.typography.titleLarge.copy(
+            fontSize = 18.sp,
+            lineHeight = 23.sp,
+            fontWeight = FontWeight.Bold,
+        )
 
 private val ButtonSize = 36.dp

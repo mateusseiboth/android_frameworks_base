@@ -23,4 +23,8 @@
     <string name="pc_media_open_app">Abrir <xliff:g id="app" example="Música">%1$s</xliff:g></string>
     <string name="pc_media_queue_more">Mostrar mais da fila</string>
     <string name="pc_media_queue_less">Mostrar menos da fila</string>
+    <string name="pc_media_output_speakers">Alto-falantes</string>
+    <string name="pc_media_output_headphones">Fones de ouvido</string>
+    <string name="pc_media_shuffle">Ordem aleatória</string>
+    <string name="pc_media_queue">Fila</string>
 </resources>

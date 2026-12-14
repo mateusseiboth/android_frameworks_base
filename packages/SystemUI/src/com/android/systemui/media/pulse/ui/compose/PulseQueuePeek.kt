@@ -17,6 +17,7 @@
 package com.android.systemui.media.pulse.ui.compose
 
 import android.media.session.MediaSession
+import android.text.format.DateUtils
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,10 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,12 +65,15 @@ fun rememberPulseQueue(viewModel: PulseViewModel, token: MediaSession.Token?): P
 }
 
 /**
- * The queue peek under the player: the next two items, a click plays one. A handle shows the rest
- * of the queue when it has more. Nothing without a queue.
+ * The queue peek under the player: the next two items, a click plays one. [isExpanded] shows the
+ * rest of the queue when it has more; the handle under the items and the player's queue button
+ * switch it. Nothing without a queue.
  */
 @Composable
 fun PulseQueuePeek(
     queue: PulseQueue,
+    isExpanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     accent: Color,
     secondary: Color,
     textColor: Color,
@@ -81,8 +83,7 @@ fun PulseQueuePeek(
 ) {
     val items = queue.items
     if (items.isEmpty()) return
-    var isExpanded by remember { mutableStateOf(false) }
-    val shown = if (isExpanded) items else items.take(PEEK_ITEMS)
+    val shown = if (isExpanded) items else items.take(PULSE_QUEUE_PEEK_ITEMS)
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier.fillMaxWidth().animateContentSize(),
@@ -98,7 +99,7 @@ fun PulseQueuePeek(
                 onClick = { queue.play(item) },
             )
         }
-        if (items.size > PEEK_ITEMS) {
+        if (items.size > PULSE_QUEUE_PEEK_ITEMS) {
             val description =
                 stringResource(
                     if (isExpanded) R.string.pc_media_queue_less else R.string.pc_media_queue_more
@@ -108,7 +109,7 @@ fun PulseQueuePeek(
                 modifier =
                     Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { isExpanded = !isExpanded }
+                        .clickable(role = Role.Button) { onExpandedChange(!isExpanded) }
                         .padding(vertical = 6.dp)
                         .semantics { contentDescription = description },
             ) {
@@ -147,24 +148,21 @@ private fun QueueRow(
             modifier = Modifier.width(14.dp),
         )
         QueueArt(item = item, accent = accent, secondary = secondary)
-        Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = item.title.toString(),
+            color = textColor,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (item.durationMs > 0) {
             Text(
-                text = item.title.toString(),
-                color = textColor,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                text = DateUtils.formatElapsedTime(item.durationMs / 1000),
+                color = mutedColor,
+                style = TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum"),
             )
-            item.subtitle?.takeIf { it.isNotBlank() }?.let { subtitle ->
-                Text(
-                    text = subtitle.toString(),
-                    color = mutedColor,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }
@@ -189,4 +187,5 @@ private fun QueueArt(item: PulseQueueItem, accent: Color, secondary: Color) {
     }
 }
 
-private const val PEEK_ITEMS = 2
+/** How many items of the queue the peek shows before it is expanded. */
+const val PULSE_QUEUE_PEEK_ITEMS = 2

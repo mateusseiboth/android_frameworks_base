@@ -126,6 +126,8 @@ class PulseQueue(
                 title = item.description.title ?: "",
                 subtitle = item.description.subtitle,
                 art = item.description.iconBitmap?.takeUnless { it.isRecycled },
+                durationMs =
+                    item.description.extras?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
             )
         }
     }

@@ -16,13 +16,23 @@
 
 package com.android.systemui.media.pulse.ui.viewmodel
 
+import android.app.ActivityManager
 import android.app.WallpaperColors
 import android.content.Context
+import android.content.Intent
 import android.content.theming.ThemeStyle
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
 import android.util.Log
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -30,6 +40,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.android.settingslib.media.MediaOutputConstants
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon
@@ -50,6 +61,9 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -82,6 +96,12 @@ constructor(
 
     private var selectedKey: Any? by mutableStateOf(null)
 
+    /**
+     * Where media plays now (the speakers, a headset), for the sessions without a media
+     * notification: the pipeline tells it for the others.
+     */
+    private var localOutput: LocalOutput? by mutableStateOf(null)
+
     /** The sessions, the one that plays first. */
     val sessions: List<PulseSession> by derivedStateOf {
         val pipeline = interactor.sessions.filter { it.isActive }
@@ -112,7 +132,83 @@ constructor(
         PulseQueue(context, token, backgroundDispatcher)
 
     override suspend fun onActivated() {
-        activeMediaSessions.all.collect(::readLooseColors)
+        coroutineScope {
+            launch { followLocalOutput() }
+            activeMediaSessions.all.collect(::readLooseColors)
+        }
+    }
+
+    /** Reads the media output now and again on each device change, off the main thread. */
+    private suspend fun followLocalOutput() {
+        val audioManager = context.getSystemService(AudioManager::class.java) ?: return
+        val changes = Channel<Unit>(Channel.CONFLATED)
+        val callback =
+            object : AudioDeviceCallback() {
+                override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) {
+                    changes.trySend(Unit)
+                }
+
+                override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) {
+                    changes.trySend(Unit)
+                }
+            }
+        audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+        try {
+            changes.trySend(Unit)
+            for (change in changes) {
+                localOutput = withContext(backgroundDispatcher) { readLocalOutput(audioManager) }
+            }
+        } finally {
+            audioManager.unregisterAudioDeviceCallback(callback)
+        }
+    }
+
+    private fun readLocalOutput(audioManager: AudioManager): LocalOutput? =
+        runCatching {
+                val device =
+                    audioManager.getDevicesForAttributes(MEDIA_ATTRIBUTES).firstOrNull()
+                        ?: return@runCatching null
+                val isHeadset = device.type in HEADSET_TYPES
+                // The built-in speakers report the device's name: say what they are instead.
+                val name =
+                    device.name.takeIf {
+                        it.isNotBlank() && device.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                    }
+                        ?: context.getString(
+                            if (isHeadset) R.string.pc_media_output_headphones
+                            else R.string.pc_media_output_speakers
+                        )
+                LocalOutput(
+                    name = name,
+                    icon =
+                        Icon.Resource(
+                            if (isHeadset) R.drawable.pc_media_output_headphones
+                            else R.drawable.pc_media_output_speaker,
+                            contentDescription = null,
+                        ),
+                )
+            }
+            .onFailure { Log.w(TAG, "media output", it) }
+            .getOrNull()
+
+    /** The output switcher for [packageName]'s session, as the media card opens it. */
+    private fun showOutputSwitcher(packageName: String, token: MediaSession.Token) {
+        context.sendBroadcast(
+            Intent(MediaOutputConstants.ACTION_LAUNCH_MEDIA_OUTPUT_DIALOG)
+                .setPackage(context.packageName)
+                .putExtra(MediaOutputConstants.EXTRA_PACKAGE_NAME, packageName)
+                .putExtra(
+                    MediaOutputConstants.EXTRA_USER_HANDLE,
+                    UserHandle.of(ActivityManager.getCurrentUser()),
+                )
+                .putExtra(MediaOutputConstants.KEY_MEDIA_SESSION_TOKEN, token)
+        )
+    }
+
+    /** Stops what the session with [token] plays, which ends it. */
+    private fun stop(token: MediaSession.Token) {
+        runCatching { MediaController(context, token).transportControls.stop() }
+            .onFailure { Log.w(TAG, "stop the session", it) }
     }
 
     private suspend fun readLooseColors(sessions: List<ActiveMediaSessions.Session>) {
@@ -174,8 +270,16 @@ constructor(
                     null
                 },
             onOpen = session.onClick,
+            onClose = closeOf(session),
             token = session.token,
         )
+
+    private fun closeOf(session: MediaSessionModel): (() -> Unit)? {
+        val token = session.token
+        if (token != null) return { stop(token) }
+        if (!session.canBeHidden) return null
+        return { interactor.hide(session.key, 0L, true) }
+    }
 
     private fun MediaActionModel.toPulseAction(): PulseAction? {
         val action = this as? MediaActionModel.Action ?: return null
@@ -200,9 +304,11 @@ constructor(
             positionAtMs = session.positionAtMs.takeIf { it > 0L },
             speed = if (session.isPlaying) session.speed else 0f,
             durationMs = session.durationMs.coerceAtLeast(0L),
-            outputName = null,
-            outputIcon = null,
-            onOutputClick = null,
+            outputName = localOutput?.name,
+            outputIcon = localOutput?.icon,
+            onOutputClick = {
+                showOutputSwitcher(controller.packageName, controller.sessionToken)
+            },
             onPlayPause = { if (session.isPlaying) controls.pause() else controls.play() },
             previous =
                 PulseAction(
@@ -217,10 +323,7 @@ constructor(
                     )
                     .takeIf { session.allows(PlaybackState.ACTION_SKIP_TO_NEXT) },
             leading = null,
-            trailing =
-                PulseAction(icon(R.drawable.ic_close, R.string.accessibility_desc_close)) {
-                    controls.stop()
-                },
+            trailing = null,
             onSeek =
                 if (session.actions and PlaybackState.ACTION_SEEK_TO != 0L) {
                     { to -> controls.seekTo(to) }
@@ -231,6 +334,7 @@ constructor(
                 sessionActivity?.let { intent ->
                     { _: Expandable -> activityStarter.postStartActivityDismissingKeyguard(intent) }
                 },
+            onClose = { controls.stop() },
             token = controller.sessionToken,
         )
     }
@@ -260,7 +364,25 @@ constructor(
         fun create(context: Context): PulseViewModel
     }
 
+    /** The output a session without a media notification plays on. */
+    private data class LocalOutput(val name: String, val icon: Icon)
+
     private companion object {
         const val TAG = "PulseViewModel"
+
+        val MEDIA_ATTRIBUTES: AudioAttributes =
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+
+        val HEADSET_TYPES =
+            setOf(
+                AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_BROADCAST,
+                AudioDeviceInfo.TYPE_USB_HEADSET,
+                AudioDeviceInfo.TYPE_HEARING_AID,
+            )
     }
 }
