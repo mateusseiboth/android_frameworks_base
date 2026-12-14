@@ -26,18 +26,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.min
 
-/** Instead of reading from xml, we can define the battery here with a single Path */
+/**
+ * Instead of reading from xml, we can define the battery here with a single Path.
+ *
+ * PC icons (Slate): a 24 x 13.71 body with 2.74 corners, and a 2.4 x 5.49 cap one unit away. This is
+ * the 17.5 x 10 dp battery of the 24 dp icon grid, scaled so the body stays 24 units wide.
+ */
 object BatteryFrame {
     val pathSpec =
         PathSpec(
             path =
                 Path().apply {
                     addSvg(
-                        "M17.5 0H2C0.895431 0 0 0.895431 0 2V10C0 11.1046 0.89543 12 2 12H17.5C18.6046 12 19.5 11.1046 19.5 10V8H19.9231C20.5178 8 21 7.51785 21 6.92308V5.07692C21 4.48215 20.5178 4 19.9231 4H19.5V2C19.5 0.895431 18.6046 0 17.5 0Z"
+                        "M2.743,0 L21.257,0 C22.772,0 24,1.228 24,2.743 L24,10.971 C24,12.486 22.772,13.714 21.257,13.714 L2.743,13.714 C1.228,13.714 0,12.486 0,10.971 L0,2.743 C0,1.228 1.228,0 2.743,0 Z M26.097,4.114 L26.303,4.114 C26.909,4.114 27.4,4.605 27.4,5.211 L27.4,8.503 C27.4,9.109 26.909,9.6 26.303,9.6 L26.097,9.6 C25.491,9.6 25,9.109 25,8.503 L25,5.211 C25,4.605 25.491,4.114 26.097,4.114 Z"
                     )
                 },
-            viewportHeight = 12.dp,
-            viewportWidth = 21.dp,
+            viewportHeight = 13.71.dp,
+            viewportWidth = 27.4.dp,
         )
 
     val bodyPathSpec: PathSpec =
@@ -46,16 +51,16 @@ object BatteryFrame {
                 Path().apply {
                     addRoundRect(
                         RoundRect(
-                            rect = Rect(0f, 0f, 24f, 13f),
-                            topLeft = CornerRadius(4f),
-                            topRight = CornerRadius(4f),
-                            bottomRight = CornerRadius(4f),
-                            bottomLeft = CornerRadius(4f),
+                            rect = Rect(0f, 0f, 24f, 13.71f),
+                            topLeft = CornerRadius(2.74f),
+                            topRight = CornerRadius(2.74f),
+                            bottomRight = CornerRadius(2.74f),
+                            bottomLeft = CornerRadius(2.74f),
                         )
                     )
                 },
             viewportWidth = 24.dp,
-            viewportHeight = 13.dp,
+            viewportHeight = 13.71.dp,
         )
 
     val capPathSpec: PathSpec =
@@ -63,21 +68,21 @@ object BatteryFrame {
             path =
                 Path().apply {
                     addSvg(
-                        "M0.3333,-0.0037L0,-0.0037L0,6.0234L0.3333,6.0234C0.9777,6.0234 1.5,5.5011 1.5,4.8567L1.5,1.163C1.5,0.5187 0.9777,-0.0037 0.3333,-0.0037Z"
+                        "M1.097,0 L1.303,0 C1.909,0 2.4,0.491 2.4,1.097 L2.4,4.389 C2.4,4.995 1.909,5.486 1.303,5.486 L1.097,5.486 C0.491,5.486 0,4.995 0,4.389 L0,1.097 C0,0.491 0.491,0 1.097,0 Z"
                     )
                 },
-            viewportWidth = 1.5.dp,
-            viewportHeight = 6.03.dp,
+            viewportWidth = 2.4.dp,
+            viewportHeight = 5.49.dp,
         )
 
     /** The width of the drawable that is usable for inside elements */
     const val innerWidth = 24f
 
     /** The height of the drawable that is usable for inside elements */
-    const val innerHeight = 13f
+    const val innerHeight = 13.71f
 
     /** Corner radius for the battery body */
-    const val cornerRadius = 4f
+    const val cornerRadius = 2.74f
 }
 
 /**
