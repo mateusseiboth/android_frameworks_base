@@ -21,7 +21,6 @@ import static android.hardware.input.InputGestureData.createKeyTrigger;
 import static com.android.hardware.input.Flags.enableContextualInputTrigger;
 import static com.android.hardware.input.Flags.enableColorInversionKeyGestures;
 import static com.android.hardware.input.Flags.enableContextualCursorDesktopEntrypoints;
-import static com.android.hardware.input.Flags.enableContextualSearchDesktopEntrypoints;
 import static com.android.hardware.input.Flags.enableNoteTakingKeyboardShortcut;
 import static com.android.hardware.input.Flags.enablePartialScreenshotKeyboardShortcut;
 import static com.android.hardware.input.Flags.enableQuickSettingsPanelShortcut;
@@ -372,7 +371,23 @@ final class InputGestureManager {
                             KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_QUICK_SETTINGS_PANEL,
                             /* allowCaptureByFocusedWindow = */true
                     ));
+            // Meta+A opens quick settings too, like the Action Center on Windows.
+            systemShortcuts.add(
+                    createKeyGesture(
+                            KeyEvent.KEYCODE_A,
+                            KeyEvent.META_META_ON,
+                            KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_QUICK_SETTINGS_PANEL,
+                            /* allowCaptureByFocusedWindow = */true
+                    ));
         }
+        // Meta+V opens the clipboard history, like on Windows (SystemUI's clipboard button).
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_V,
+                        KeyEvent.META_META_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY,
+                        /* allowCaptureByFocusedWindow = */true
+                ));
         if (enablePartialScreenshotKeyboardShortcut()) {
             systemShortcuts.add(
                     createKeyGesture(
@@ -398,14 +413,8 @@ final class InputGestureManager {
                             /* allowCaptureByFocusedWindow = */false
                     ));
         }
-        if (enableContextualSearchDesktopEntrypoints()) {
-            systemShortcuts.add(
-                    createKeyGesture(
-                            KeyEvent.KEYCODE_A,
-                            KeyEvent.META_META_ON,
-                            KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_SEARCH,
-                            /* allowCaptureByFocusedWindow= */ true));
-        }
+        // PC: Meta+A is quick settings (above), not contextual search. The contextual search key
+        // (KEYCODE_CONTEXTUAL_SEARCH) still starts it.
         if (enableNoteTakingKeyboardShortcut() && mContext.getSystemService(
                 RoleManager.class).isRoleAvailable(RoleManager.ROLE_NOTES)) {
             systemShortcuts.add(

@@ -29,6 +29,7 @@ import android.graphics.RectF
 import android.os.IBinder
 import android.os.UserHandle
 import android.os.UserManager
+import android.view.Display
 import android.view.View
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Rect
@@ -74,6 +76,27 @@ private object ClipboardHistory {
 }
 
 /**
+ * Meta+V (KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY): the clipboard button of the display with the
+ * focus opens or closes its panel, as a click on it does. Main thread only.
+ */
+object ClipboardHistoryShortcut {
+    private val buttons = mutableMapOf<Int, () -> Unit>()
+
+    fun register(displayId: Int, toggle: () -> Unit) {
+        buttons[displayId] = toggle
+    }
+
+    fun unregister(displayId: Int, toggle: () -> Unit) {
+        if (buttons[displayId] === toggle) buttons.remove(displayId)
+    }
+
+    /** The button on [displayId], else the one on the default display. */
+    fun toggle(displayId: Int) {
+        (buttons[displayId] ?: buttons[Display.DEFAULT_DISPLAY])?.invoke()
+    }
+}
+
+/**
  * The clipboard history button, left of the status icons. While it shows, the app's history service
  * runs bound in the person's user, so every copy is kept; a click opens the history panel on this
  * display. Hidden when the app is not there, and on the login screen (the headless system user).
@@ -87,6 +110,15 @@ fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
     val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
     KeepHistoryRunning(context, userId)
     var chipBounds by remember { mutableStateOf(Rect.Zero) }
+    val toggle by rememberUpdatedState {
+        togglePanel(context, userId, view.toScreen(chipBounds), isSingleBar)
+    }
+    DisposableEffect(context.displayId) {
+        val displayId = context.displayId
+        val onShortcut: () -> Unit = { toggle() }
+        ClipboardHistoryShortcut.register(displayId, onShortcut)
+        onDispose { ClipboardHistoryShortcut.unregister(displayId, onShortcut) }
+    }
 
     WithAdaptiveTint(
         highlightModel = ChipHighlightModel.Transparent,
@@ -100,7 +132,7 @@ fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
                     .widthIn(min = DesktopStatusBar.Dimensions.ChipHeight)
                     .semantics { contentDescription = description }
                     .sysuiResTag("clipboardHistory"),
-            onClick = { togglePanel(context, userId, view.toScreen(chipBounds), isSingleBar) },
+            onClick = toggle,
             // Like the notifications chip: the touch target fills the bar's height, so the icon
             // sits on the same line as the status icons, and the spacing to its neighbours is
             // split between their touch targets.

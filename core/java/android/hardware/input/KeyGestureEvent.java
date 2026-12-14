@@ -147,6 +147,9 @@ public final class KeyGestureEvent {
     public static final int KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR= 90;
     public static final int KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_PREVIOUS_DESK = 91;
     public static final int KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_NEXT_DESK = 92;
+    // PC: Meta+V opens or closes the clipboard history panel of the desktop status bar. Far from
+    // the AOSP range, so a new AOSP type never takes the same value.
+    public static final int KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY = 1001;
 
     public static final int FLAG_CANCELLED = 1 << 0;
     public static final int FLAG_LONG_PRESS = 1 << 1;
@@ -253,6 +256,7 @@ public final class KeyGestureEvent {
             KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR,
             KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_PREVIOUS_DESK,
             KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_NEXT_DESK,
+            KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface KeyGestureType {
@@ -879,6 +883,8 @@ public final class KeyGestureEvent {
                 return "KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_PREVIOUS_DESK";
             case KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_NEXT_DESK:
                 return "KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_NEXT_DESK";
+            case KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY:
+                return "KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY";
             default:
                 return Integer.toHexString(value);
         }

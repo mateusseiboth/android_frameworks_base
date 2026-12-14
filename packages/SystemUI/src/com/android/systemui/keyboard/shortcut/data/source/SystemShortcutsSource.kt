@@ -37,6 +37,7 @@ import android.view.KeyEvent.KEYCODE_S
 import android.view.KeyEvent.KEYCODE_SLASH
 import android.view.KeyEvent.KEYCODE_SPACE
 import android.view.KeyEvent.KEYCODE_TAB
+import android.view.KeyEvent.KEYCODE_V
 import android.view.KeyEvent.META_ALT_ON
 import android.view.KeyEvent.META_CTRL_ON
 import android.view.KeyEvent.META_META_ON
@@ -44,7 +45,6 @@ import android.view.KeyEvent.META_SHIFT_ON
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
 import com.android.hardware.input.Flags.enableContextualCursorDesktopEntrypoints
-import com.android.hardware.input.Flags.enableContextualSearchDesktopEntrypoints
 import com.android.hardware.input.Flags.enableNoteTakingKeyboardShortcut
 import com.android.hardware.input.Flags.enablePartialScreenshotKeyboardShortcut
 import com.android.hardware.input.Flags.enableQuickSettingsPanelShortcut
@@ -228,7 +228,22 @@ constructor(
                     command(META_META_ON, KEYCODE_Q)
                 }
             )
+            //  - Meta + A
+            add(
+                shortcutInfo(
+                    resources.getString(R.string.group_system_access_quick_settings_panel)
+                ) {
+                    command(META_META_ON, KEYCODE_A)
+                }
+            )
         }
+        // Clipboard history (the desktop status bar's clipboard button):
+        //  - Meta + V
+        add(
+            shortcutInfo(resources.getString(R.string.group_system_access_clipboard_history)) {
+                command(META_META_ON, KEYCODE_V)
+            }
+        )
         // Lock screen:
         //  - Meta + L
         add(
@@ -253,15 +268,7 @@ constructor(
                 command(META_META_ON, KEYCODE_SPACE)
             }
         )
-        // Contextual search:
-        // - Meta + A
-        if (enableContextualSearchDesktopEntrypoints()) {
-            add(
-                shortcutInfo(resources.getString(R.string.group_system_access_contextual_search)) {
-                    command(META_META_ON, KEYCODE_A)
-                }
-            )
-        }
+        // PC: Meta + A opens quick settings (above), not contextual search.
         // Pull up Notes app for quick memo:
         //  - Meta + Ctrl + N
         if (
