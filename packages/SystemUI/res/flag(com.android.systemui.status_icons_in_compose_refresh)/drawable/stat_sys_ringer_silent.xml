@@ -14,14 +14,15 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
   -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:viewportWidth="12.75" android:viewportHeight="12.47" android:width="13.0dp" android:height="12.71dp">
-
-  <path android:pathData="M6.757,1.658C6.757,1.208 6.217,0.988 5.907,1.308L5.197,2.018L6.757,3.578V1.658Z" android:fillColor="#000000"/>
-
-  <path android:pathData="M9.148,3.897C8.858,3.527 8.258,3.747 8.258,4.217V5.077L9.648,6.467C10.028,5.097 9.318,4.127 9.148,3.897Z" android:fillColor="#000000"/>
-
-  <path android:pathData="M8.677,1.658C10.197,2.378 11.257,3.918 11.257,5.698C11.257,6.228 11.157,6.728 10.987,7.198C10.887,7.468 10.957,7.778 11.157,7.978C11.537,8.358 12.207,8.228 12.387,7.718C12.617,7.088 12.747,6.398 12.747,5.688C12.747,3.318 11.367,1.268 9.377,0.298C8.987,0.108 8.487,0.248 8.317,0.648C8.147,1.048 8.317,1.468 8.677,1.638V1.658Z" android:fillColor="#000000"/>
-
-  <path android:pathData="M1.278,0.218C0.988,-0.072 0.507,-0.072 0.218,0.218C-0.072,0.507 -0.072,0.988 0.218,1.278L2.638,3.697H1.508C1.097,3.697 0.757,4.037 0.757,4.448V6.948C0.757,7.358 1.097,7.698 1.508,7.698H3.507L5.907,10.097C6.227,10.417 6.758,10.188 6.758,9.748V7.827L11.177,12.248C11.467,12.538 11.948,12.538 12.238,12.248C12.528,11.958 12.528,11.477 12.238,11.188L1.278,0.218Z" android:fillColor="#000000"/>
-
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2.95 Q14.76,2.95 16.45,4.93 Q18.05,6.8 18.05,9.6 L18.05,14.16 L18.85,15.31 L8,4.46 Q9.59,2.95 12,2.95 Z M5.95,9.49 L13.81,17.35 L4.6,17.35 Q4.15,17.35 4.15,16.9 Q4.15,16.76 4.23,16.64 L5.95,14.16 L5.95,9.6 Q5.95,9.54 5.95,9.49 Z M9.6,18.6 L14.4,18.6 C14.4,19.93 13.33,21 12,21 C10.67,21 9.6,19.93 9.6,18.6 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.71,3.29 L20.71,19.29 L19.29,20.71 L3.29,4.71 L4.71,3.29 Z" />
 </vector>
