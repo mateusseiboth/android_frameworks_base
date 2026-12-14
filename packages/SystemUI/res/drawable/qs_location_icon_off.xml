@@ -14,13 +14,12 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_location">
-    <target
-        android:name="mask"
-        android:animation="@animator/slash_mask_in" />
-    <target
-        android:name="slash_path"
-        android:animation="@animator/slash_path_in" />
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.61,21.31 L6.13,14.42 Q4.3,12.12 4.52,9.19 Q4.74,6.25 6.9,4.25 Q9.06,2.25 12,2.25 Q14.94,2.25 17.1,4.25 Q19.26,6.25 19.48,9.19 Q19.7,12.12 17.87,14.42 L12.39,21.31 Q12.08,21.7 11.69,21.39 Q11.64,21.36 11.61,21.31 Z M9.4,9.75 C9.4,11.19 10.56,12.35 12,12.35 C13.44,12.35 14.6,11.19 14.6,9.75 C14.6,8.31 13.44,7.15 12,7.15 C10.56,7.15 9.4,8.31 9.4,9.75 Z" />
+</vector>

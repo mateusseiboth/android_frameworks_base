@@ -14,29 +14,23 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_battery_saver">
-    <target android:name="icon">
-        <aapt:attr name="android:animation">
-            <set android:ordering="sequentially">
-                <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@anim/ease_out"
-                    android:propertyName="pathData"
-                    android:startOffset="0"
-                    android:valueFrom="@string/path_battery_saver_on"
-                    android:valueTo="@string/path_battery_saver_small"
-                    android:valueType="pathType" />
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
-                    android:startOffset="0"
-                    android:valueFrom="@string/path_battery_saver_small"
-                    android:valueTo="@string/path_battery_saver_on"
-                    android:valueType="pathType" />
-            </set>
-        </aapt:attr>
-    </target>
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.3"
+        android:pathData="M4,7 L17.5,7 C18.6,7 19.5,7.9 19.5,9 L19.5,15 C19.5,16.1 18.6,17 17.5,17 L4,17 C2.9,17 2,16.1 2,15 L2,9 C2,7.9 2.9,7 4,7 Z M15.2,9.9 L12.6,9.9 L12.6,7.3 L8.4,7.3 L8.4,9.9 L5.8,9.9 L5.8,14.1 L8.4,14.1 L8.4,16.7 L12.6,16.7 L12.6,14.1 L15.2,14.1 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.3"
+        android:pathData="M21.05,10 L21.2,10 C21.64,10 22,10.36 22,10.8 L22,13.2 C22,13.64 21.64,14 21.2,14 L21.05,14 C20.61,14 20.25,13.64 20.25,13.2 L20.25,10.8 C20.25,10.36 20.61,10 21.05,10 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4,7 L9,7 L9,7.3 L8.4,7.3 L8.4,9.9 L5.8,9.9 L5.8,14.1 L8.4,14.1 L8.4,16.7 L9,16.7 L9,17 L4,17 C2.9,17 2,16.1 2,15 L2,9 C2,7.9 2.9,7 4,7 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.9,11 L9.5,11 L9.5,9.4 L11.5,9.4 L11.5,11 L13.1,11 L13.1,13 L11.5,13 L11.5,14.6 L9.5,14.6 L9.5,13 L7.9,13 Z" />
+</vector>

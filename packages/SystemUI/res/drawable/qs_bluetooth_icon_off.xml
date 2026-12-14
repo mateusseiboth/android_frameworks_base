@@ -14,43 +14,15 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_bluetooth">
-    <target android:name="mask">
-        <!-- custom slash -->
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="300"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
-                    android:startOffset="0"
-                    android:valueFrom="@string/path_bluetooth_diagonal_mask_on"
-                    android:valueTo="@string/path_bluetooth_diagonal_mask_off"
-                    android:valueType="pathType" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="slash_path">
-        <!-- custom slash -->
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:duration="10"
-                    android:propertyName="strokeWidth"
-                    android:startOffset="0"
-                    android:valueFrom="0"
-                    android:valueTo="2.45" />
-                <objectAnimator
-                    android:duration="300"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="pathData"
-                    android:startOffset="0"
-                    android:valueFrom="@string/path_bluetooth_slash_off"
-                    android:valueTo="@string/path_bluetooth_slash_on"
-                    android:valueType="pathType" />
-            </set>
-        </aapt:attr>
-    </target>
-</animated-vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.63,11.09 L13.1,9.56 L15.39,7.5 L13.08,5.42 L13.08,9.54 L10.92,7.38 L10.92,3 Q10.92,2.55 11.24,2.24 Q11.55,1.92 12,1.92 Q12.41,1.92 12.72,2.2 L17.72,6.7 Q18.05,7 18.08,7.44 Q18.1,7.89 17.8,8.22 Q17.76,8.26 17.72,8.3 Z M10.92,14.46 L13.08,16.62 L13.08,18.58 L14.11,17.65 L15.64,19.18 L12.72,21.8 Q12.39,22.1 11.94,22.08 Q11.5,22.05 11.2,21.72 Q10.92,21.41 10.92,21 Z M9.37,12.91 L10.9,14.44 L7.72,17.3 L6.28,15.7 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.71,3.29 L20.71,19.29 L19.29,20.71 L3.29,4.71 L4.71,3.29 Z" />
+</vector>
