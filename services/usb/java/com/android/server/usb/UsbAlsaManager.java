@@ -19,7 +19,9 @@ package com.android.server.usb;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.hardware.usb.UsbConstants;
 import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbInterface;
 import android.media.AudioManager;
 import android.media.IAudioService;
 import android.media.midi.MidiDeviceInfo;
@@ -86,6 +88,10 @@ public final class UsbAlsaManager {
     // connected to audio framework. Once the last device is removed, previous device can
     // be connected to audio framework.
     private HashMap<Integer, Stack<UsbAlsaDevice>> mAttachedDevices = new HashMap<>();
+    // Input-only devices that are also a keyboard or a mouse, as a TV remote's voice search
+    // microphone, which hears only while its button is held. In multi-device mode they go below
+    // the other devices of their type: a microphone plugged in before them stays the selected one.
+    private final HashSet<UsbAlsaDevice> mVoiceRemotes = new HashSet<>();
 
     //
     // Device Denylist
@@ -225,7 +231,42 @@ public final class UsbAlsaManager {
             mAttachedDevices.put(deviceType, new Stack<>());
             devices = mAttachedDevices.get(deviceType);
         }
-        devices.push(device);
+        devices.add(getStackIndexFor(devices, device), device);
+    }
+
+    // The place of a new device in its type's stack: the top, except for a voice remote, which goes
+    // below every device that is not one.
+    private int getStackIndexFor(Stack<UsbAlsaDevice> devices, UsbAlsaDevice device) {
+        int index = devices.size();
+        if (!mVoiceRemotes.contains(device)) {
+            return index;
+        }
+        while (index > 0 && !mVoiceRemotes.contains(devices.get(index - 1))) {
+            index--;
+        }
+        return index;
+    }
+
+    // Whether a new device waits below the selected input device of its type, unselected: a voice
+    // remote while another kind of input device is attached.
+    private boolean waitsBelowSelectedInput(UsbAlsaDevice device) {
+        Stack<UsbAlsaDevice> devices = mAttachedDevices.get(device.getInputDeviceType());
+        return mVoiceRemotes.contains(device) && devices != null
+                && getStackIndexFor(devices, device) < devices.size();
+    }
+
+    // Whether a USB device is also a keyboard or a mouse: an HID interface of the boot keyboard or
+    // mouse protocol. The buttons of a USB microphone or headset (volume, mute) are neither.
+    private static boolean isKeyboardOrMouse(UsbDevice usbDevice) {
+        for (int i = 0; i < usbDevice.getInterfaceCount(); i++) {
+            UsbInterface usbInterface = usbDevice.getInterface(i);
+            int protocol = usbInterface.getInterfaceProtocol();
+            if (usbInterface.getInterfaceClass() == UsbConstants.USB_CLASS_HID
+                    && (protocol == 1 || protocol == 2)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void addAlsaDevice(UsbAlsaDevice device) {
@@ -366,10 +407,18 @@ public final class UsbAlsaManager {
 
             // Deselect the current active audio connection to allow the new
             // device to kick in, unless multiple connections is supported.
+            boolean waitsBelow = false;
             if (!IS_MULTI_DEV_MULTI_CONN_MODE) {
                 if (IS_MULTI_DEV_SINGLE_CONN_MODE) {
-                    deselectCurrentDevice(alsaDevice.getInputDeviceType());
-                    deselectCurrentDevice(alsaDevice.getOutputDeviceType());
+                    if (hasInput && !hasOutput && isKeyboardOrMouse(usbDevice)) {
+                        mVoiceRemotes.add(alsaDevice);
+                    }
+                    // A voice remote leaves the microphone in use selected (#335).
+                    waitsBelow = waitsBelowSelectedInput(alsaDevice);
+                    if (!waitsBelow) {
+                        deselectCurrentDevice(alsaDevice.getInputDeviceType());
+                        deselectCurrentDevice(alsaDevice.getOutputDeviceType());
+                    }
                 } else {
                     // At single mode, the first device is the selected device.
                     if (!mAlsaDevices.isEmpty()) {
@@ -379,7 +428,9 @@ public final class UsbAlsaManager {
             }
 
             addAlsaDevice(alsaDevice);
-            selectAlsaDevice(alsaDevice);
+            if (!waitsBelow) {
+                selectAlsaDevice(alsaDevice);
+            }
         }
 
         addMidiDevice(deviceAddress, usbDevice, parser, cardRec);
@@ -448,6 +499,7 @@ public final class UsbAlsaManager {
         UsbAlsaDevice alsaDevice = removeAlsaDevice(deviceAddress);
         Slog.i(TAG, "USB Audio Device Removed: " + alsaDevice);
         if (alsaDevice != null) {
+            mVoiceRemotes.remove(alsaDevice);
             if (Flags.waitForAlsaScanResultsIfHasAudioInterface()) {
                 waitForAlsaDeviceAddress(deviceAddress, false /*isAdded*/);
             } else {
