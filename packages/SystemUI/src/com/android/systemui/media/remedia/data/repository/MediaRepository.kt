@@ -447,6 +447,7 @@ constructor(
                 Color(colorScheme.materialScheme.getPrimaryFixed()),
                 Color(colorScheme.materialScheme.getOnPrimaryFixed()),
                 Color(colorScheme.materialScheme.getOnSurface()),
+                Color(colorScheme.materialScheme.getTertiary()),
             )
         }
     }

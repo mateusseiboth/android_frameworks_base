@@ -238,6 +238,9 @@ constructor(
             override val background: Icon?
                 get() = dataModel.background
 
+            override val token: MediaSession.Token?
+                get() = dataModel.token
+
             override val colorScheme: MediaColorScheme?
                 get() = dataModel.colorScheme
 

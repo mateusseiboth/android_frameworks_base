@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.quickactions.media.data
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -60,16 +61,29 @@ constructor(
         val title: CharSequence,
         val artist: CharSequence?,
         val isPlaying: Boolean,
+        /** The art the app gives for what plays, if any. */
+        val art: Bitmap? = null,
+        /** Where playback was at [positionAtMs] (elapsed realtime), moving at [speed]. */
+        val positionMs: Long = 0L,
+        val positionAtMs: Long = 0L,
+        val speed: Float = 1f,
+        val durationMs: Long = 0L,
+        /** The PlaybackState actions of the session (PlaybackState.ACTION_*). */
+        val actions: Long = 0L,
     )
 
     private val sessionManager = context.getSystemService(MediaSessionManager::class.java)
     private val mutableCurrent = MutableStateFlow<Session?>(null)
+    private val mutableAll = MutableStateFlow<List<Session>>(emptyList())
     private var controllers: List<MediaController> = emptyList()
     private var isStarted = false
     private val apps = HashMap<String, Pair<String, Icon?>>()
 
     /** The playing session (else a paused one with a title), or null. */
     val current: StateFlow<Session?> = mutableCurrent.asStateFlow()
+
+    /** Every session that plays or is paused with a title, the playing ones first. */
+    val all: StateFlow<List<Session>> = mutableAll.asStateFlow()
 
     private val controllerCallback =
         object : MediaController.Callback() {
@@ -115,11 +129,9 @@ constructor(
     }
 
     private fun update() {
-        val session =
-            controllers
-                .mapNotNull(::buildSession)
-                .sortedByDescending { it.isPlaying }
-                .firstOrNull()
+        val sessions = controllers.mapNotNull(::buildSession).sortedByDescending { it.isPlaying }
+        mutableAll.value = sessions
+        val session = sessions.firstOrNull()
         if (session?.title != mutableCurrent.value?.title || session?.isPlaying != mutableCurrent.value?.isPlaying) {
             Log.i(TAG, "session: ${session?.appName} \"${session?.title}\" playing=${session?.isPlaying}")
         }
@@ -137,6 +149,7 @@ constructor(
                 }
                 ?: return null
         val (appName, appIcon) = readApp(controller)
+        val playbackState = controller.playbackState
         return Session(
             controller = controller,
             appName = appName,
@@ -144,7 +157,36 @@ constructor(
             title = title,
             artist = metadata?.getText(MediaMetadata.METADATA_KEY_ARTIST),
             isPlaying = state in PLAYING_STATES,
+            art = metadata?.let { readArt(controller, title, it) },
+            positionMs = playbackState?.position ?: 0L,
+            positionAtMs = playbackState?.lastPositionUpdateTime ?: 0L,
+            speed = playbackState?.playbackSpeed ?: 1f,
+            durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
+            actions = playbackState?.actions ?: 0L,
         )
+    }
+
+    /**
+     * The art of the item that plays. Each read of the metadata is a new copy of its bitmap: the
+     * art read before is kept while the same item plays, so the player does not read its colors
+     * again.
+     */
+    private fun readArt(
+        controller: MediaController,
+        title: CharSequence,
+        metadata: MediaMetadata,
+    ): Bitmap? {
+        val art =
+            ART_KEYS.firstNotNullOfOrNull { key ->
+                metadata.getBitmap(key)?.takeUnless { it.isRecycled }
+            } ?: return null
+        val before =
+            mutableAll.value.find {
+                it.controller.sessionToken == controller.sessionToken &&
+                    it.title.toString() == title.toString()
+            }
+        val previous = before?.art?.takeUnless { it.isRecycled }
+        return previous?.takeIf { it.width == art.width && it.height == art.height } ?: art
     }
 
     /**
@@ -179,5 +221,11 @@ constructor(
         val PLAYING_STATES =
             setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING)
         val SHOWN_STATES = PLAYING_STATES + PlaybackState.STATE_PAUSED
+        val ART_KEYS =
+            listOf(
+                MediaMetadata.METADATA_KEY_ART,
+                MediaMetadata.METADATA_KEY_ALBUM_ART,
+                MediaMetadata.METADATA_KEY_DISPLAY_ICON,
+            )
     }
 }

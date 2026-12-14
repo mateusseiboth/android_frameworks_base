@@ -18,4 +18,13 @@ package com.android.systemui.media.remedia.shared.model
 
 import androidx.compose.ui.graphics.Color
 
-data class MediaColorScheme(val primary: Color, val onPrimary: Color, val background: Color)
+/**
+ * Colors of a media session, taken from its art. [secondary] is the art's third tone, for a second
+ * stop next to [primary] (a PC's media player is tinted with both).
+ */
+data class MediaColorScheme(
+    val primary: Color,
+    val onPrimary: Color,
+    val background: Color,
+    val secondary: Color = primary,
+)

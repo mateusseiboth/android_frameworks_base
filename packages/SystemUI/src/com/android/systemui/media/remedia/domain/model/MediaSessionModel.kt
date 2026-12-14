@@ -16,6 +16,7 @@
 
 package com.android.systemui.media.remedia.domain.model
 
+import android.media.session.MediaSession
 import androidx.compose.runtime.Stable
 import com.android.internal.logging.InstanceId
 import com.android.systemui.animation.Expandable
@@ -88,4 +89,8 @@ interface MediaSessionModel {
     val additionalActions: List<MediaActionModel.Action>
     /** Called when the session is visible in the UI. */
     val onSessionVisible: (areDeviceChipsVisible: Boolean) -> Unit
+
+    /** The media session's token, for what the model does not carry (a PC reads the queue). */
+    val token: MediaSession.Token?
+        get() = null
 }
