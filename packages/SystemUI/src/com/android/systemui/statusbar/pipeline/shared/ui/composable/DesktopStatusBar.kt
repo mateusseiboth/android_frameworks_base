@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.sp
 import com.android.systemui.desktop.PcBarColors
 import com.android.systemui.desktop.PcBarSettings
+import com.android.systemui.desktop.PcMediaChipPlacement
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -233,6 +234,7 @@ private fun TopBar(
     modifier: Modifier = Modifier,
 ) {
     val isMediaChipCentered = rememberIsMediaChipCentered()
+    val displayId = LocalContext.current.displayId
     // Transparency and blur: a frosted bar in the palette's tone, the screen behind it blurred.
     val glass =
         if (isGlass) {
@@ -242,6 +244,10 @@ private fun TopBar(
         }
     TopBarWithCenteredChip(
         isFallbackAtStart = viewModel.isNotificationsChipAtStart,
+        // The media popup opens under the chip where the layout really put it.
+        onChipPlaced = { isInTheMiddle ->
+            PcMediaChipPlacement.report(displayId, isMediaChipCentered && isInTheMiddle)
+        },
         modifier =
             modifier
                 .fillMaxSize()
@@ -401,11 +407,13 @@ private class TopBarGap {
  * The top bar ([bar], which puts the modifier it gets on its free space) with [centeredChip] over
  * it, centered on the display, which the bar spans. The chip never covers the bar's left and right
  * groups: without room for it in the middle it goes next to the left group ([isFallbackAtStart])
- * or the right one, where the bar has it otherwise.
+ * or the right one, where the bar has it otherwise. [onChipPlaced] tells, each time the chip is
+ * placed, whether it went in the middle.
  */
 @Composable
 private fun TopBarWithCenteredChip(
     isFallbackAtStart: Boolean,
+    onChipPlaced: (isInTheMiddle: Boolean) -> Unit,
     modifier: Modifier,
     bar: @Composable (gapModifier: Modifier) -> Unit,
     centeredChip: @Composable () -> Unit,
@@ -433,42 +441,38 @@ private fun TopBarWithCenteredChip(
             bar.place(0, 0)
             // Always placed, even with no room yet (0 wide): a node measured and left unplaced is
             // what Compose's rect list trips on.
+            val isInTheMiddle =
+                range != null &&
+                    isRoomInTheMiddle(bar.width, chip.width, range.first, range.last, spacing)
             val x =
-                if (range == null) 0
-                else
-                    centeredChipX(
-                        bar.width,
-                        chip.width,
-                        range.first,
-                        range.last,
-                        spacing,
-                        isFallbackAtStart,
-                    )
+                when {
+                    range == null -> 0
+                    isInTheMiddle -> centeredX(bar.width, chip.width)
+                    isFallbackAtStart -> range.first + spacing
+                    else -> range.last - spacing - chip.width
+                }
             chip.place(x, (bar.height - chip.height) / 2)
+            onChipPlaced(isInTheMiddle)
         }
     }
 }
 
+/** Where a chip [chipWidth] wide starts when centered on the bar. */
+private fun centeredX(barWidth: Int, chipWidth: Int): Int = (barWidth - chipWidth) / 2
+
 /**
- * Where a chip [chipWidth] wide starts: centered on the bar when that keeps it [spacing] away from
- * both ends of the gap between the bar's groups, else next to the group it falls back to.
+ * Whether a chip [chipWidth] wide fits centered on the bar, [spacing] away from both ends of the
+ * gap between the bar's groups. Else it goes next to the group it falls back to.
  */
-private fun centeredChipX(
+private fun isRoomInTheMiddle(
     barWidth: Int,
     chipWidth: Int,
     gapStart: Int,
     gapEnd: Int,
     spacing: Int,
-    isFallbackAtStart: Boolean,
-): Int {
-    val centered = (barWidth - chipWidth) / 2
-    val isRoomInTheMiddle =
-        centered >= gapStart + spacing && centered + chipWidth <= gapEnd - spacing
-    return when {
-        isRoomInTheMiddle -> centered
-        isFallbackAtStart -> gapStart + spacing
-        else -> gapEnd - spacing - chipWidth
-    }
+): Boolean {
+    val centered = centeredX(barWidth, chipWidth)
+    return centered >= gapStart + spacing && centered + chipWidth <= gapEnd - spacing
 }
 
 private enum class TopBarSlot {
