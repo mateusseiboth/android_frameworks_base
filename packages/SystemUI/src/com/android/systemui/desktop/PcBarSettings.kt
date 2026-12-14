@@ -353,6 +353,12 @@ object PcBarSettings {
         combine(uiBlur(context), windowBlursEnabled()) { setting, blurs -> setting && blurs }
             .distinctUntilChanged()
 
+    /** [glass] now, read at once: what a popup draws in its first frame, before [glass] answers. */
+    fun isGlass(context: Context): Boolean =
+        isUiBlur(context) &&
+            CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled &&
+            isBlurAllowed()
+
     /** Whether the system renders window blurs now, again on every change. */
     private fun windowBlursEnabled(): Flow<Boolean> =
         callbackFlow {
