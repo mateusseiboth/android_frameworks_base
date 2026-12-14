@@ -397,6 +397,15 @@ public class DeviceIdleController extends SystemService
     private boolean mForceModeManagerOffBodyState;
     @GuardedBy("this")
     private boolean mIsDesktopClosedState;
+    /**
+     * Whether the user putting the device to sleep (power button, lid, sleep key) enters deep
+     * idle right away, also while charging (config_pcDeepIdleOnUserSleep).
+     */
+    @GuardedBy("this")
+    private boolean mDeepIdleOnUserSleep;
+    /** Whether the screen is off because the user put the device to sleep. */
+    @GuardedBy("this")
+    private boolean mIsUserSleep;
 
     /** Time in the elapsed realtime timebase when this listener last received a motion event. */
     @GuardedBy("this")
@@ -2700,6 +2709,8 @@ public class DeviceIdleController extends SystemService
         synchronized (this) {
             mLightEnabled = mDeepEnabled = getContext().getResources().getBoolean(
                     com.android.internal.R.bool.config_enableAutoPowerModes);
+            mDeepIdleOnUserSleep = getContext().getResources().getBoolean(
+                    com.android.internal.R.bool.config_pcDeepIdleOnUserSleep);
             SystemConfig sysConfig = SystemConfig.getInstance();
             ArraySet<String> allowPowerExceptIdle = sysConfig.getAllowInPowerSaveExceptIdle();
             for (int i=0; i<allowPowerExceptIdle.size(); i++) {
@@ -3568,15 +3579,49 @@ public class DeviceIdleController extends SystemService
         if (DEBUG) Slog.d(TAG, "updateInteractivityLocked: screenOn=" + screenOn);
         if (!screenOn && mScreenOn) {
             mScreenOn = false;
+            if (mDeepIdleOnUserSleep && isUserSleepReasonLocked()) {
+                // The user put the device to sleep: go into deep idle through quick doze right
+                // away instead of after the inactivity timeouts. On a PC every wake alarm
+                // resumes the whole machine from suspend to RAM with the screen off.
+                mIsUserSleep = true;
+                updateQuickDozeFlagLocked();
+            }
             if (!mForceIdle) {
                 becomeInactiveIfAppropriateLocked();
             }
         } else if (screenOn) {
             mScreenOn = true;
+            if (mIsUserSleep) {
+                mIsUserSleep = false;
+                updateQuickDozeFlagLocked();
+            }
             if (!mForceIdle && (!mScreenLocked || !mConstants.WAIT_FOR_UNLOCK)) {
                 mActiveReason = ACTIVE_REASON_SCREEN;
                 becomeActiveLocked("screen", Process.myUid());
             }
+        }
+    }
+
+    /**
+     * Returns true if the last time the device went to sleep, the user asked for it: the power
+     * button, the lid or a sleep key. A screen timeout is not a user sleep.
+     */
+    @GuardedBy("this")
+    private boolean isUserSleepReasonLocked() {
+        if (mLocalPowerManager == null) {
+            return false;
+        }
+        final PowerManager.SleepData lastSleep = mLocalPowerManager.getLastGoToSleep();
+        if (lastSleep == null) {
+            return false;
+        }
+        switch (lastSleep.goToSleepReason) {
+            case PowerManager.GO_TO_SLEEP_REASON_POWER_BUTTON:
+            case PowerManager.GO_TO_SLEEP_REASON_LID_SWITCH:
+            case PowerManager.GO_TO_SLEEP_REASON_SLEEP_BUTTON:
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -3597,7 +3642,9 @@ public class DeviceIdleController extends SystemService
             }
         } else if (charging) {
             mCharging = charging;
-            if (!mForceIdle) {
+            // A device the user put to sleep stays in deep idle on the charger: a desktop PC is
+            // always plugged in and still suspends to RAM.
+            if (!mForceIdle && !mIsUserSleep) {
                 mActiveReason = ACTIVE_REASON_CHARGING;
                 becomeActiveLocked("charging", Process.myUid());
             }
@@ -3614,7 +3661,7 @@ public class DeviceIdleController extends SystemService
     /** Calls to {@link #updateQuickDozeFlagLocked(boolean)} by considering appropriate signals. */
     @GuardedBy("this")
     private void updateQuickDozeFlagLocked() {
-        boolean enableQuickDoze = mBatterySaverEnabled || mIsDesktopClosedState;
+        boolean enableQuickDoze = mBatterySaverEnabled || mIsDesktopClosedState || mIsUserSleep;
         if (mConstants.USE_MODE_MANAGER) {
             // Only disable the quick doze flag when mode manager request is false,
             // battery saver is off and the desktop lid is not in CLOSED state.
@@ -3762,11 +3809,17 @@ public class DeviceIdleController extends SystemService
                     + ", WAIT_FOR_UNLOCK=" + mConstants.WAIT_FOR_UNLOCK
                     + ", mScreenLocked=" + mScreenLocked + ")"
                     + " mCharging=" + mCharging
+                    + " mIsUserSleep=" + mIsUserSleep
                     + " emergencyCall=" + isEmergencyCallActive
                     + " mForceIdle=" + mForceIdle
             );
         }
-        if (!mForceIdle && (mCharging || isScreenBlockingInactive || isEmergencyCallActive)) {
+        // Charging keeps the device active, except after the user put it to sleep
+        // (config_pcDeepIdleOnUserSleep): a desktop PC is always plugged in.
+        final boolean isChargingBlockingInactive = mCharging && !mIsUserSleep;
+        if (!mForceIdle
+                && (isChargingBlockingInactive || isScreenBlockingInactive
+                        || isEmergencyCallActive)) {
             return;
         }
         // Become inactive and determine if we will ultimately go idle.
@@ -3793,6 +3846,13 @@ public class DeviceIdleController extends SystemService
                     // Wait a small amount of time in case something (eg: background service from
                     // recently closed app) needs to finish running.
                     scheduleAlarmLocked(mConstants.QUICK_DOZE_DELAY_TIMEOUT);
+                    if (mIsUserSleep) {
+                        // The user put the device to sleep, so nothing is left to finish, and a
+                        // PC suspends within seconds: a wake alarm in the delay would resume it.
+                        // Go into IDLE now; if something blocks the step, the delay alarm above
+                        // tries again.
+                        stepIdleStateLocked("user_sleep");
+                    }
                 }
             } else if (mState == STATE_ACTIVE) {
                 moveToStateLocked(STATE_INACTIVE, "no activity");
@@ -4985,6 +5045,7 @@ public class DeviceIdleController extends SystemService
                             case "offbody": pw.println(mIsOffBody); break;
                             case "forceoffbody": pw.println(mForceModeManagerOffBodyState); break;
                             case "desktopclosed": pw.println(mIsDesktopClosedState); break;
+                            case "usersleep": pw.println(mIsUserSleep); break;
                             default: pw.println("Unknown get option: " + arg); break;
                         }
                     } finally {
@@ -5502,6 +5563,8 @@ public class DeviceIdleController extends SystemService
             pw.print("  mScreenLocked="); pw.println(mScreenLocked);
             pw.print("  mNetworkConnected="); pw.println(mNetworkConnected);
             pw.print("  mCharging="); pw.println(mCharging);
+            pw.print("  mDeepIdleOnUserSleep="); pw.print(mDeepIdleOnUserSleep);
+            pw.print("  mIsUserSleep="); pw.println(mIsUserSleep);
             pw.print("  activeEmergencyCall=");
             pw.println(mEmergencyCallListener.isEmergencyCallActive());
             if (mConstraints.size() != 0) {
