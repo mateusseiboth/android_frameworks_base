@@ -24,6 +24,7 @@ import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_SEARCH
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TAKE_APP_WINDOW_SCREENSHOT
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TAKE_PARTIAL_SCREENSHOT
+import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_NOTIFICATION_PANEL
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_QUICK_SETTINGS_PANEL
 import android.util.Slog
@@ -40,6 +41,7 @@ import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.screencapture.domain.interactor.ScreenCaptureKeyboardShortcutInteractor
 import com.android.systemui.shade.display.domain.interactor.ShadeExpansionTargetDisplayInteractor
 import com.android.systemui.statusbar.CommandQueue
+import com.android.systemui.statusbar.pipeline.shared.ui.composable.ClipboardHistoryShortcut
 import com.android.wm.shell.shared.desktopmode.DesktopState
 import java.util.concurrent.Executor
 import javax.inject.Inject
@@ -84,6 +86,7 @@ constructor(
         if (enableContextualCursorDesktopEntrypoints()) {
             supportedGestures.add(KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR)
         }
+        supportedGestures.add(KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY)
         if (supportedGestures.isEmpty()) {
             return
         }
@@ -110,6 +113,11 @@ constructor(
                         shadeExpansionTargetDisplayInteractor.onQSPanelKeyboardShortcut()
                     }
                     commandQueue.toggleQuickSettingsPanel()
+                }
+                KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY -> {
+                    // The status bar's clipboard button lives on the main thread.
+                    val displayId = event.displayId
+                    mainExecutor.execute { ClipboardHistoryShortcut.toggle(displayId) }
                 }
                 // TODO: b/484184229 - Temporarily mapping the contextual cursor
                 // shortcut to contextual search. A dedicated implementation for
