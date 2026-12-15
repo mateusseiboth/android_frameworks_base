@@ -18,8 +18,11 @@ package com.android.systemui.statusbar.pipeline.shared.ui.composable
 
 import android.graphics.RectF
 import android.view.ContextThemeWrapper
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.key
@@ -706,26 +709,41 @@ private fun TwoLineClock(
     val colors = LocalPcBarColors.current
     val clockViewModel = rememberClockViewModel(clockViewModelFactory)
     val style = MaterialTheme.typography.labelLarge
-    Column(
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.Center,
+    // The whole height of the bar takes the click; hover and press show on a pill around the time
+    // and date, like the status pill next to it, instead of a sharp rectangle (#370).
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        contentAlignment = Alignment.Center,
         modifier =
             Modifier.fillMaxHeight()
                 .reportClockBounds(viewModel)
-                .clickable(onClick = viewModel::onClockClicked)
-                .padding(horizontal = 8.dp),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = viewModel::onClockClicked,
+                ),
     ) {
-        ClockText(
-            clockViewModel,
-            colors.text,
-            style.copy(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-        )
-        Text(
-            text = clockViewModel.longerDateText,
-            color = colors.muted,
-            style = style.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal),
-            maxLines = 1,
-        )
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.Center,
+            modifier =
+                Modifier.clip(CircleShape)
+                    .indication(interactionSource, LocalIndication.current)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            ClockText(
+                clockViewModel,
+                colors.text,
+                style.copy(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+            )
+            Text(
+                text = clockViewModel.longerDateText,
+                color = colors.muted,
+                style =
+                    style.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal),
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -988,7 +1006,12 @@ private fun ClockAndDate(
                             else clockBounds
                         )
                     }
-                    .clickable(onClick = viewModel::onClockClicked),
+                    // Hover and press show on a pill, like the bar's other chips, instead of a
+                    // sharp rectangle over the clock (#370).
+                    .heightIn(min = DesktopStatusBar.Dimensions.ChipHeight)
+                    .clip(CircleShape)
+                    .clickable(onClick = viewModel::onClockClicked)
+                    .padding(horizontal = DesktopStatusBar.Dimensions.ChipInternalSpacing),
         ) {
             val clockViewModel =
                 rememberViewModel("HomeStatusBar.Clock") {

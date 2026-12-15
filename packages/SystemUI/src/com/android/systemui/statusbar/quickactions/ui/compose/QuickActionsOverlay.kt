@@ -38,9 +38,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.android.compose.animation.scene.ContentKey
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
+import com.android.compose.animation.scene.SceneTransitionLayoutState
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.desktop.LocalPcGlassAlpha
 import com.android.systemui.desktop.PcMediaChipPlacement
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.lifecycle.rememberViewModel
@@ -165,7 +168,16 @@ fun ContentScope.QuickActionsPanel(
             }
         }
 
-    CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides owner) {
+    // The frosted popups' blur fades in and out with the popup (the transition's fade), so none is
+    // left behind the popup as it closes (#370).
+    val state = layoutState
+    val content = contentKey
+    val glassAlpha: () -> Float = remember(state, content) { { state.shownFraction(content) } }
+
+    CompositionLocalProvider(
+        LocalOnBackPressedDispatcherOwner provides owner,
+        LocalPcGlassAlpha provides glassAlpha,
+    ) {
         when (viewModel) {
             is MediaControlPopupViewModel -> {
                 MediaControlPopup(viewModel = viewModel, modifier = panelModifier)
@@ -189,6 +201,16 @@ fun ContentScope.QuickActionsPanel(
         }
     }
 }
+
+/**
+ * How far [content] has come in, 0 to 1: its transition's progress towards it, which the popups'
+ * fade follows, or 1 when no transition moves it.
+ */
+private fun SceneTransitionLayoutState.shownFraction(content: ContentKey): Float =
+    currentTransitions
+        .lastOrNull { it.isTransitioningFromOrTo(content) }
+        ?.progressTo(content)
+        ?.coerceIn(0f, 1f) ?: 1f
 
 /** Where a popup [width] by [height] goes for the chip at [anchor], before it is kept on screen. */
 private fun interface PanelPlacement {
