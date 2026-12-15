@@ -21,6 +21,7 @@ import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.lifecycle.HydratedActivatable
+import com.android.systemui.media.controls.shared.model.MediaAction
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.quickactions.media.domain.interactor.MediaControlChipInteractor
 import com.android.systemui.statusbar.quickactions.media.shared.model.MediaControlChipModel
@@ -85,8 +86,9 @@ constructor(
     }
 
     /**
-     * The chip with an equalizer in the art's tone and the title of what plays. Its buttons are in
-     * the popup a click opens.
+     * The chip with an equalizer in the art's tone and the title of what plays. While the pointer
+     * is over it, previous, play or pause, and next slide in after the title; a click elsewhere on
+     * the chip opens the popup.
      */
     private fun MediaControlChipModel.toTitleChipModel(): QuickActionChipModel =
         QuickActionChipModel.PopupChip(
@@ -96,9 +98,36 @@ constructor(
             contentDescription =
                 ContentDescription.Loaded(listOfNotNull(appName, songName).joinToString(", ")),
             popupViewModelFactory = popupViewModelFactory,
+            hoverIcons =
+                listOfNotNull(
+                    previous?.toControlIcon(),
+                    playOrPause?.toControlIcon(isHighlighted = true),
+                    next?.toControlIcon(),
+                ),
             isTitleChip = true,
             equalizer = ChipEqualizer(accent = accent, isPlaying = isPlaying),
         )
+
+    /**
+     * A playback button of the chip from the media pipeline's own action: its icon (play or pause
+     * as the state is), its label and its transport control. Null when the app does not offer it.
+     */
+    private fun MediaAction.toControlIcon(isHighlighted: Boolean = false): ChipIcon? {
+        val drawable = icon ?: return null
+        val run = action ?: return null
+        // A copy, so the chip's tint does not change the media card's drawable.
+        val copy = drawable.constantState?.newDrawable()?.mutate() ?: drawable
+        return ChipIcon(
+            icon =
+                Icon.Loaded(
+                    drawable = copy,
+                    contentDescription =
+                        contentDescription?.let { ContentDescription.Loaded(it.toString()) },
+                ),
+            onClick = { run.run() },
+            isHighlighted = isHighlighted,
+        )
+    }
 
     private fun MediaControlChipModel.createIcon(): ChipIcon {
         val playOrPause = playOrPause ?: return getDefaultIcon()

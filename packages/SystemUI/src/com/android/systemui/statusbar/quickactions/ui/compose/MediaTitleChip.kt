@@ -16,6 +16,15 @@
 
 package com.android.systemui.statusbar.quickactions.ui.compose
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -53,11 +62,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -65,14 +80,18 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.android.compose.modifiers.thenIf
 import com.android.systemui.common.shared.model.ContentDescription
+import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.statusbar.quickactions.shared.model.ChipEqualizer
+import com.android.systemui.statusbar.quickactions.shared.model.ChipIcon
 import kotlin.math.PI
 import kotlin.math.cos
 
 /**
  * The bar's media chip: a quiet rounded chip with a small equalizer in the art's tone and the
- * title of what plays on one line. No buttons: a click opens the media popup, which has them.
+ * title of what plays on one line. While the pointer is over it, [controls] (previous, play or
+ * pause, next) slide in after the title and only control the playback; a click elsewhere on the
+ * chip opens the media popup. A touch has no hover: a tap opens the popup, as before.
  */
 @Composable
 fun MediaTitleChip(
@@ -84,6 +103,10 @@ fun MediaTitleChip(
     contentDescription: ContentDescription?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The playback buttons; the highlighted one is play or pause. */
+    controls: List<ChipIcon> = emptyList(),
+    /** The left and right, in the window, of the chip as it is at rest (without its buttons). */
+    onRestPlaced: (left: Float, right: Float) -> Unit = { _, _ -> },
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -95,8 +118,13 @@ fun MediaTitleChip(
             isSelected || isHovered -> if (isDark) 0.14f else 0.11f
             else -> if (isDark) 0.08f else 0.06f
         }
+    val accent = readableAccent(equalizer.accent ?: MaterialTheme.colorScheme.primary, ink)
+    val showsControls = isHovered && controls.isNotEmpty()
+    val endPadding by
+        animateDpAsState(if (showsControls) ControlsEndPadding else TitleEndPadding, SlideSpec)
     val shape = RoundedCornerShape(ChipCornerRadius)
     val description = contentDescription?.load()
+    val density = LocalDensity.current
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -110,29 +138,102 @@ fun MediaTitleChip(
                 ),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier =
-                Modifier.widthIn(max = ChipMaxWidth)
-                    .height(ChipHeight)
+                Modifier.height(ChipHeight)
                     .clip(shape)
                     .background(ink.copy(alpha = fillAlpha), shape)
                     .indication(interactionSource, ripple(color = ink))
-                    .padding(start = 8.dp, end = 10.dp),
+                    .padding(start = ChipStartPadding, end = endPadding),
         ) {
-            Equalizer(
-                color = readableAccent(equalizer.accent ?: MaterialTheme.colorScheme.primary, ink),
-                isPlaying = equalizer.isPlaying,
-            )
-            ChipTitle(
-                text = title,
-                color = ink,
-                isHovered = isHovered,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier.widthIn(max = TitleMaxWidth).onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        with(density) {
+                            onRestPlaced(
+                                bounds.left - ChipStartPadding.toPx(),
+                                bounds.right + TitleEndPadding.toPx(),
+                            )
+                        }
+                    },
+            ) {
+                Equalizer(color = accent, isPlaying = equalizer.isPlaying)
+                ChipTitle(
+                    text = title,
+                    color = ink,
+                    isHovered = isHovered,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            AnimatedVisibility(
+                visible = showsControls,
+                enter = expandHorizontally(SlideSpecInt, Alignment.Start) + fadeIn(),
+                exit = shrinkHorizontally(SlideSpecInt, Alignment.Start) + fadeOut(),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 6.dp),
+                ) {
+                    controls.forEach { control ->
+                        ControlButton(
+                            control = control,
+                            ink = ink,
+                            accent = accent,
+                            isPlaying = equalizer.isPlaying,
+                        )
+                    }
+                }
+            }
         }
     }
 }
+
+/**
+ * One playback button. Play or pause is filled with the art's tone and, like the Pulse player's,
+ * is a circle when paused and a wider rounded pill while playing; the others are plain icons with
+ * a faint fill under the pointer.
+ */
+@Composable
+private fun ControlButton(control: ChipIcon, ink: Color, accent: Color, isPlaying: Boolean) {
+    val onClick = control.onClick ?: return
+    val isMain = control.isHighlighted
+    val isPill = isMain && isPlaying
+    val width by animateDpAsState(if (isPill) PillWidth else ButtonSize, MorphSpec)
+    val corner by animateDpAsState(if (isPill) PillCornerRadius else ButtonSize / 2, MorphSpec)
+    val shape = RoundedCornerShape(corner)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val background =
+        when {
+            isMain -> if (isHovered) lerp(accent, ink, 0.12f) else accent
+            isHovered -> ink.copy(alpha = 0.14f)
+            else -> Color.Transparent
+        }
+    val tint = if (isMain) contentOn(accent) else ink
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier.size(width = width, height = ButtonSize)
+                .clip(shape)
+                .background(background, shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(color = tint),
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+    ) {
+        Icon(icon = control.icon, tint = tint, modifier = Modifier.size(ButtonIconSize))
+    }
+}
+
+/** Black or white, whichever reads on [background]. */
+private fun contentOn(background: Color): Color =
+    if (background.luminance() > 0.4f) Color.Black.copy(alpha = 0.87f) else Color.White
 
 /**
  * The art's tone, kept readable on the bar: the art's tones are light (made for dark cards), so on a
@@ -218,7 +319,19 @@ private fun Equalizer(color: Color, isPlaying: Boolean) {
 
 private val ChipHeight = 28.dp
 private val ChipCornerRadius = 11.dp
-private val ChipMaxWidth = 128.dp
+private val ChipStartPadding = 8.dp
+private val TitleEndPadding = 10.dp
+private val ControlsEndPadding = 2.dp
+/** The chip at rest is 128 dp wide at most, its paddings included. */
+private val TitleMaxWidth = 128.dp - ChipStartPadding - TitleEndPadding
+
+private val ButtonSize = 24.dp
+private val ButtonIconSize = 16.dp
+private val PillWidth = 34.dp
+private val PillCornerRadius = 8.dp
+private val SlideSpec = tween<Dp>(durationMillis = 250)
+private val SlideSpecInt = tween<IntSize>(durationMillis = 250)
+private val MorphSpec = spring<Dp>(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)
 
 private val EqBarWidth = 3.dp
 private val EqBarGap = 2.dp

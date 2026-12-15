@@ -171,6 +171,9 @@ private fun Popup(
     val context = LocalContext.current
 
     val boundsCache = remember { RectF() }
+    // From window to anchor (screen, for the single bar) x, and the media chip's resting part.
+    val windowToAnchorX = remember { floatArrayOf(0f) }
+    val mediaRestSpan = remember { floatArrayOf(Float.NaN, Float.NaN) }
     val view = LocalView.current
     val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
 
@@ -190,6 +193,7 @@ private fun Popup(
                 // so the chip's top becomes the window's (the bar's) top.
                 boundsCache.top -= boundsInWindow.top
             }
+            windowToAnchorX[0] = boundsCache.left - boundsInWindow.left
         }
 
     val equalizer = chip.equalizer
@@ -207,7 +211,17 @@ private fun Popup(
                 ink = ink,
                 isSelected = chip.isPopupShown,
                 contentDescription = chip.contentDescription,
-                onClick = { chip.togglePopup(context, RectF(boundsCache)) },
+                onClick = {
+                    chip.togglePopup(
+                        context,
+                        mediaAnchor(boundsCache, mediaRestSpan, windowToAnchorX[0]),
+                    )
+                },
+                controls = chip.hoverIcons.orEmpty(),
+                onRestPlaced = { left, right ->
+                    mediaRestSpan[0] = left
+                    mediaRestSpan[1] = right
+                },
             )
         }
     } else if (chip.chipId == QuickActionChipId.ShareScreenPrivacyIndicator) {
@@ -236,6 +250,19 @@ private fun Popup(
             trailingIcons = chip.trailingIcons,
         )
     }
+}
+
+/**
+ * The media popup's anchor: the chip as it is at rest. A click with the pointer comes while its
+ * buttons are out, and they slide back in once the pointer moves to the popup, so the popup is
+ * placed on the chip without them.
+ */
+private fun mediaAnchor(bounds: RectF, restSpan: FloatArray, windowToAnchorX: Float): RectF {
+    val anchor = RectF(bounds)
+    if (restSpan[0].isNaN()) return anchor
+    anchor.left = restSpan[0] + windowToAnchorX
+    anchor.right = restSpan[1] + windowToAnchorX
+    return anchor
 }
 
 @Composable
