@@ -761,6 +761,15 @@ public class GraphicsEnvironment {
             setupANGLE = true;
         }
 
+        if (setupANGLE && !canRunAngle(packageManager)) {
+            // Same as the NATIVE choice above: the loader opens ro.hardware.egl's driver, and
+            // drops ANGLE if the zygote preloaded it for persist.graphics.egl.
+            Log.v(TAG, "No Vulkan 1.1 driver for ANGLE, " + packageName
+                    + " uses the native GLES driver");
+            nativeSetAngleInfo("", true, packageName, null);
+            return false;
+        }
+
         if (setupANGLE) {
             // If we reach here, it means either:
             // 1. system driver is not ANGLE, but ANGLE is requested.
@@ -773,6 +782,20 @@ public class GraphicsEnvironment {
         }
 
         return false;
+    }
+
+    /**
+     * ANGLE on Android draws only through Vulkan, and needs Vulkan 1.1. On a GPU without a Vulkan
+     * driver (a GeForce older than Turing on nouveau, an Intel HD 3000) ANGLE failed
+     * eglInitialize and the app crashed, even though the native GLES driver runs there (#229, a
+     * game with the prefer_angle manifest opt-in). A device declares
+     * android.hardware.vulkan.version only when a GPU runs Vulkan, so every way of choosing ANGLE
+     * (manifest opt-in, allowlist, settings, persist.graphics.egl) falls back to the native driver
+     * without it. When ANGLE is the system driver (ro.hardware.egl) there is no other driver.
+     */
+    private boolean canRunAngle(PackageManager pm) {
+        return SystemProperties.get(PROPERTY_RO_HARDWARE_EGL).equals(ANGLE_DRIVER_NAME)
+                || pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, VULKAN_1_1);
     }
 
     /**
