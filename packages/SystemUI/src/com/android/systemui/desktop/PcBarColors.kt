@@ -148,6 +148,13 @@ fun rememberPcGlass(): State<Boolean> {
 val LocalPcGlassAlpha = staticCompositionLocalOf<() -> Float> { { 1f } }
 
 /**
+ * How many pixels at the top of the [pcGlass] surfaces inside are hidden now, read while they draw.
+ * A blur region of the window is not cut by the clip of the views or layers over it, so a popup
+ * that comes out from under a bar (and hides its top behind it) cuts its blur here too.
+ */
+val LocalPcGlassClipTop = staticCompositionLocalOf<() -> Float> { { 0f } }
+
+/**
  * Draws [color] behind the element in a rounded rectangle of [cornerRadius], with the screen behind
  * that rectangle blurred: a background blur region of the window (BackgroundBlurDrawable), so
  * nothing else on the screen is blurred and nothing in the window gets slower to touch. The blur
@@ -160,6 +167,7 @@ fun Modifier.pcGlass(color: Color, cornerRadius: Dp): Modifier {
     DisposableEffect(blur) { onDispose { blur.release() } }
     val blurPx = with(LocalDensity.current) { PcGlassBlurRadius.roundToPx() }
     val alpha = LocalPcGlassAlpha.current
+    val clipTop = LocalPcGlassClipTop.current
     return drawBehind {
         val radius = min(cornerRadius.toPx(), size.minDimension / 2f)
         blur.draw(
@@ -169,6 +177,7 @@ fun Modifier.pcGlass(color: Color, cornerRadius: Dp): Modifier {
             radius,
             blurPx,
             alpha().coerceIn(0f, 1f),
+            clipTop(),
         )
         drawRoundRect(color = color, cornerRadius = CornerRadius(radius))
     }
@@ -189,16 +198,23 @@ private class GlassBlur(private val view: View) {
         cornerRadius: Float,
         blurPx: Int,
         alpha: Float,
+        clipTop: Float,
     ) {
         val blur =
             drawable ?: view.viewRootImpl?.createBackgroundBlurDrawable()?.also { drawable = it }
         blur ?: return
         blur.setVisible(true, false)
         blur.setBlurRadius(blurPx)
-        blur.setCornerRadius(cornerRadius)
+        // Under a hidden top the blur starts square at the line that hides it.
+        val top = clipTop.coerceIn(0f, height.toFloat()).roundToInt()
+        if (top > 0) {
+            blur.setCornerRadius(0f, 0f, cornerRadius, cornerRadius)
+        } else {
+            blur.setCornerRadius(cornerRadius)
+        }
         // Before the bounds: the drawable makes its shape there, and none while its alpha is 0.
         blur.setAlpha((alpha * 255).roundToInt())
-        blur.setBounds(0, 0, width, height)
+        blur.setBounds(0, top, width, height)
         blur.draw(canvas)
     }
 

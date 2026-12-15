@@ -33,6 +33,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
@@ -51,6 +53,7 @@ import com.android.compose.animation.scene.ElementKey
 import com.android.compose.animation.scene.SceneTransitionLayoutState
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.desktop.LocalPcGlassAlpha
+import com.android.systemui.desktop.LocalPcGlassClipTop
 import com.android.systemui.desktop.PcMediaChipPlacement
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.lifecycle.rememberViewModel
@@ -165,6 +168,30 @@ fun ContentScope.QuickActionsPanel(
         currentOnLeft()
     }
 
+    // How far the popup is out of its bar, 0 to 1: the overlay's transition for the open one, its
+    // own motion for one that leaves.
+    val state = layoutState
+    val content = contentKey
+    val shownFraction: () -> Float =
+        remember(state, content, isLeaving) {
+            if (isLeaving) {
+                { 1f - leaveProgress.value }
+            } else {
+                { state.shownFraction(content) }
+            }
+        }
+    // Two bars: the popup comes down from under the top bar, so the part of it still above where
+    // it rests is hidden (as the bar would hide it) instead of sliding over the bar (#346). The
+    // single bar's popups rise from the bottom bar and need none.
+    val hiddenTopPx: () -> Float =
+        remember(isSingleBar, leaveDistancePx, shownFraction) {
+            if (isSingleBar) {
+                { 0f }
+            } else {
+                { (1f - shownFraction()) * -leaveDistancePx }
+            }
+        }
+
     val panelModifier =
         modifier
             .layout { measurable, constraints ->
@@ -210,6 +237,22 @@ fun ContentScope.QuickActionsPanel(
                     Modifier.element(QuickActions.Elements.Panel)
                 }
             )
+            .drawWithContent {
+                val top = hiddenTopPx()
+                if (top <= 0f) {
+                    drawContent()
+                    return@drawWithContent
+                }
+                // Only the top is cut: the popup's shadow still shows at its sides and bottom.
+                clipRect(
+                    left = -size.width,
+                    top = top,
+                    right = size.width * 2,
+                    bottom = size.height * 2,
+                ) {
+                    this@drawWithContent.drawContent()
+                }
+            }
 
     val viewRootImpl = LocalView.current.viewRootImpl
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -228,21 +271,11 @@ fun ContentScope.QuickActionsPanel(
         }
 
     // The frosted popups' blur fades in and out with the popup (the transition's fade), so none is
-    // left behind the popup as it closes (#370).
-    val state = layoutState
-    val content = contentKey
-    val glassAlpha: () -> Float =
-        remember(state, content, isLeaving) {
-            if (isLeaving) {
-                { 1f - leaveProgress.value }
-            } else {
-                { state.shownFraction(content) }
-            }
-        }
-
+    // left behind the popup as it closes (#370), and is cut with its hidden top.
     CompositionLocalProvider(
         LocalOnBackPressedDispatcherOwner provides owner,
-        LocalPcGlassAlpha provides glassAlpha,
+        LocalPcGlassAlpha provides shownFraction,
+        LocalPcGlassClipTop provides hiddenTopPx,
     ) {
         when (viewModel) {
             is MediaControlPopupViewModel -> {
