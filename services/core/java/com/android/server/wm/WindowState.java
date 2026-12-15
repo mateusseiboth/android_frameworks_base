@@ -840,10 +840,16 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
      * Hides the system bars for the main window of a standard fullscreen task on a desktop-first
      * display, or shows them again once it leaves fullscreen. They come back with the same
      * transient reveal as for an app that hides them, and when another task takes the focus.
+     *
+     * Only for an activity that covers its task. A see through or floating one (the clipboard
+     * history panel, a dialog themed activity) is a fullscreen task shown over the desktop, which
+     * stays active under it: it hid the bars while it had the focus (the single bar's status area
+     * went away) and they came back with a flash when it closed (#346).
      */
     private void updateFullscreenBarsHidden() {
         final Task task = getTask();
         final boolean hidden = mActivityRecord != null
+                && mActivityRecord.occludesParent(true /* includingFinishing */)
                 && mAttrs.type == TYPE_BASE_APPLICATION
                 && task != null
                 && task.getWindowingMode() == WINDOWING_MODE_FULLSCREEN
