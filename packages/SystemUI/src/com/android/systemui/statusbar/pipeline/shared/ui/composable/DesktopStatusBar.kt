@@ -19,6 +19,8 @@ package com.android.systemui.statusbar.pipeline.shared.ui.composable
 import android.graphics.RectF
 import android.view.ContextThemeWrapper
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.key
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
@@ -83,6 +85,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onPlaced
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
@@ -511,6 +514,9 @@ private fun SingleBarStatusBar(
     val onBellClick =
         if (isSeparate) viewModel::onNotificationIconChipClicked
         else viewModel::onMergedShadeChipClicked
+    // Where the bell is on the screen: with the separate panels a swipe up from it opens the
+    // notifications, from anywhere else the quick settings.
+    val bellBounds = remember { RectF() }
     Row(
         horizontalArrangement =
             Arrangement.spacedBy(if (isClassic) 4.dp else 6.dp, Alignment.End),
@@ -533,7 +539,13 @@ private fun SingleBarStatusBar(
                     layout(width, placeable.height) { placeable.place(width - wanted, 0) }
                 }
                 .fillMaxHeight()
-                .padding(end = if (isClassic) 4.dp else 0.dp),
+                .padding(end = if (isClassic) 4.dp else 0.dp)
+                .detectSwipeUp { startRawX ->
+                    viewModel.openPanelForSwipeUp(
+                        isSeparate = isSeparate,
+                        isFromBell = startRawX >= bellBounds.left && startRawX <= bellBounds.right,
+                    )
+                },
     ) {
         ActivityChips(viewModel = viewModel, iconViewStore = iconViewStore)
         ExtraChips(viewModel = viewModel)
@@ -563,9 +575,86 @@ private fun SingleBarStatusBar(
             isHighlighted = if (isSeparate) viewModel.isNotificationsChipHighlighted else isShadeOpen,
             onClick = onBellClick,
             isShadeAnchor = false,
+            modifier =
+                Modifier.onGloballyPositioned {
+                    val bounds = it.boundsInWindow()
+                    bellBounds.set(
+                        PcSingleBar.toScreen(
+                            view,
+                            RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                        )
+                    )
+                },
         )
     }
 }
+
+/**
+ * A swipe up from the single bar's status area opens the panels above it (#357), as on a phone a
+ * swipe down from the status bar at the top does: the merged panel from anywhere, or with the
+ * separate panels the notifications from the bell ([isFromBell]) and the quick settings from the
+ * rest. As the button's click would, but it never closes a panel that is open.
+ */
+private fun HomeStatusBarViewModel.openPanelForSwipeUp(isSeparate: Boolean, isFromBell: Boolean) {
+    val panel =
+        when {
+            !isSeparate ->
+                SwipeUpPanel(
+                    isOpen = isQuickSettingsChipHighlighted || isNotificationsChipHighlighted,
+                    isClickable = isQuickSettingsChipClickable,
+                    open = ::onMergedShadeChipClicked,
+                )
+            isFromBell ->
+                SwipeUpPanel(
+                    isOpen = isNotificationsChipHighlighted,
+                    isClickable = isNotificationsChipClickable,
+                    open = ::onNotificationIconChipClicked,
+                )
+            else ->
+                SwipeUpPanel(
+                    isOpen = isQuickSettingsChipHighlighted,
+                    isClickable = isQuickSettingsChipClickable,
+                    open = ::onQuickSettingsChipClicked,
+                )
+        }
+    if (panel.isOpen || !panel.isClickable) return
+    panel.open()
+}
+
+/** A panel a swipe up can open: whether it is open, whether its button takes clicks, and how. */
+private class SwipeUpPanel(val isOpen: Boolean, val isClickable: Boolean, val open: () -> Unit)
+
+/**
+ * Calls [onSwipeUp] with where on the screen a touch swipe up started, once it moved up past the
+ * touch slop, and keeps the rest of it from the buttons under it, so none is clicked. A mouse or
+ * touchpad drag is left to them: it is a click, and the panels have their buttons.
+ */
+private fun Modifier.detectSwipeUp(onSwipeUp: (startRawX: Float) -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.type == PointerType.Mouse) return@awaitEachGesture
+            val startRawX = currentEvent.motionEvent?.rawX ?: return@awaitEachGesture
+            val slop = viewConfiguration.touchSlop
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (change == null || !change.pressed) return@awaitEachGesture
+                val dx = abs(change.position.x - down.position.x)
+                val up = down.position.y - change.position.y
+                if (dx > slop && dx >= up) return@awaitEachGesture
+                if (up > slop) {
+                    event.changes.forEach { it.consume() }
+                    break
+                }
+            }
+            onSwipeUp(startRawX)
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
+        }
+    }
 
 /** The network traffic, the Linux apps' tray and the clipboard, before the status icons. */
 @Composable
@@ -694,6 +783,7 @@ private fun NotificationsButton(
     isHighlighted: Boolean,
     onClick: () -> Unit,
     isShadeAnchor: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalPcBarColors.current
     val view = LocalView.current
@@ -702,7 +792,7 @@ private fun NotificationsButton(
     val contentDescription = stringResource(R.string.accessibility_notification_bell)
     Box(
         modifier =
-            Modifier.size(size).then(
+            modifier.size(size).then(
                 if (!isShadeAnchor) Modifier
                 else
                     Modifier.onGloballyPositioned {
