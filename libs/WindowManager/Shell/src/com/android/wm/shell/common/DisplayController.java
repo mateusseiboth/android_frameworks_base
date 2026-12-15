@@ -23,12 +23,15 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.DisplayTopology;
 import android.os.RemoteException;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.ArraySet;
 import android.util.Log;
 import android.util.Size;
@@ -111,6 +114,33 @@ public class DisplayController {
             }
         } catch (RemoteException e) {
             throw new RuntimeException("Unable to register display controller");
+        }
+        followPcTaskbarAutoHide();
+    }
+
+    /**
+     * A PC's taskbar auto hide (Settings.Secure pc_taskbar_autohide) changes while SystemUI runs:
+     * the taskbar's hide button turns it on and off, and restarting SystemUI for it showed the lock
+     * screen (#298). The layouts take the new value, so the desktop's maximize bounds follow.
+     */
+    private void followPcTaskbarAutoHide() {
+        mContext.getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(DisplayLayout.PC_TASKBAR_AUTO_HIDE), false,
+                new ContentObserver(null /* handler */) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        mMainExecutor.execute(DisplayController.this::onPcTaskbarAutoHideChanged);
+                    }
+                }, UserHandle.USER_ALL);
+    }
+
+    @ShellMainThread
+    private void onPcTaskbarAutoHideChanged() {
+        final boolean autoHide = DisplayLayout.isPcTaskbarAutoHide(mContext);
+        synchronized (mDisplays) {
+            for (int i = 0; i < mDisplays.size(); i++) {
+                mDisplays.valueAt(i).setPcTaskbarAutoHide(autoHide);
+            }
         }
     }
 
@@ -574,6 +604,10 @@ public class DisplayController {
         private void setInsets(InsetsState state) {
             mInsetsState = state;
             mDisplayLayout.setInsets(mContext.getResources(), state);
+        }
+
+        private void setPcTaskbarAutoHide(boolean autoHide) {
+            mDisplayLayout.setPcTaskbarAutoHide(mContext.getResources(), autoHide);
         }
     }
 

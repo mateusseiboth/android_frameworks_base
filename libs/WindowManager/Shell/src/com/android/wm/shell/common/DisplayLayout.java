@@ -201,7 +201,7 @@ public class DisplayLayout {
         // A PC's other displays carry the taskbar too (hasStatusBar is true for them): the single
         // bar and the top bar's auto hide reserve no top bar there either, and the maximize bounds
         // stop above the taskbar's own height, as on the built-in display (#283).
-        mPcTaskbarAutoHide = readPcSetting(context, PC_TASKBAR_AUTO_HIDE);
+        mPcTaskbarAutoHide = isPcTaskbarAutoHide(context);
         mPcTaskbarHeightDp = getPcTaskbarHeightDp(context);
         init(info, context.getResources(), hasNavigationBar,
                 hasStatusBar && !isPcSingleBar(context) && !isPcTopBarAutoHide(context));
@@ -216,7 +216,7 @@ public class DisplayLayout {
         final int displayId = rawDisplay.getDisplayId();
         DisplayInfo info = new DisplayInfo();
         rawDisplay.getDisplayInfo(info);
-        mPcTaskbarAutoHide = readPcSetting(context, PC_TASKBAR_AUTO_HIDE);
+        mPcTaskbarAutoHide = isPcTaskbarAutoHide(context);
         mPcTaskbarHeightDp = getPcTaskbarHeightDp(context);
         init(info, context.getResources(), hasNavigationBar(info, context, displayId),
                 hasStatusBar(displayId) && !isPcSingleBar(context)
@@ -226,11 +226,29 @@ public class DisplayLayout {
     /**
      * Auto hide of a PC's taskbar and of its top bar, each on its own (Settings.Secure, off when
      * unset): a hidden bar draws over the apps and reserves nothing, so the desktop's maximize
-     * bounds must not leave its height out either. SystemUI's PcBarSettings keeps the same names,
-     * and SystemUI, which hosts the shell, restarts when one changes.
+     * bounds must not leave its height out either. SystemUI's PcBarSettings keeps the same names.
+     * SystemUI, which hosts the shell, restarts when the top bar's changes; the taskbar's is
+     * followed live ({@link #setPcTaskbarAutoHide}), since its hide button turns it on and off.
      */
-    private static final String PC_TASKBAR_AUTO_HIDE = "pc_taskbar_autohide";
+    public static final String PC_TASKBAR_AUTO_HIDE = "pc_taskbar_autohide";
     private static final String PC_TOP_BAR_AUTO_HIDE = "pc_top_bar_autohide";
+
+    /** Settings.Secure pc_taskbar_autohide of the current user. */
+    public static boolean isPcTaskbarAutoHide(Context context) {
+        return readPcSetting(context, PC_TASKBAR_AUTO_HIDE);
+    }
+
+    /**
+     * Follows a change of a PC taskbar's auto hide: the desktop's maximize bounds leave the
+     * taskbar's height out again, or stop leaving it out, without a new layout (#298).
+     */
+    public void setPcTaskbarAutoHide(Resources res, boolean autoHide) {
+        if (mPcTaskbarAutoHide == autoHide) {
+            return;
+        }
+        mPcTaskbarAutoHide = autoHide;
+        recalcInsets(res);
+    }
 
     private static boolean isPcTopBarAutoHide(Context context) {
         return readPcSetting(context, PC_TOP_BAR_AUTO_HIDE);
