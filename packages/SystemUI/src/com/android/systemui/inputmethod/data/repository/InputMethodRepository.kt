@@ -263,7 +263,10 @@ constructor(
                             )
                         }
                 InputMethodModel.Subtype(
-                    subtypeId = it.subtypeId,
+                    // The hash code, not getSubtypeId(): the selected subtype is stored as its hash
+                    // code, which equals getSubtypeId() only for subtypes that declare an id
+                    // (LatinIME's English (US) does not, so it was never found).
+                    subtypeId = it.hashCode(),
                     isAuxiliary = it.isAuxiliary,
                     icon = icon,
                     shortLabel =
@@ -273,6 +276,8 @@ constructor(
                             null
                         },
                     language = subtypeLanguage(it),
+                    country = it.localeObject?.country?.ifEmpty { null },
+                    layout = it.getExtraValueOf(KEYBOARD_LAYOUT_SET)?.ifEmpty { null },
                 )
             }
     }
@@ -284,6 +289,9 @@ constructor(
  */
 private fun subtypeLanguage(subtype: InputMethodSubtype): String? =
     subtype.localeObject?.language?.takeUnless { it.isEmpty() || it == "zz" }
+
+/** The extra value key keyboards like LatinIME use for a subtype's layout. */
+private const val KEYBOARD_LAYOUT_SET = "KeyboardLayoutSet"
 
 @Module
 interface InputMethodRepositoryModule {

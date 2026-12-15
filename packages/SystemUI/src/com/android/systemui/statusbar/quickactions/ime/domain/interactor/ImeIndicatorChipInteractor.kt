@@ -27,6 +27,7 @@ import com.android.systemui.inputmethod.domain.interactor.InputMethodInteractor
 import com.android.systemui.statusbar.policy.domain.interactor.DeviceProvisioningInteractor
 import com.android.systemui.statusbar.policy.domain.interactor.UserSetupInteractor
 import com.android.systemui.statusbar.quickactions.ime.shared.model.ImeIndicatorChipModel
+import com.android.systemui.statusbar.quickactions.ime.shared.model.languageCodeOf
 import com.android.systemui.user.data.repository.UserRepository
 import com.android.systemui.user.domain.interactor.HeadlessSystemUserMode
 import com.android.systemui.user.domain.interactor.UserLogoutInteractor
@@ -121,11 +122,29 @@ constructor(
                                     )
                                 }
 
-                        combine(
-                            hasMultipleEnabledImesOrSubtypes,
-                            inputMethodRepository.selectedInputMethodSubtype(user),
-                        ) { isVisible, subtype ->
-                            ImeIndicatorChipModel(isVisible = isVisible, selectedSubtype = subtype)
+                        // The language code is told apart from the other enabled subtypes of the
+                        // same language, so it is worked out with them.
+                        val selectedSubtypeAndCode =
+                            inputMethodRepository.selectedInputMethodSubtype(user).mapLatest {
+                                subtype ->
+                                val code =
+                                    subtype?.let {
+                                        languageCodeOf(
+                                            it,
+                                            inputMethodRepository.selectedInputMethodSubtypes(user),
+                                        )
+                                    }
+                                subtype to code
+                            }
+
+                        combine(hasMultipleEnabledImesOrSubtypes, selectedSubtypeAndCode) {
+                            isVisible,
+                            (subtype, code) ->
+                            ImeIndicatorChipModel(
+                                isVisible = isVisible,
+                                selectedSubtype = subtype,
+                                languageCode = code,
+                            )
                         }
                     }
                 } else {

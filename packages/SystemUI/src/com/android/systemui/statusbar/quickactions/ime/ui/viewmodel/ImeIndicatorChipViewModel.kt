@@ -37,7 +37,6 @@ import com.android.systemui.statusbar.quickactions.shared.model.QuickActionChipM
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
-import java.util.Locale
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -98,11 +97,11 @@ constructor(
                     ?.asIcon(resId = icon.resId, resPackage = icon.packageName)
             }
 
-        // On a PC the chip tells which language the keyboard types in (EN, PT, RU), so a label
-        // comes before the subtype's icon: keyboards like LatinIME give every subtype the same one.
+        // On a PC the chip tells which language the keyboard types in (EN, PT, RU), so the code
+        // from the subtype's locale comes first, then the short label the keyboard gives, and only
+        // then the subtype's icon: keyboards like LatinIME give every subtype the same one.
         val label =
-            subtype?.shortLabel?.takeUnless { it.isBlank() }
-                ?: subtype?.language?.uppercase(Locale.ROOT)
+            model.languageCode ?: subtype?.shortLabel?.takeUnless { it.isBlank() }
         val content =
             when {
                 label != null -> ChipContent.Text(label)

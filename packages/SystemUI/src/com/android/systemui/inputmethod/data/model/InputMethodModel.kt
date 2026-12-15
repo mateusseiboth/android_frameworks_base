@@ -38,7 +38,10 @@ data class InputMethodModel(
      * @see android.view.inputmethod.InputMethodSubtype
      */
     data class Subtype(
-        /** A unique ID for this IME subtype. */
+        /**
+         * A unique ID for this IME subtype: its hash code, the value the system stores as the
+         * selected subtype (Settings.Secure.SELECTED_INPUT_METHOD_SUBTYPE).
+         */
         val subtypeId: Int,
         /**
          * Whether this subtype is auxiliary. An auxiliary subtype will not be shown in the list of
@@ -63,6 +66,10 @@ data class InputMethodModel(
          * (a voice or emoji subtype, or an IME's "no language" layout).
          */
         val language: String? = null,
+        /** The country of this subtype's locale as an ISO 3166 code ("US", "GB"), if it has one. */
+        val country: String? = null,
+        /** The keyboard layout this subtype names in its extra value ("dvorak"), if any. */
+        val layout: String? = null,
     )
 
     /** A subtype icon that can be loaded from an IME app. */

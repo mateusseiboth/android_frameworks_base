@@ -17,9 +17,37 @@
 package com.android.systemui.statusbar.quickactions.ime.shared.model
 
 import com.android.systemui.inputmethod.data.model.InputMethodModel
+import java.util.Locale
 
 /** Model used to display an IME indicator chip in the status bar. */
 data class ImeIndicatorChipModel(
     val isVisible: Boolean,
     val selectedSubtype: InputMethodModel.Subtype?,
+    /** The selected subtype's language as a short code ("EN", "EN-GB"), see [languageCodeOf]. */
+    val languageCode: String? = null,
 )
+
+/**
+ * The language of [selected] as an upper case code ("EN", "RU"). When another of the [enabled]
+ * subtypes has the same language, a hint tells them apart: the country when it differs ("EN-US",
+ * "EN-GB"), else the first letters of the layout ("EN-DVO"). Null when [selected] has no language.
+ */
+fun languageCodeOf(
+    selected: InputMethodModel.Subtype,
+    enabled: List<InputMethodModel.Subtype>,
+): String? {
+    val language = selected.language ?: return null
+    val code = language.uppercase(Locale.ROOT)
+    val sameLanguage =
+        enabled.filter {
+            !it.isAuxiliary && it.subtypeId != selected.subtypeId && it.language == language
+        }
+    if (sameLanguage.isEmpty()) return code
+    val hint =
+        selected.country?.takeIf { country -> sameLanguage.none { it.country == country } }
+            ?: selected.layout?.take(LAYOUT_HINT_LENGTH)
+            ?: return code
+    return "$code-${hint.uppercase(Locale.ROOT)}"
+}
+
+private const val LAYOUT_HINT_LENGTH = 3

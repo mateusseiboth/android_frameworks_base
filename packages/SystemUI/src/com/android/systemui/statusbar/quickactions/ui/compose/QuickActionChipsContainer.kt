@@ -19,14 +19,17 @@ package com.android.systemui.statusbar.quickactions.ui.compose
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -37,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
@@ -48,6 +52,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
@@ -56,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.desktop.PcBarColors
 import com.android.systemui.desktop.PcBarSettings
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
@@ -101,6 +107,7 @@ fun QuickActionChipsContainer(
 @Composable
 private fun Launch(chip: QuickActionChipModel.LaunchChip, isDarkProvider: (Rect) -> Boolean) {
     val context = LocalContext.current
+    val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
     val chipHighlightModel =
         if (chip.isSelected) {
             ChipHighlightModel.Strong
@@ -145,8 +152,19 @@ private fun Launch(chip: QuickActionChipModel.LaunchChip, isDarkProvider: (Rect)
                         tint = tint,
                         modifier = Modifier.align(Alignment.CenterVertically),
                     )
+                // A word (the keyboard's language, "EN") reads like the clock next to it: the
+                // clock's type and ink, on the pill's hover and press.
                 is ChipContent.Text ->
-                    Text(text = content.text, color = tint, style = chipTextStyle)
+                    Text(
+                        text = content.text,
+                        color = if (isSingleBar && !chip.isSelected) singleBarClockInk() else tint,
+                        style = clockTextStyle(isSingleBar),
+                        maxLines = 1,
+                        modifier =
+                            Modifier.padding(
+                                horizontal = DesktopStatusBar.Dimensions.ChipInternalSpacing
+                            ),
+                    )
                 is ChipContent.Timer -> {
                     val timerState =
                         rememberChronometerState(
@@ -161,6 +179,26 @@ private fun Launch(chip: QuickActionChipModel.LaunchChip, isDarkProvider: (Rect)
         }
     }
 }
+
+/** The single bar clock's ink: the taskbar's text color for the theme (PcBarColors). */
+@Composable
+private fun singleBarClockInk(): Color = PcBarColors.of(isSystemInDarkTheme()).text
+
+/**
+ * The clock's text style: the time of the single bar's clock, or the top bar's clock and date
+ * (DesktopStatusBar's TwoLineClock and ClockAndDate).
+ */
+@Composable
+private fun clockTextStyle(isSingleBar: Boolean): TextStyle =
+    if (isSingleBar) {
+        MaterialTheme.typography.labelLarge.copy(
+            fontSize = 14.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    } else {
+        MaterialTheme.typography.labelLargeEmphasized
+    }
 
 private val chipTextStyle
     @Composable
