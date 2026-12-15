@@ -251,6 +251,11 @@ private fun togglePanel(context: Context, userId: Int, chipBounds: Rect, isSingl
  * Opens the panel on this display, its right edge on the button's: under the status bar, or above the
  * single bar at the bottom of the screen (#124). The panel places its own window from these values, in
  * screen pixels (PcClipboard's PanelActivity).
+ *
+ * The panel moves out of the bar by itself, like the other panels (PcPanelMotion), so its task opens
+ * with no window animation and closes with none. The default one of a see through task slid the whole
+ * panel up from the bottom of the screen and back down, under the frosted bars, which flashed as it
+ * went by (#346).
  */
 private fun openPanel(context: Context, userId: Int, chipBounds: Rect, isSingleBar: Boolean) {
     val intent =
@@ -264,6 +269,9 @@ private fun openPanel(context: Context, userId: Int, chipBounds: Rect, isSingleB
             else -> intent.putExtra(ClipboardHistory.EXTRA_ANCHOR_BOTTOM, chipBounds.bottom.toInt())
         }
     }
-    val options = ActivityOptions.makeBasic().setLaunchDisplayId(context.displayId)
+    // No task animation (0): the task override also lets the panel close with none.
+    val options =
+        ActivityOptions.makeCustomTaskAnimation(context, 0, 0, null, null, null)
+            .setLaunchDisplayId(context.displayId)
     context.startActivityAsUser(intent, options.toBundle(), UserHandle.of(userId))
 }

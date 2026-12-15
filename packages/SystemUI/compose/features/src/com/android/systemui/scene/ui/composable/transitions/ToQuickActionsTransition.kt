@@ -16,15 +16,45 @@
 
 package com.android.systemui.scene.ui.composable.transitions
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.dp
 import com.android.compose.animation.scene.TransitionBuilder
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.statusbar.quickactions.ui.compose.QuickActions
 import kotlin.time.Duration.Companion.milliseconds
 
-fun TransitionBuilder.toQuickActionsTransition(durationScale: Double = 1.0) {
-    spec = tween(durationMillis = (DefaultDuration * durationScale).inWholeMilliseconds.toInt())
+/**
+ * The popups of the bar's chips (calendar, media, screen recording...) move out of the bar they
+ * open from while they fade in: down from the top bar, up from the single bar at the bottom. They
+ * go back into it as they close.
+ */
+fun TransitionBuilder.toQuickActionsTransition(
+    durationScale: Double = 1.0,
+    isSingleBar: Boolean = PcSingleBar.isEnabledInProcess(),
+) {
+    spec =
+        tween(
+            durationMillis = (PcPanelMotion.Duration * durationScale).inWholeMilliseconds.toInt(),
+            easing = PcPanelMotion.Easing,
+        )
 
     fade(QuickActions.Elements.Panel)
+    translate(
+        QuickActions.Elements.Panel,
+        y = if (isSingleBar) PcPanelMotion.Distance else -PcPanelMotion.Distance,
+    )
 }
 
-private val DefaultDuration = 300.milliseconds
+/**
+ * How a PC's panels open from a bar and close back into it, so they all move alike: the notification
+ * and quick settings panels' duration and curve (their 300 ms tween, [toNotificationsShadeTransition]),
+ * [Distance] away from the bar and see through at first. PcClipboard's panel (ui/PanelScreen.kt,
+ * PanelMotion) and Launcher3's Start menu on the desktop (TaskbarAllAppsSlideInView) use the same
+ * values: change them together.
+ */
+object PcPanelMotion {
+    val Duration = 300.milliseconds
+    val Easing = FastOutSlowInEasing
+    val Distance = 48.dp
+}

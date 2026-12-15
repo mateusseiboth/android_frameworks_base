@@ -56,6 +56,11 @@ object PcSingleBar {
     @JvmStatic
     fun isPcDevice(): Boolean = ActivityThread.currentApplication()?.let(::isPc) == true
 
+    /** [isEnabled] for code that has no context at hand: SystemUI's own application. */
+    @JvmStatic
+    fun isEnabledInProcess(): Boolean =
+        ActivityThread.currentApplication()?.let { isEnabled(it) } == true
+
     private val widthListeners = WeakHashMap<View, (Int) -> Unit>()
 
     /**
