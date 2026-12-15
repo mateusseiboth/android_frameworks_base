@@ -153,7 +153,7 @@ constructor(
         !(UserManager.isHeadlessSystemUserMode() && userId == UserHandle.USER_SYSTEM) && isSwitchOn(userId)
 
     private fun isSwitchOn(userId: Int): Boolean =
-        Settings.Secure.getIntForUser(context.contentResolver, PhoneHubContract.SETTING_ENABLED, 0, userId) == 1
+        Settings.Secure.getIntForUser(context.contentResolver, PhoneHubContract.SETTING_ENABLED, 1, userId) == 1
 
     private fun unbind() {
         handler.removeCallbacks(rebind)

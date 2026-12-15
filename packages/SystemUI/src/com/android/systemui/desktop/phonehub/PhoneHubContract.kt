@@ -27,7 +27,7 @@ internal object PhoneHubContract {
     const val PACKAGE = "org.lineageos.capivaconnect"
     val SERVICE = ComponentName(PACKAGE, "$PACKAGE.hub.PhoneHubService")
 
-    /** The main switch, in the person's secure settings; off by default. */
+    /** The main switch, in the person's secure settings; on by default (unset counts as on). */
     const val SETTING_ENABLED = "capiva_connect_enabled"
 
     /** Where the phone app is installed from, shown as a QR code while no phone is paired. */
