@@ -127,6 +127,15 @@ object PcBarSettings {
     const val DOCK_STATUS_END_PX = "pc_dock_status_end_px"
 
     /**
+     * Settings.System, written by the launcher's taskbar in the single bar (not its dock, not the
+     * classic layout): the screen x in pixels where its app icons end, or 0. The status area grows
+     * from the bar's right end toward the centered icons, and its media chip keeps clear of them
+     * (QuickActionChipsContainer). One per display, like [DOCK_STATUS_END_PX]; Launcher3's PcBar
+     * keeps the same name.
+     */
+    const val SINGLE_BAR_APPS_RIGHT_PX = "pc_single_bar_apps_right_px"
+
+    /**
      * Auto hide of the taskbar: it hides until the pointer reaches the screen's bottom edge, and
      * reserves no space while hidden. In the single bar and its classic layout it hides the whole
      * bar, SystemUI's status window with it. Off when unset. Launcher3, the shell's DisplayLayout
@@ -274,6 +283,41 @@ object PcBarSettings {
     fun dockStatusEndKey(displayId: Int): String =
         if (displayId == Display.DEFAULT_DISPLAY) DOCK_STATUS_END_PX
         else "${DOCK_STATUS_END_PX}_$displayId"
+
+    /** The built-in display keeps the plain key; any other display's key ends with its id. */
+    @JvmStatic
+    fun singleBarAppsRightKey(displayId: Int): String =
+        if (displayId == Display.DEFAULT_DISPLAY) SINGLE_BAR_APPS_RIGHT_PX
+        else "${SINGLE_BAR_APPS_RIGHT_PX}_$displayId"
+
+    /**
+     * [SINGLE_BAR_APPS_RIGHT_PX] of the display, again on every change of it; 0 while the launcher
+     * has not said, or in a layout where the icons make room for the status area themselves.
+     */
+    fun singleBarAppsRightPx(context: Context, displayId: Int): Flow<Int> {
+        val key = singleBarAppsRightKey(displayId)
+        val current = {
+            Settings.System.getIntForUser(context.contentResolver, key, 0, UserHandle.USER_CURRENT)
+        }
+        return callbackFlow {
+                val observer =
+                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean) {
+                            trySend(current())
+                        }
+                    }
+                context.contentResolver.registerContentObserver(
+                    Settings.System.getUriFor(key),
+                    false,
+                    observer,
+                    UserHandle.USER_ALL,
+                )
+                trySend(current())
+                awaitClose { context.contentResolver.unregisterContentObserver(observer) }
+            }
+            .conflate()
+            .distinctUntilChanged()
+    }
 
     /**
      * Height in dp of the taskbar's bar at normal size, as the launcher draws it (Launcher3's
