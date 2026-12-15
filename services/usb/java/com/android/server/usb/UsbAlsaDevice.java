@@ -18,6 +18,8 @@ package com.android.server.usb;
 
 import android.annotation.NonNull;
 import android.media.AudioDeviceAttributes;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.media.AudioSystem;
 import android.media.IAudioService;
 import android.os.RemoteException;
@@ -215,6 +217,35 @@ public final class UsbAlsaDevice {
             nativeSetVolume(mCardNum, 1.0f /*volume*/);
         }
         updateWiredDeviceConnectionState(direction, true /*enable*/);
+    }
+
+    /**
+     * Tells AudioService again about each selected direction of this device that the audio system
+     * does not list. A connection sent while the audio HAL or audioserver was starting again at
+     * boot can be refused by the policy manager, and AudioService then forgets it (#317).
+     */
+    public synchronized void restoreConnectionState() {
+        for (int direction = 0; direction < NUM_DIRECTIONS; direction++) {
+            if (!mIsSelected[direction] || mState[direction] == 0
+                    || mAlsaCardDeviceString == null || isListedByAudioSystem(direction)) {
+                continue;
+            }
+            Slog.i(TAG, "Restoring " + DIRECTION_STR[direction] + " connection of " + this);
+            mState[direction] = 0;
+            updateWiredDeviceConnectionState(direction, true /*enable*/);
+        }
+    }
+
+    private boolean isListedByAudioSystem(int direction) {
+        final int flags = direction == INPUT
+                ? AudioManager.GET_DEVICES_INPUTS : AudioManager.GET_DEVICES_OUTPUTS;
+        for (AudioDeviceInfo info : AudioManager.getDevicesStatic(flags)) {
+            if (info.getInternalType() == mDeviceType[direction]
+                    && mAlsaCardDeviceString.equals(info.getAddress())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Stop using this device as the selected USB Audio Device. */

@@ -151,6 +151,23 @@ public final class UsbAlsaManager {
     private UsbAlsaMidiDevice mPeripheralMidiDevice = null;
 
     private final HashSet<Integer> mAlsaCards = new HashSet<>();
+
+    // A USB device with an audio interface and its descriptors, kept while it is attached. It is
+    // paired with its ALSA card when the card shows up after the device (or comes back, maybe with
+    // another number, after its driver was bound again), as a replug would (#317).
+    private static final class AudioPeripheral {
+        final UsbDevice mUsbDevice;
+        final UsbDescriptorParser mParser;
+
+        AudioPeripheral(UsbDevice usbDevice, UsbDescriptorParser parser) {
+            mUsbDevice = usbDevice;
+            mParser = parser;
+        }
+    }
+
+    private final HashMap<String, AudioPeripheral> mAudioPeripherals = new HashMap<>();
+    // Addresses of the attached audio peripherals that wait for their ALSA card.
+    private final HashSet<String> mUnpairedAddresses = new HashSet<>();
     private final FileObserver mAlsaObserver = new FileObserver(new File(ALSA_DIRECTORY),
             FileObserver.CREATE | FileObserver.DELETE) {
         public void onEvent(int event, String path) {
@@ -174,6 +191,28 @@ public final class UsbAlsaManager {
         mAudioService = IAudioService.Stub.asInterface(
                         ServiceManager.getService(Context.AUDIO_SERVICE));
         mAlsaObserver.startWatching();
+        // The nodes that were there before the observer started (at boot, every card's) never
+        // send a CREATE event: without them, pairing a USB device waited for its card in vain.
+        String[] files = new File(ALSA_DIRECTORY).list();
+        if (files == null) {
+            return;
+        }
+        for (String file : files) {
+            if (file.startsWith("pcmC") || file.startsWith("midiC")) {
+                alsaFileAdded(file);
+            }
+        }
+    }
+
+    /**
+     * Tells AudioService again about the selected USB audio devices it lost: a connection sent
+     * while the audio HAL started again at boot is refused and forgotten (#317).
+     */
+    /* package */ synchronized void restoreConnectionStates() {
+        attachUnpairedDevices();
+        for (UsbAlsaDevice alsaDevice : mAlsaDevices) {
+            alsaDevice.restoreConnectionState();
+        }
     }
 
     /**
@@ -356,28 +395,85 @@ public final class UsbAlsaManager {
             waitForAlsaDeviceAddress(deviceAddress, true /*isAdded*/);
 
             // Find the ALSA spec for this device address
-            cardRec = mCardsParser.findCardNumFor(deviceAddress);
-
-            if (cardRec == null) {
-                Slog.e(TAG, "usbDeviceAdded(): cannot find sound card for " + deviceAddress);
-                return;
-            }
+            cardRec = findCardRecordFor(deviceAddress);
         } else {
-            // Scan the Alsa File Space
-            mCardsParser.scan();
-
             // Find the ALSA spec for this device address
-            cardRec = mCardsParser.findCardNumFor(deviceAddress);
-            if (cardRec == null) {
-                if (parser.hasAudioInterface()) {
-                    Slog.e(TAG, "usbDeviceAdded(): cannot find sound card for " + deviceAddress);
-                }
+            cardRec = findCardRecordFor(deviceAddress);
+            if (cardRec == null && !parser.hasAudioInterface()) {
                 return;
             }
-
-            waitForAlsaDevice(cardRec.getCardNum(), true /*isAdded*/);
+            if (cardRec != null) {
+                waitForAlsaDevice(cardRec.getCardNum(), true /*isAdded*/);
+            }
         }
 
+        attachOrWaitForCard(deviceAddress, usbDevice, parser, cardRec);
+    }
+
+    private synchronized void attachOrWaitForCard(String deviceAddress, UsbDevice usbDevice,
+            UsbDescriptorParser parser, AlsaCardsParser.AlsaCardRecord cardRec) {
+        mAudioPeripherals.put(deviceAddress, new AudioPeripheral(usbDevice, parser));
+        if (cardRec == null) {
+            // The card may have come since the look above, while its event found no one waiting.
+            cardRec = findCardRecordFor(deviceAddress);
+        }
+        if (cardRec == null || mAudioService == null) {
+            Slog.w(TAG, "usbDeviceAdded(): no sound card yet for " + deviceAddress
+                    + ", pairing it when the card shows up");
+            mUnpairedAddresses.add(deviceAddress);
+            return;
+        }
+        attachAlsaDevice(deviceAddress, usbDevice, parser, cardRec);
+    }
+
+    // Pairs the peripherals that wait for an ALSA card whose PCM nodes are now there.
+    private synchronized void attachUnpairedDevices() {
+        if (mUnpairedAddresses.isEmpty() || mAudioService == null) {
+            return;
+        }
+        for (String deviceAddress : new ArrayList<>(mUnpairedAddresses)) {
+            AlsaCardsParser.AlsaCardRecord cardRec = findCardRecordFor(deviceAddress);
+            if (cardRec == null || !isAlsaCardPresent(cardRec.getCardNum())) {
+                continue;
+            }
+            mUnpairedAddresses.remove(deviceAddress);
+            AudioPeripheral peripheral = mAudioPeripherals.get(deviceAddress);
+            Slog.i(TAG, "Pairing " + deviceAddress + " with ALSA card " + cardRec.getCardNum());
+            attachAlsaDevice(deviceAddress, peripheral.mUsbDevice, peripheral.mParser, cardRec);
+        }
+    }
+
+    // The ALSA card of an attached peripheral went away while the USB device stayed (its driver
+    // was bound again): it is released as on an unplug and paired again when a card comes back.
+    private synchronized void detachAlsaCard(int card) {
+        for (UsbAlsaDevice alsaDevice : new ArrayList<>(mAlsaDevices)) {
+            String deviceAddress = alsaDevice.getDeviceAddress();
+            if (alsaDevice.getCardNum() != card || !mAudioPeripherals.containsKey(deviceAddress)) {
+                continue;
+            }
+            Slog.i(TAG, "ALSA card " + card + " of " + deviceAddress + " went away");
+            removeAlsaDevice(deviceAddress);
+            releaseAlsaDevice(alsaDevice);
+            closeMidiDevice(deviceAddress);
+            mUnpairedAddresses.add(deviceAddress);
+        }
+    }
+
+    private AlsaCardsParser.AlsaCardRecord findCardRecordFor(String deviceAddress) {
+        synchronized (mAlsaCards) {
+            mCardsParser.scan();
+            return mCardsParser.findCardNumFor(deviceAddress);
+        }
+    }
+
+    private boolean isAlsaCardPresent(int card) {
+        synchronized (mAlsaCards) {
+            return mAlsaCards.contains(card);
+        }
+    }
+
+    private synchronized void attachAlsaDevice(String deviceAddress, UsbDevice usbDevice,
+            UsbDescriptorParser parser, AlsaCardsParser.AlsaCardRecord cardRec) {
         // Add it to the devices list
         boolean hasInput = parser.hasInput()
                 && !isDeviceDenylisted(usbDevice.getVendorId(), usbDevice.getProductId(),
@@ -495,40 +591,53 @@ public final class UsbAlsaManager {
             Slog.d(TAG, "deviceRemoved(" + deviceAddress + ")");
         }
 
+        mAudioPeripherals.remove(deviceAddress);
+        mUnpairedAddresses.remove(deviceAddress);
+
         // Audio
         UsbAlsaDevice alsaDevice = removeAlsaDevice(deviceAddress);
         Slog.i(TAG, "USB Audio Device Removed: " + alsaDevice);
         if (alsaDevice != null) {
-            mVoiceRemotes.remove(alsaDevice);
             if (Flags.waitForAlsaScanResultsIfHasAudioInterface()) {
                 waitForAlsaDeviceAddress(deviceAddress, false /*isAdded*/);
             } else {
                 waitForAlsaDevice(alsaDevice.getCardNum(), false /*isAdded*/);
             }
-            deselectAlsaDevice(alsaDevice);
-            // Update the "single" active audio connection when multiple connections
-            // is not supported, with the new default device.
-            if (!IS_MULTI_DEV_MULTI_CONN_MODE) {
-                if (IS_MULTI_DEV_SINGLE_CONN_MODE) {
-                    selectDefaultDevice(alsaDevice.getOutputDeviceType());
-                    selectDefaultDevice(alsaDevice.getInputDeviceType());
-                } else {
-                    // If there are any external devices left, select the latest attached one
-                    if (!mAlsaDevices.isEmpty() && mAlsaDevices.get(0) != null) {
-                        selectAlsaDevice(mAlsaDevices.get(0));
-                    }
-                }
-            }
+            releaseAlsaDevice(alsaDevice);
         }
 
-        // MIDI
+        closeMidiDevice(deviceAddress);
+
+        logDevices("usbDeviceRemoved()");
+    }
+
+    // Deselects a removed device and, when only one connection is supported, selects the device
+    // that is now the default.
+    private void releaseAlsaDevice(UsbAlsaDevice alsaDevice) {
+        mVoiceRemotes.remove(alsaDevice);
+        deselectAlsaDevice(alsaDevice);
+        // Update the "single" active audio connection when multiple connections
+        // is not supported, with the new default device.
+        if (IS_MULTI_DEV_MULTI_CONN_MODE) {
+            return;
+        }
+        if (IS_MULTI_DEV_SINGLE_CONN_MODE) {
+            selectDefaultDevice(alsaDevice.getOutputDeviceType());
+            selectDefaultDevice(alsaDevice.getInputDeviceType());
+            return;
+        }
+        // If there are any external devices left, select the latest attached one
+        if (!mAlsaDevices.isEmpty() && mAlsaDevices.get(0) != null) {
+            selectAlsaDevice(mAlsaDevices.get(0));
+        }
+    }
+
+    private void closeMidiDevice(String deviceAddress) {
         UsbAlsaMidiDevice midiDevice = mMidiDevices.remove(deviceAddress);
         if (midiDevice != null) {
             Slog.i(TAG, "USB MIDI Device Removed: " + deviceAddress);
             IoUtils.closeQuietly(midiDevice);
         }
-
-        logDevices("usbDeviceRemoved()");
     }
 
    /* package */ void setPeripheralMidiState(boolean enabled, int card, int device) {
@@ -661,6 +770,8 @@ public final class UsbAlsaManager {
         Slog.i(TAG, "alsaFileAdded(" + path + ")");
         final int card = getCardNumberFromAlsaFilePath(path);
         if (card == -1) {
+            // A card's control node comes after its PCM nodes: look again for a waiting device.
+            attachUnpairedDevices();
             return;
         }
         synchronized (mAlsaCards) {
@@ -670,6 +781,7 @@ public final class UsbAlsaManager {
                 mAlsaCards.notifyAll();
             }
         }
+        attachUnpairedDevices();
     }
 
     private void alsaFileRemoved(String path) {
@@ -679,7 +791,9 @@ public final class UsbAlsaManager {
         }
         synchronized (mAlsaCards) {
             mAlsaCards.remove(card);
+            mAlsaCards.notifyAll();
         }
+        detachAlsaCard(card);
     }
 
     //

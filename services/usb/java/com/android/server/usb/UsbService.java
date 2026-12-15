@@ -379,6 +379,9 @@ public class UsbService extends IUsbManager.Stub {
                 mAuthManager.onUpdateLoggedInState(true, newUserId);
             }
         }
+        // A USB audio device paired at boot, before the switch to the person's user, may have been
+        // refused while the audio HAL started again: tell AudioService again (#317).
+        BackgroundThread.getHandler().post(mAlsaManager::restoreConnectionStates);
     }
 
     /**
@@ -426,6 +429,7 @@ public class UsbService extends IUsbManager.Stub {
         if (mDeviceManager != null) {
             mDeviceManager.bootCompleted();
         }
+        BackgroundThread.getHandler().post(mAlsaManager::restoreConnectionStates);
         if (android.hardware.usb.flags.Flags.enableUsbDataSignalStaking()) {
             new PackageUninstallMonitor()
                     .register(mContext, UserHandle.ALL, BackgroundThread.getHandler());
