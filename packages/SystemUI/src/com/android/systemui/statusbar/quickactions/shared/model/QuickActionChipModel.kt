@@ -115,8 +115,8 @@ sealed class QuickActionChipModel {
         /** Buttons after the chip's content. */
         val trailingIcons: List<ChipIcon> = emptyList(),
         /**
-         * The media chip: a quiet chip with this equalizer before its title, and no buttons (they
-         * are in its popup).
+         * The media chip: a quiet chip with this equalizer before its title. Its [hoverIcons] are
+         * its playback buttons, which slide in after the title while the pointer is over it.
          */
         val equalizer: ChipEqualizer? = null,
     ) : QuickActionChipModel() {
