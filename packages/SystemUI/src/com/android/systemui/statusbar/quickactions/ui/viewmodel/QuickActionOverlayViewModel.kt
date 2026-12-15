@@ -34,6 +34,14 @@ constructor(
     val activePanel: QuickActionPanelModel?
         get() = interactor.activePanel
 
+    /** The panel going back into its bar while another chip's panel replaces it. */
+    val leavingPanel: QuickActionPanelModel?
+        get() = interactor.leavingPanel
+
+    fun onPanelLeft(panel: QuickActionPanelModel) {
+        interactor.onPanelLeft(panel)
+    }
+
     fun onShadeOverlayBoundsChanged(bounds: androidx.compose.ui.geometry.Rect?) {
         val boundsRect =
             bounds?.let {

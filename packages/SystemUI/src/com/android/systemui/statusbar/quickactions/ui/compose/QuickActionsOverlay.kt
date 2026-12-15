@@ -20,13 +20,20 @@ import android.graphics.RectF
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -48,6 +55,7 @@ import com.android.systemui.desktop.PcMediaChipPlacement
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.scene.shared.model.Overlays
+import com.android.systemui.scene.ui.composable.transitions.PcPanelMotion
 import com.android.systemui.scene.ui.composable.Overlay
 import com.android.systemui.shade.ui.composable.OverlayScrim
 import com.android.systemui.statusbar.quickactions.av.ui.compose.AvControlsChipPopup
@@ -82,39 +90,80 @@ constructor(private val viewModelFactory: QuickActionOverlayViewModel.Factory) :
     override fun ContentScope.Content(modifier: Modifier) {
         val viewModel = rememberViewModel("QuickActionsOverlay") { viewModelFactory.create() }
 
+        // The active panel stays set while the overlay closes, so it goes back into its bar with
+        // the overlay's exit motion (#370).
         val activeChip = viewModel.activePanel
+        val leavingChip = viewModel.leavingPanel
 
         // Break early if there's nothing to render
-        if (activeChip == null) {
+        if (activeChip == null && leavingChip == null) {
             return
         }
 
         Box(modifier = modifier.fillMaxSize()) {
             OverlayScrim(onClicked = viewModel::close, showBackgroundColor = false)
 
-            val popupViewModel =
-                rememberViewModel("popupViewModel", key = activeChip) {
-                    activeChip.panelContentViewModelFactory.create()
+            // Keyed by panel, so a panel that another chip's panel replaces keeps what it shows
+            // while it goes back into its bar.
+            for (chip in listOfNotNull(leavingChip, activeChip)) {
+                key(chip) {
+                    val popupViewModel =
+                        rememberViewModel("popupViewModel", key = chip) {
+                            chip.panelContentViewModelFactory.create()
+                        }
+                    val isLeaving = chip != activeChip
+                    QuickActionsPanel(
+                        popupViewModel,
+                        chip.anchorBounds,
+                        if (isLeaving) { _ -> } else viewModel::onShadeOverlayBoundsChanged,
+                        isLeaving = isLeaving,
+                        onLeft = { viewModel.onPanelLeft(chip) },
+                    )
                 }
-            QuickActionsPanel(
-                popupViewModel,
-                activeChip.anchorBounds,
-                viewModel::onShadeOverlayBoundsChanged,
-            )
+            }
         }
     }
 }
 
+/**
+ * A popup at its chip. The open one is the overlay's [QuickActions.Elements.Panel], which the
+ * overlay's transition moves out of the bar and back. One that another chip's popup replaces
+ * ([isLeaving]) goes back into its bar by itself with the same motion (PcPanelMotion), then
+ * [onLeft] is called.
+ */
 @Composable
 fun ContentScope.QuickActionsPanel(
     viewModel: StatusBarPopupViewModel,
     anchorBounds: RectF?,
     onBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit,
     modifier: Modifier = Modifier,
+    isLeaving: Boolean = false,
+    onLeft: () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val edgePaddingPx = with(density) { QuickActions.Dimensions.EdgePadding.roundToPx() }
     val placement = rememberPanelPlacement(viewModel)
+    val context = LocalContext.current
+    val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
+    // Back into the bar: down into the single bar, up into the top bar.
+    val leaveDistancePx =
+        with(density) { PcPanelMotion.Distance.toPx() } * if (isSingleBar) 1f else -1f
+    val leaveProgress = remember { Animatable(0f) }
+    val currentOnLeft by rememberUpdatedState(onLeft)
+    LaunchedEffect(isLeaving) {
+        if (!isLeaving) {
+            leaveProgress.snapTo(0f)
+            return@LaunchedEffect
+        }
+        leaveProgress.animateTo(
+            1f,
+            tween(
+                durationMillis = PcPanelMotion.Duration.inWholeMilliseconds.toInt(),
+                easing = PcPanelMotion.Easing,
+            ),
+        )
+        currentOnLeft()
+    }
 
     val panelModifier =
         modifier
@@ -150,7 +199,17 @@ fun ContentScope.QuickActionsPanel(
                 val bounds = coordinates.boundsInWindow()
                 onBoundsChanged(bounds)
             }
-            .element(QuickActions.Elements.Panel)
+            .then(
+                if (isLeaving) {
+                    Modifier.graphicsLayer {
+                        val progress = leaveProgress.value
+                        alpha = 1f - progress
+                        translationY = progress * leaveDistancePx
+                    }
+                } else {
+                    Modifier.element(QuickActions.Elements.Panel)
+                }
+            )
 
     val viewRootImpl = LocalView.current.viewRootImpl
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -172,7 +231,14 @@ fun ContentScope.QuickActionsPanel(
     // left behind the popup as it closes (#370).
     val state = layoutState
     val content = contentKey
-    val glassAlpha: () -> Float = remember(state, content) { { state.shownFraction(content) } }
+    val glassAlpha: () -> Float =
+        remember(state, content, isLeaving) {
+            if (isLeaving) {
+                { 1f - leaveProgress.value }
+            } else {
+                { state.shownFraction(content) }
+            }
+        }
 
     CompositionLocalProvider(
         LocalOnBackPressedDispatcherOwner provides owner,
