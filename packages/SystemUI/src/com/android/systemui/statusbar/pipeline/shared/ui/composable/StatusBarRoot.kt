@@ -77,6 +77,7 @@ import com.android.systemui.common.ui.compose.gestures.detectTapGesturesStrict
 import com.android.systemui.communal.ui.compose.extensions.detectLongPressGesture
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayAware
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.PerDisplaySingleton
 import com.android.systemui.headline.ui.compose.Headline
@@ -236,21 +237,25 @@ fun StatusBarRoot(
 
     // Let the DesktopStatusBar compose all the UI if [useDesktopStatusBar] is true.
     if (StatusBarForDesktop.isEnabled && statusBarViewModel.useDesktopStatusBar) {
+        val isSingleBar = remember(parent) { PcSingleBar.isEnabled(parent.context) }
+        val onDown = { position: Offset, size: IntSize, isConsumed: Boolean ->
+            // This call is needed to make sure the shade is preemptively moved to the
+            // display that the user is currently interacting with.
+            statusBarViewModel.onShadeExpansionIntent(position.x, size.width, isConsumed)
+        }
+        // The single bar sits on the taskbar, with the panels above it: its own swipe up opens them
+        // (DesktopStatusBar). A drag forwarded to the shade window would start in this window's
+        // coordinates, at the screen's top left corner, as a pull from the top edge (#357).
+        val gestures =
+            if (isSingleBar) Modifier.reportPointerDown(onDown)
+            else Modifier.forwardDragAndSwipeToShadeRootView(shadeWindowRootView, touchSlop, onDown)
         DesktopStatusBar(
             viewModel = statusBarViewModel,
             clockViewModelFactory = clockViewModelFactory,
             statusBarIconController = iconController,
             iconManagerFactory = tintedIconManagerFactory,
             iconViewStore = iconViewStore,
-            modifier =
-                modifier.forwardDragAndSwipeToShadeRootView(shadeWindowRootView, touchSlop) {
-                    position,
-                    size,
-                    isConsumed ->
-                    // This call is needed to make sure the shade is preemptively moved to the
-                    // display that the user is currently interacting with.
-                    statusBarViewModel.onShadeExpansionIntent(position.x, size.width, isConsumed)
-                },
+            modifier = modifier.then(gestures),
         )
         return
     }
@@ -790,6 +795,17 @@ fun Modifier.forwardDragAndSwipeToShadeRootView(
                 // Ensure all cached events are recycled at the end of the gesture.
                 cachedEvents.forEach { it.recycle() }
             }
+        }
+    }
+
+/** Calls [onDown] on each pointer down, as [forwardDragAndSwipeToShadeRootView] does, and no more. */
+private fun Modifier.reportPointerDown(
+    onDown: (downPosition: Offset, size: IntSize, isConsumed: Boolean) -> Unit
+): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+            onDown(down.position, size, down.isConsumed)
         }
     }
 

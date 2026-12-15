@@ -219,6 +219,10 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
     private int mNavBarMode = NAV_BAR_MODE_3BUTTON;
     // A PC's top edge swipe from the launcher: how far below the top it started.
     private float mPcSwipeLiftY;
+    // The single bar layout of a PC, read once: SystemUI restarts when it changes.
+    private final boolean mIsPcSingleBar;
+    // The launcher's swipe in progress is a pull from the top edge in the single bar (#357).
+    private boolean mIsPcSingleBarTopEdgeSwipe;
 
     @VisibleForTesting
     public ISystemUiProxy mSysUiProxy = new ISystemUiProxy.Stub() {
@@ -241,6 +245,9 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
 
         @Override
         public void onStatusBarTouchEvent(MotionEvent event) {
+            if (isPcSingleBarTopEdgeSwipe(event)) {
+                return;
+            }
             liftPcTopEdgeSwipe(event);
             moveShadeWindowIfNeeded(event);
             if (shouldIgnoreEvent(event)) {
@@ -273,9 +280,9 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
             final DisplayInfo displayInfo = new DisplayInfo();
             mDisplayTracker.getDisplay(event.getDisplayId()).getDisplayInfo(displayInfo);
             if (isPcDualShade()) {
-                // A PC's launcher forwards only swipes from the top edge (#243), where the single
-                // bar and the classic layout have no status bar: like the status bar of the two
-                // bars, the start side opens the notifications and the end side quick settings.
+                // A PC's launcher forwards only swipes from the top edge (#243): like the status bar
+                // of the two bars, the start side opens the notifications and the end side quick
+                // settings. The single bar takes only a touchpad's scroll (onStatusBarTouchEvent).
                 mShadeExpansionTargetDisplayInteractor.setExpansionIntentFromStatusBarEvent(
                         event.getX(), event.getDisplayId(), displayInfo.logicalWidth,
                         mContext.getResources().getFloat(
@@ -307,6 +314,21 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
                 mPcSwipeLiftY = y <= SystemBarUtils.getStatusBarHeight(mContext) ? y : 0f;
             }
             event.offsetLocation(0f, -mPcSwipeLiftY);
+        }
+
+        /**
+         * The single bar and its classic layout open their panels at the bottom, above the bar,
+         * from a swipe up on its status area: a pull from the screen's top edge, where nothing is,
+         * opens nothing (#357). A touchpad's scroll comes from anywhere on the screen, not from
+         * the top edge: it still opens the shade. Decided at the down, for the whole swipe.
+         */
+        private boolean isPcSingleBarTopEdgeSwipe(MotionEvent event) {
+            if (event.getActionMasked() == ACTION_DOWN) {
+                mIsPcSingleBarTopEdgeSwipe = mIsPcSingleBar
+                        && event.getClassification()
+                                != MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE;
+            }
+            return mIsPcSingleBarTopEdgeSwipe;
         }
 
         private boolean isPcDualShade() {
@@ -853,6 +875,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         }
 
         mContext = context;
+        mIsPcSingleBar = PcSingleBar.isPc(context) && PcSingleBar.isEnabled(context);
         mMainExecutor = mainExecutor;
         mShellInterface = shellInterface;
         mShadeViewControllerLazy = shadeViewControllerLazy;
