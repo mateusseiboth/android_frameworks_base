@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.quickactions.ui.compose
 
 import android.graphics.Rect
 import android.graphics.RectF
+import android.view.View
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,23 +29,34 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.desktop.PcBarSettings
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
 import com.android.systemui.shade.ui.composable.ShadeHighlightChip
@@ -55,6 +67,8 @@ import com.android.systemui.statusbar.quickactions.shared.model.ChipContent
 import com.android.systemui.statusbar.quickactions.shared.model.QuickActionChipId
 import com.android.systemui.statusbar.quickactions.shared.model.QuickActionChipModel
 import com.android.systemui.statusbar.shared.ui.compose.StatusBarIcon
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.flowOf
 
 /** Container view that holds all right hand side chips in the status bar. */
 @Composable
@@ -199,11 +213,12 @@ private fun Popup(
     val equalizer = chip.equalizer
     val title = (chip.chipContent as? ChipContent.Text)?.text
     if (equalizer != null && title != null) {
+        val room = rememberSingleBarChipRoom()
         // The bar's own ink (black on a light bar, white on a dark one), as the clock has.
         WithAdaptiveTint(
             highlightModel = ChipHighlightModel.Transparent,
             isDarkProvider = isDarkProvider,
-            modifier = positionedModifier,
+            modifier = positionedModifier.then(room.modifier),
         ) { ink ->
             MediaTitleChip(
                 title = title,
@@ -222,6 +237,7 @@ private fun Popup(
                     mediaRestSpan[0] = left
                     mediaRestSpan[1] = right
                 },
+                maxWidth = room.maxWidth,
             )
         }
     } else if (chip.chipId == QuickActionChipId.ShareScreenPrivacyIndicator) {
@@ -251,6 +267,72 @@ private fun Popup(
         )
     }
 }
+
+/**
+ * The width the media chip may take ([maxWidth]) and the [modifier] that measures it, on the
+ * chip's own layout.
+ */
+private class SingleBarChipRoom(val maxWidth: Dp, val modifier: Modifier)
+
+/**
+ * In the single bar the status area grows from the bar's right end toward the taskbar's app
+ * icons, which stay centered: nothing else keeps them apart, so the media chip, the one part of
+ * the area that can give up width, takes at most its own width and the room left between the
+ * area's left end (after the live update chips before it) and the icons' end, which the launcher
+ * publishes (PcBarSettings.SINGLE_BAR_APPS_RIGHT_PX). Unlimited in the two bars, the classic
+ * layout and the dock, whose taskbar makes room for the status area, and until the launcher said.
+ */
+@Composable
+private fun rememberSingleBarChipRoom(): SingleBarChipRoom {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val appsRight by
+        remember(context) {
+                val isPlainSingleBar =
+                    PcSingleBar.isEnabled(context) &&
+                        !PcBarSettings.isClassicBar(context) &&
+                        !PcBarSettings.isDock(context)
+                if (isPlainSingleBar) {
+                    PcBarSettings.singleBarAppsRightPx(context, context.displayId)
+                } else {
+                    flowOf(0)
+                }
+            }
+            .collectAsState(initial = 0)
+    // The chip's width and the status area's left end on the screen, from the last layout.
+    var chipWidthPx by remember { mutableIntStateOf(0) }
+    var areaLeftPx by remember { mutableStateOf<Int?>(null) }
+    val modifier = Modifier.onGloballyPositioned { coordinates ->
+        chipWidthPx = coordinates.size.width
+        areaLeftPx = statusAreaLeftOnScreen(coordinates, view)
+    }
+    val areaLeft = areaLeftPx
+    if (appsRight <= 0 || areaLeft == null) return SingleBarChipRoom(Dp.Infinity, modifier)
+    val gapPx = with(density) { AppsGap.roundToPx() }
+    val roomPx = (chipWidthPx + areaLeft - appsRight - gapPx).coerceAtLeast(0)
+    return SingleBarChipRoom(with(density) { roomPx.toDp() }, modifier)
+}
+
+/**
+ * The screen x where the single bar's status area begins: its row is the nearest layout around
+ * [chip] that reaches the window's right end (the area keeps its end there, and its start may be
+ * out of the window while the window catches up with a wider area).
+ */
+private fun statusAreaLeftOnScreen(chip: LayoutCoordinates, view: View): Int {
+    val root = chip.findRootCoordinates()
+    val rootX = root.positionInWindow().x
+    val windowRight = rootX + root.size.width - 1f
+    var area = chip.parentLayoutCoordinates ?: root
+    while (area.positionInWindow().x + area.size.width < windowRight) {
+        area = area.parentLayoutCoordinates ?: break
+    }
+    val origin = IntArray(2).also(view::getLocationOnScreen)
+    return (origin[0] + area.positionInWindow().x - rootX).roundToInt()
+}
+
+/** Between the taskbar's app icons and the status area. */
+private val AppsGap = 8.dp
 
 /**
  * The media popup's anchor: the chip as it is at rest. A click with the pointer comes while its

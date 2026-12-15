@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -92,6 +93,11 @@ import kotlin.math.cos
  * title of what plays on one line. While the pointer is over it, [controls] (previous, play or
  * pause, next) slide in after the title and only control the playback; a click elsewhere on the
  * chip opens the media popup. A touch has no hover: a tap opens the popup, as before.
+ *
+ * It never takes more than [maxWidth]: the title gets shorter first, then only the equalizer
+ * stays, and below that the chip is not shown. The buttons come only where they fit: after the
+ * title, in place of the title, or in place of the whole content, else not at all (the popup has
+ * them).
  */
 @Composable
 fun MediaTitleChip(
@@ -107,9 +113,14 @@ fun MediaTitleChip(
     controls: List<ChipIcon> = emptyList(),
     /** The left and right, in the window, of the chip as it is at rest (without its buttons). */
     onRestPlaced: (left: Float, right: Float) -> Unit = { _, _ -> },
+    /** The most the chip may take, its touch area included. */
+    maxWidth: Dp = Dp.Infinity,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    // The chip's width at rest: the buttons never make it narrower, so it never slides away from
+    // under the pointer that brought them.
+    var restWidth by remember { mutableStateOf(0.dp) }
     // Light ink means a dark bar.
     val isDark = ink.luminance() > 0.5f
     // A faint fill of the bar's ink, stronger while hovered or while the popup is open.
@@ -119,12 +130,19 @@ fun MediaTitleChip(
             else -> if (isDark) 0.08f else 0.06f
         }
     val accent = readableAccent(equalizer.accent ?: MaterialTheme.colorScheme.primary, ink)
-    val showsControls = isHovered && controls.isNotEmpty()
+    val wantedControlsWidth =
+        controlsWidth(controls, equalizer.isPlaying).takeIf { isHovered && it > 0.dp }
+    val fit = fitChip(maxWidth, wantedControlsWidth)
     val endPadding by
-        animateDpAsState(if (showsControls) ControlsEndPadding else TitleEndPadding, SlideSpec)
+        animateDpAsState(
+            if (fit?.showsControls == true) ControlsEndPadding else TitleEndPadding,
+            SlideSpec,
+        )
     val shape = RoundedCornerShape(ChipCornerRadius)
     val description = contentDescription?.load()
     val density = LocalDensity.current
+    // No room even for the equalizer: nothing, rather than a chip over the taskbar's icons.
+    if (fit == null) return
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -141,42 +159,52 @@ fun MediaTitleChip(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier.height(ChipHeight)
+                    .thenIf(isHovered) { Modifier.widthIn(min = restWidth) }
+                    .onSizeChanged { size ->
+                        if (!isHovered) restWidth = with(density) { size.width.toDp() }
+                    }
                     .clip(shape)
                     .background(ink.copy(alpha = fillAlpha), shape)
                     .indication(interactionSource, ripple(color = ink))
                     .padding(start = ChipStartPadding, end = endPadding),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier.widthIn(max = TitleMaxWidth).onGloballyPositioned { coordinates ->
-                        val bounds = coordinates.boundsInWindow()
-                        with(density) {
-                            onRestPlaced(
-                                bounds.left - ChipStartPadding.toPx(),
-                                bounds.right + TitleEndPadding.toPx(),
-                            )
-                        }
-                    },
-            ) {
-                Equalizer(color = accent, isPlaying = equalizer.isPlaying)
-                ChipTitle(
-                    text = title,
-                    color = ink,
-                    isHovered = isHovered,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+            if (fit.showsEqualizer) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(TitleGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier.widthIn(max = fit.titleRowMaxWidth).onGloballyPositioned {
+                            coordinates ->
+                            if (isHovered) return@onGloballyPositioned
+                            val bounds = coordinates.boundsInWindow()
+                            with(density) {
+                                onRestPlaced(
+                                    bounds.left - ChipStartPadding.toPx(),
+                                    bounds.right + TitleEndPadding.toPx(),
+                                )
+                            }
+                        },
+                ) {
+                    Equalizer(color = accent, isPlaying = equalizer.isPlaying)
+                    if (fit.showsTitle) {
+                        ChipTitle(
+                            text = title,
+                            color = ink,
+                            isHovered = isHovered,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                }
             }
             AnimatedVisibility(
-                visible = showsControls,
+                visible = fit.showsControls,
                 enter = expandHorizontally(SlideSpecInt, Alignment.Start) + fadeIn(),
                 exit = shrinkHorizontally(SlideSpecInt, Alignment.Start) + fadeOut(),
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ControlsSpacing),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 6.dp),
+                    modifier = Modifier.padding(start = ControlsStartPadding),
                 ) {
                     controls.forEach { control ->
                         ControlButton(
@@ -190,6 +218,46 @@ fun MediaTitleChip(
             }
         }
     }
+}
+
+/** What of the chip is shown: its equalizer, its title (in a row this wide at most), its buttons. */
+private class ChipFit(
+    val showsEqualizer: Boolean,
+    val showsTitle: Boolean,
+    val showsControls: Boolean,
+    val titleRowMaxWidth: Dp,
+)
+
+/**
+ * What fits in [maxWidth]: with the buttons ([controlsWidth], null while they are not wanted) if
+ * they fit at all, else the chip at rest; null when not even the equalizer fits.
+ */
+private fun fitChip(maxWidth: Dp, controlsWidth: Dp?): ChipFit? {
+    if (maxWidth < MinChipWidth) return null
+    val withControls =
+        controlsWidth?.let {
+            fitContent(maxWidth - ChipStartPadding - ControlsEndPadding - it, showsControls = true)
+        }
+    return withControls
+        ?: fitContent(maxWidth - ChipStartPadding - TitleEndPadding, showsControls = false)
+}
+
+/** The content before the buttons in [room]: the title while it can be read, then the equalizer. */
+private fun fitContent(room: Dp, showsControls: Boolean): ChipFit? =
+    when {
+        room >= EqWidth + TitleGap + MinTitleWidth ->
+            ChipFit(true, true, showsControls, minOf(TitleMaxWidth, room))
+        room >= EqWidth -> ChipFit(true, false, showsControls, EqWidth)
+        showsControls && room >= 0.dp -> ChipFit(false, false, true, 0.dp)
+        else -> null
+    }
+
+/** How wide the buttons are, with the room before them; 0 without any. */
+private fun controlsWidth(controls: List<ChipIcon>, isPlaying: Boolean): Dp {
+    val shown = controls.filter { it.onClick != null }
+    if (shown.isEmpty()) return 0.dp
+    val pill = if (isPlaying && shown.any { it.isHighlighted }) PillWidth - ButtonSize else 0.dp
+    return ControlsStartPadding + ButtonSize * shown.size + ControlsSpacing * (shown.size - 1) + pill
 }
 
 /**
@@ -324,6 +392,12 @@ private val TitleEndPadding = 10.dp
 private val ControlsEndPadding = 2.dp
 /** The chip at rest is 128 dp wide at most, its paddings included. */
 private val TitleMaxWidth = 128.dp - ChipStartPadding - TitleEndPadding
+private val TitleGap = 8.dp
+private val MinTitleWidth = 32.dp
+/** The chip's touch area is never narrower ([minimumInteractiveComponentSize]). */
+private val MinChipWidth = 48.dp
+private val ControlsStartPadding = 6.dp
+private val ControlsSpacing = 2.dp
 
 private val ButtonSize = 24.dp
 private val ButtonIconSize = 16.dp
@@ -336,6 +410,7 @@ private val MorphSpec = spring<Dp>(dampingRatio = 0.55f, stiffness = Spring.Stif
 private val EqBarWidth = 3.dp
 private val EqBarGap = 2.dp
 private val EqHeight = 14.dp
+private val EqWidth = EqBarWidth * 4 + EqBarGap * 3
 private const val EQ_PERIOD_MS = 1000f
 private const val EQ_MIN = 0.3f
 private val EQ_DELAYS = floatArrayOf(0f, 0.2f, 0.45f, 0.1f)
