@@ -24,6 +24,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -139,9 +140,18 @@ fun rememberPcGlass(): State<Boolean> {
 }
 
 /**
+ * How strong the blur of the [pcGlass] surfaces inside is now, 0 to 1, read while they draw. A
+ * blur region of the window is not faded by the alpha of the views or layers over it, so a popup
+ * that fades in and out ties its blur to its own fade here; without that the blur stays at full
+ * strength while the popup fades out and goes only when it has closed (#370).
+ */
+val LocalPcGlassAlpha = staticCompositionLocalOf<() -> Float> { { 1f } }
+
+/**
  * Draws [color] behind the element in a rounded rectangle of [cornerRadius], with the screen behind
  * that rectangle blurred: a background blur region of the window (BackgroundBlurDrawable), so
- * nothing else on the screen is blurred and nothing in the window gets slower to touch.
+ * nothing else on the screen is blurred and nothing in the window gets slower to touch. The blur
+ * fades with [LocalPcGlassAlpha].
  */
 @Composable
 fun Modifier.pcGlass(color: Color, cornerRadius: Dp): Modifier {
@@ -149,6 +159,7 @@ fun Modifier.pcGlass(color: Color, cornerRadius: Dp): Modifier {
     val blur = remember(view) { GlassBlur(view) }
     DisposableEffect(blur) { onDispose { blur.release() } }
     val blurPx = with(LocalDensity.current) { PcGlassBlurRadius.roundToPx() }
+    val alpha = LocalPcGlassAlpha.current
     return drawBehind {
         val radius = min(cornerRadius.toPx(), size.minDimension / 2f)
         blur.draw(
@@ -157,6 +168,7 @@ fun Modifier.pcGlass(color: Color, cornerRadius: Dp): Modifier {
             size.height.roundToInt(),
             radius,
             blurPx,
+            alpha().coerceIn(0f, 1f),
         )
         drawRoundRect(color = color, cornerRadius = CornerRadius(radius))
     }
@@ -170,13 +182,22 @@ fun Modifier.pcGlass(color: Color, cornerRadius: Dp): Modifier {
 private class GlassBlur(private val view: View) {
     private var drawable: BackgroundBlurDrawable? = view.viewRootImpl?.createBackgroundBlurDrawable()
 
-    fun draw(canvas: Canvas, width: Int, height: Int, cornerRadius: Float, blurPx: Int) {
+    fun draw(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        cornerRadius: Float,
+        blurPx: Int,
+        alpha: Float,
+    ) {
         val blur =
             drawable ?: view.viewRootImpl?.createBackgroundBlurDrawable()?.also { drawable = it }
         blur ?: return
         blur.setVisible(true, false)
         blur.setBlurRadius(blurPx)
         blur.setCornerRadius(cornerRadius)
+        // Before the bounds: the drawable makes its shape there, and none while its alpha is 0.
+        blur.setAlpha((alpha * 255).roundToInt())
         blur.setBounds(0, 0, width, height)
         blur.draw(canvas)
     }
