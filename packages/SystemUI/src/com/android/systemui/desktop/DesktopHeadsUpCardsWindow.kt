@@ -40,8 +40,10 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RemoteViews
 import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
 import com.android.internal.policy.SystemBarUtils
 import com.android.internal.statusbar.NotificationVisibility
+import com.android.internal.widget.NotificationExpandButton
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -51,6 +53,8 @@ import com.android.systemui.res.R
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.statusbar.NotificationClickNotifier
 import com.android.systemui.statusbar.notification.collection.NotificationEntry
+import com.android.systemui.statusbar.notification.collection.notifcollection.CommonNotifCollection
+import com.android.systemui.statusbar.notification.collection.notifcollection.NotifCollectionListener
 import com.android.systemui.statusbar.notification.headsup.DesktopHeadsUpCards
 import com.android.systemui.statusbar.notification.headsup.HeadsUpManager
 import com.android.systemui.statusbar.notification.headsup.OnHeadsUpChangedListener
@@ -65,9 +69,11 @@ import kotlin.math.abs
  * draw them. Each card is the notification's own heads-up view (its app's template, with its
  * actions), on the notifications' card background.
  *
- * [HeadsUpManager] still decides when a card comes and goes (20 s, restarted once by the pointer,
- * at most four). A click opens the notification; its actions work; the X or a sideways swipe
- * puts the card away; a reply action opens the notifications popup to type in.
+ * [HeadsUpManager] still decides when a card comes and goes (20 s, restarted once by the pointer
+ * or by expanding it, at most four). A click opens the notification; its actions work; its expand
+ * button only expands or collapses it; the X or a sideways swipe puts the card away; a reply action
+ * opens the notifications popup to type in. A live update (a promoted ongoing notification) opens
+ * expanded, as its row in the shade, and its card follows each update of it (#357).
  */
 @SysUISingleton
 class DesktopHeadsUpCardsWindow
@@ -80,17 +86,21 @@ constructor(
     private val clickNotifier: NotificationClickNotifier,
     private val shadeInteractor: ShadeInteractor,
     private val keyguardStateController: KeyguardStateController,
+    private val notifCollection: CommonNotifCollection,
 ) : CoreStartable, OnHeadsUpChangedListener {
 
     /** The window with the stack of cards, on one display. */
     private class Host(val displayId: Int, val windowManager: WindowManager, val stack: LinearLayout)
 
     private var host: Host? = null
-    private val cards = LinkedHashMap<String, View>()
+    private val cards = LinkedHashMap<String, CardView>()
 
     /** When each card leaves at the latest, whatever SystemUI's heads-up state says. */
     private val deadlines = HashMap<String, Long>()
     private val restartedKeys = HashSet<String>()
+
+    /** The cards the user expanded or collapsed, else [isExpandedByDefault] holds. */
+    private val expandedByUser = HashMap<String, Boolean>()
     private val handler = Handler(Looper.getMainLooper())
     private val timeoutMs by lazy { DesktopHeadsUpCards.fromResources(resources).timeoutMs.toLong() }
     private val checkCards = Runnable { removeExpiredCards() }
@@ -98,6 +108,15 @@ constructor(
     override fun start() {
         if (!DesktopHeadsUpCards.fromResources(resources).isEnabled) return
         headsUpManager.addListener(this)
+        notifCollection.addCollectionListener(
+            object : NotifCollectionListener {
+                override fun onEntryUpdated(entry: NotificationEntry) {
+                    if (entry.key !in cards) return
+                    runCatching { refreshCard(entry) }
+                        .onFailure { Log.e(TAG, "update of ${entry.key}", it) }
+                }
+            }
+        )
         Log.i(TAG, "heads-up cards on")
     }
 
@@ -147,6 +166,7 @@ constructor(
 
     private fun hideCard(key: String) {
         deadlines.remove(key)
+        expandedByUser.remove(key)
         val card = cards.remove(key) ?: return
         val slide = resources.displayMetrics.density * SLIDE_DP
         card.animate().alpha(0f).translationX(slide).setDuration(ANIMATION_MS).withEndAction {
@@ -158,6 +178,7 @@ constructor(
 
     private fun hideCardNow(key: String) {
         deadlines.remove(key)
+        expandedByUser.remove(key)
         val card = cards.remove(key) ?: return
         (card.parent as? ViewGroup)?.removeView(card)
     }
@@ -234,7 +255,7 @@ constructor(
                 bottomMargin = context.resources.getDimensionPixelSize(R.dimen.desktop_heads_up_card_gap)
             }
 
-    private fun buildCard(themed: Context, entry: NotificationEntry): View {
+    private fun buildCard(themed: Context, entry: NotificationEntry): CardView {
         lateinit var close: View
         val card =
             CardView(
@@ -249,21 +270,91 @@ constructor(
             }
         card.clipToOutline = true
         card.elevation = themed.resources.displayMetrics.density * ELEVATION_DP
-        card.addView(buildContent(themed, entry, card).apply { reserveCloseRail(themed, this) })
+        card.addView(buildContent(themed, entry, card))
         close = buildCloseButton(themed, entry)
         card.addView(close)
         card.setOnClickListener { onCardClicked(entry) }
         return card
     }
 
-    /** The app's heads-up template (or its content view), with its actions working. */
-    private fun buildContent(themed: Context, entry: NotificationEntry, parent: ViewGroup): View {
+    /**
+     * The app's heads-up template (or its content view), or its expanded template when the card is
+     * expanded.
+     */
+    private fun findContent(themed: Context, entry: NotificationEntry): CardContent {
         val packageContext = entry.sbn.getPackageContext(themed)
         val builder = Notification.Builder.recoverBuilder(packageContext, entry.sbn.notification)
-        val views = builder.createHeadsUpContentView() ?: builder.createContentView()
-        return views.apply(packageContext, parent) { view, pendingIntent, response ->
-            onAction(view, pendingIntent, response)
+        val collapsed = builder.createHeadsUpContentView() ?: builder.createContentView()
+        val expanded = builder.createBigContentView()
+        val views = expanded?.takeIf { isExpanded(entry) } ?: collapsed
+        return CardContent(
+            packageContext,
+            views,
+            canExpand = expanded != null,
+            isExpanded = views === expanded,
+        )
+    }
+
+    /** The card's content, with its actions and its expand button working. */
+    private fun buildContent(themed: Context, entry: NotificationEntry, card: CardView): View {
+        val content = findContent(themed, entry)
+        val view =
+            content.views.apply(content.packageContext, card) { v, pendingIntent, response ->
+                onAction(v, pendingIntent, response)
+            }
+        card.contentLayoutId = content.views.layoutId
+        reserveCloseRail(themed, view)
+        bindExpandButton(view, entry, content)
+        return view
+    }
+
+    private fun isExpanded(entry: NotificationEntry): Boolean =
+        expandedByUser[entry.key] ?: isExpandedByDefault(entry)
+
+    /** A live update shows expanded, as its row in the shade does. */
+    private fun isExpandedByDefault(entry: NotificationEntry): Boolean = entry.isPromotedOngoing
+
+    /**
+     * The template's expand button expands or collapses the card, as in the shade, where the row
+     * wires it. Here nothing wired it, so its click went to the card and opened the app (#357).
+     * Without an expanded template it is hidden, as in the shade.
+     */
+    private fun bindExpandButton(view: View, entry: NotificationEntry, content: CardContent) {
+        val button = view.findViewById<View>(com.android.internal.R.id.expand_button) ?: return
+        val isExpanded = content.isExpanded
+        button.isVisible = content.canExpand
+        (button as? NotificationExpandButton)?.setExpanded(isExpanded)
+        button.setOnClickListener(
+            View.OnClickListener { onExpandClicked(entry, !isExpanded) }
+                .takeIf { content.canExpand }
+        )
+    }
+
+    private fun onExpandClicked(entry: NotificationEntry, isExpanded: Boolean) {
+        expandedByUser[entry.key] = isExpanded
+        restartDeadlineOnce(entry)
+        refreshCard(entry)
+    }
+
+    /**
+     * The card shows [entry] as it is now: it was a copy of the notification when it came, so a
+     * live update froze in it while its chip kept going (#357). The same template is updated in
+     * place, as the shade does, so a press on the card is not cut by an update; another template
+     * (expanded or collapsed, or another style) replaces the content.
+     */
+    private fun refreshCard(entry: NotificationEntry) {
+        val card = cards[entry.key] ?: return
+        val content = findContent(card.context, entry)
+        val view = card.getChildAt(0)
+        if (content.views.layoutId != card.contentLayoutId) {
+            card.removeView(view)
+            card.addView(buildContent(card.context, entry, card), 0)
+            return
         }
+        content.views.reapply(content.packageContext, view) { v, pendingIntent, response ->
+            onAction(v, pendingIntent, response)
+        }
+        bindExpandButton(view, entry, content)
     }
 
     private fun onAction(
@@ -303,14 +394,16 @@ constructor(
 
     /** The pointer restarts the card's time once ([HeadsUpManager]) and shows the X. */
     private fun onCardHover(entry: NotificationEntry, close: View, event: MotionEvent) {
-        if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER) {
-            headsUpManager.setHeadsUpDismissTimerPaused(entry.key, true)
-            // The pointer gives the card its whole time again, only once.
-            if (restartedKeys.add(entry.key) && entry.key in deadlines) {
-                deadlines[entry.key] = SystemClock.uptimeMillis() + timeoutMs
-            }
-        }
+        if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER) restartDeadlineOnce(entry)
         close.isInvisible = event.actionMasked == MotionEvent.ACTION_HOVER_EXIT
+    }
+
+    /** The pointer or expanding the card gives it its whole time again, only once. */
+    private fun restartDeadlineOnce(entry: NotificationEntry) {
+        headsUpManager.setHeadsUpDismissTimerPaused(entry.key, true)
+        if (restartedKeys.add(entry.key) && entry.key in deadlines) {
+            deadlines[entry.key] = SystemClock.uptimeMillis() + timeoutMs
+        }
     }
 
     /**
@@ -354,6 +447,17 @@ constructor(
     }
 
     /**
+     * The template a card shows ([views]), whether the notification has an expanded one and
+     * whether [views] is it.
+     */
+    private class CardContent(
+        val packageContext: Context,
+        val views: RemoteViews,
+        val canExpand: Boolean,
+        val isExpanded: Boolean,
+    )
+
+    /**
      * A card that a sideways swipe (finger or mouse drag) puts away. It sees every hover event over
      * it, also those over its children (the X), so the X does not flicker.
      */
@@ -362,6 +466,9 @@ constructor(
         private val onSwipedAway: () -> Unit,
         private val onHover: (MotionEvent) -> Unit,
     ) : FrameLayout(context) {
+
+        /** Layout of the template its content was made from: an update of it is applied in place. */
+        var contentLayoutId = View.NO_ID
 
         override fun dispatchHoverEvent(event: MotionEvent): Boolean {
             onHover(event)
