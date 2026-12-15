@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.quickactions.domain.interactor
 
+import androidx.compose.runtime.mutableStateOf
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.model.Overlays
@@ -33,9 +34,27 @@ constructor(
     /**
      * The currently active QuickActionPanel. The panel is only considered active if the
      * Overlays.QuickActions is present in currentOverlays or if it is transitioning in or out.
+     * [close] leaves it set, so the overlay keeps drawing it while it goes back into its bar the
+     * way it came out, instead of it disappearing at once (#370).
      */
     val activePanel: QuickActionPanelModel?
         get() = repository.activePanel.value.takeIf { isOverlayActive() }
+
+    private val _leavingPanel = mutableStateOf<QuickActionPanelModel?>(null)
+
+    /**
+     * The panel that was on screen when another chip's panel replaced it: the overlay plays its
+     * exit motion while the new one comes out of the bar, then calls [onPanelLeft].
+     */
+    val leavingPanel: QuickActionPanelModel?
+        get() = _leavingPanel.value.takeIf { isOverlayActive() }
+
+    /** [panel] has finished its exit motion. */
+    fun onPanelLeft(panel: QuickActionPanelModel) {
+        if (_leavingPanel.value == panel) {
+            _leavingPanel.value = null
+        }
+    }
 
     /** Expands a QuickActionPanel if it isn't currently open. Closes it otherwise. */
     fun toggle(panel: QuickActionPanelModel) {
@@ -51,6 +70,9 @@ constructor(
      */
     fun expand(panel: QuickActionPanelModel) {
         val currentOverlays = sceneInteractor.transitionState.currentOverlays
+        // The panel on screen, open or still closing, goes back into its bar while this one comes
+        // out of it. A panel opened from nothing has none.
+        _leavingPanel.value = activePanel?.takeIf { it != panel }
 
         currentOverlays
             .filter { it in MUTUALLY_EXCLUSIVE_OVERLAYS }
@@ -80,9 +102,12 @@ constructor(
         )
     }
 
-    /** Clears the active panel state and hides the overlay. */
+    /**
+     * Hides the overlay with its exit motion. The panel stays set until the next [expand]: the
+     * overlay draws it while it goes back into its bar, and [activePanel] is null once the overlay
+     * has gone.
+     */
     fun close() {
-        repository.setActivePanel(null)
         sceneInteractor.hideOverlay(Overlays.QuickActions, "QuickActionChipsInteractor.close")
     }
 
