@@ -28,6 +28,7 @@ import com.android.systemui.statusbar.policy.domain.interactor.DeviceProvisionin
 import com.android.systemui.statusbar.policy.domain.interactor.UserSetupInteractor
 import com.android.systemui.statusbar.quickactions.ime.shared.model.ImeIndicatorChipModel
 import com.android.systemui.user.data.repository.UserRepository
+import com.android.systemui.user.domain.interactor.HeadlessSystemUserMode
 import com.android.systemui.user.domain.interactor.UserLogoutInteractor
 import com.android.systemui.util.settings.SecureSettings
 import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
@@ -59,9 +60,24 @@ constructor(
     private val userLogoutInteractor: UserLogoutInteractor,
     private val deviceProvisioningInteractor: DeviceProvisioningInteractor,
     private val deviceEntryInteractor: DeviceEntryInteractor,
+    private val headlessSystemUserMode: HeadlessSystemUserMode,
 ) {
     private val isFeatureEnabled: Boolean
         get() = Flags.statusBarImeChip()
+
+    // Whether a person is logged in, as opposed to the login screen being up. Logout being enabled
+    // says so where it comes from the device policy or from UserManager's logoutability. On a
+    // headless system user device the login screen is the headless system user (user 0), so any
+    // other current user is a person who signed in, whether or not logout is enabled for it (no
+    // logout policy, or a logoutability check that fails for another reason).
+    private val isPersonSignedIn: Flow<Boolean> =
+        combine(
+            userLogoutInteractor.isLogoutEnabled,
+            userRepository.isCurrentUserHeadlessSystemUser,
+        ) { isLogoutEnabled, isOnLoginScreen ->
+            isLogoutEnabled ||
+                (headlessSystemUserMode.isHeadlessSystemUserMode() && !isOnLoginScreen)
+        }
 
     // The IME chip can be shown when:
     // 1. the user is logged in and the device is unlocked, to allow the user to switch between
@@ -77,7 +93,7 @@ constructor(
     private val isUnlockedOrInSetup: Flow<Boolean> =
         combine(
             userSetupInteractor.isUserSetUp,
-            userLogoutInteractor.isLogoutEnabled,
+            isPersonSignedIn,
             deviceProvisioningInteractor.isDeviceProvisioned,
             deviceEntryInteractor.isDeviceEntered,
         ) { isUserSetUp, isLoggedIn, isDeviceProvisioned, isDeviceEntered ->

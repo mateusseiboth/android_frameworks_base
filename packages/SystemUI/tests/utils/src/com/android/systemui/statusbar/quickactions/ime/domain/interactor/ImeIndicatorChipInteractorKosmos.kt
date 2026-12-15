@@ -24,6 +24,7 @@ import com.android.systemui.kosmos.testScope
 import com.android.systemui.statusbar.policy.domain.interactor.deviceProvisioningInteractor
 import com.android.systemui.statusbar.policy.domain.interactor.userSetupInteractor
 import com.android.systemui.user.data.repository.fakeUserRepository
+import com.android.systemui.user.domain.interactor.headlessSystemUserMode
 import com.android.systemui.user.domain.interactor.userLogoutInteractor
 import com.android.systemui.util.settings.fakeSettings
 
@@ -39,5 +40,6 @@ val Kosmos.imeIndicatorChipInteractor: ImeIndicatorChipInteractor by
             userLogoutInteractor = userLogoutInteractor,
             deviceProvisioningInteractor = deviceProvisioningInteractor,
             deviceEntryInteractor = deviceEntryInteractor,
+            headlessSystemUserMode = headlessSystemUserMode,
         )
     }
