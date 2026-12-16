@@ -339,6 +339,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     static final int SHORT_PRESS_POWER_GLOBAL_ACTIONS = 10;
     static final int SHORT_PRESS_POWER_SHUT_DOWN = 11;
 
+    // LineageOS for PCs (#381): a power key DOWN this soon after the previous UP of the same
+    // device is a bounce of that press, not a new one. Nobody presses a key again 30 ms after
+    // letting it go, while some USB receivers send KEY_POWER in bursts well under 1 ms apart.
+    private static final long POWER_KEY_DEBOUNCE_MS = 30;
+
     // must match: config_LongPressOnPowerBehavior in config.xml
     // The config value can be overridden using Settings.Global.POWER_BUTTON_LONG_PRESS
     static final int LONG_PRESS_POWER_NOTHING = 0;
@@ -545,6 +550,13 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     // handler thread.  We'll need to resolve this someday by teaching the input dispatcher
     // to hold wakelocks during dispatch and eliminating the critical path.
     volatile boolean mPowerKeyHandled;
+    // LineageOS for PCs (#381): whether the last power key press came from an external input
+    // device (USB or Bluetooth), written on the input reader thread, read by the gesture handler.
+    volatile boolean mPowerKeyFromExternalDevice;
+    // Power key debounce state (#381), used only on the input reader thread.
+    private int mLastPowerKeyUpDeviceId;
+    private long mLastPowerKeyUpTime = -POWER_KEY_DEBOUNCE_MS;
+    private boolean mPowerKeyBounceDown;
     volatile boolean mBackKeyHandled;
     volatile boolean mEndCallKeyHandled;
     volatile boolean mPowerButtonLaunchGestureTriggered;
@@ -1250,7 +1262,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 || handledByPowerManager || isKeyGestureTriggered;
 
         if (!mPowerKeyHandled) {
-            mResolvedLongPressOnPowerBehavior = getResolvedLongPressOnPowerBehavior();
+            mResolvedLongPressOnPowerBehavior = getLongPressOnPowerBehaviorForSource();
             if (!interactive) {
                 if ((event.getFlags() & KeyEvent.FLAG_LONG_PRESS) != 0) {
                     wakeUpFromWakeKey(event);
@@ -1329,7 +1341,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         } else if (count > 3 && count <= getMaxMultiPressPowerCount()) {
             Slog.d(TAG, "No behavior defined for power press count " + count);
         } else if (count == 1 && shouldHandleShortPressPowerAction(interactive, eventTime)) {
-            switch (mShortPressOnPowerBehavior) {
+            switch (getShortPressOnPowerBehaviorForSource()) {
                 case SHORT_PRESS_POWER_NOTHING:
                     break;
                 case SHORT_PRESS_POWER_GO_TO_SLEEP:
@@ -1476,6 +1488,67 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             return false;
         }
         return true;
+    }
+
+    /*
+     * LineageOS for PCs (#381): shutting down and the power menu, as a short or long press, are
+     * for the PC's own power button. The ACPI button, the i8042 keyboard and the other platform
+     * buttons are on internal buses, while a USB or Bluetooth device is external (EventHub). A
+     * power key on an external device, a keyboard's or the one some mouse receivers send by
+     * themselves, sleeps the PC instead.
+     */
+    private int getShortPressOnPowerBehaviorForSource() {
+        if (mPowerKeyFromExternalDevice
+                && (mShortPressOnPowerBehavior == SHORT_PRESS_POWER_SHUT_DOWN
+                        || mShortPressOnPowerBehavior == SHORT_PRESS_POWER_GLOBAL_ACTIONS)) {
+            return SHORT_PRESS_POWER_GO_TO_SLEEP;
+        }
+        return mShortPressOnPowerBehavior;
+    }
+
+    private int getLongPressOnPowerBehaviorForSource() {
+        final int behavior = getResolvedLongPressOnPowerBehavior();
+        if (mPowerKeyFromExternalDevice
+                && (behavior == LONG_PRESS_POWER_GLOBAL_ACTIONS
+                        || behavior == LONG_PRESS_POWER_SHUT_OFF
+                        || behavior == LONG_PRESS_POWER_SHUT_OFF_NO_CONFIRM)) {
+            return LONG_PRESS_POWER_GO_TO_SLEEP;
+        }
+        return behavior;
+    }
+
+    private static boolean isFromExternalDevice(KeyEvent event) {
+        final InputDevice device = event.getDevice();
+        return device != null && device.isExternal();
+    }
+
+    /**
+     * LineageOS for PCs (#381): drops the bounces of a power key press. A DOWN that comes less
+     * than {@link #POWER_KEY_DEBOUNCE_MS} after the previous UP of the same device, and its UP,
+     * are not a new press: a "2.4G Mouse" receiver (1EA7:0066) sent three press and release
+     * pairs within 1 ms, which made a double tap (camera) and multi presses out of nothing.
+     * The ACPI button sends its press and release back to back, but a single press is still
+     * one DOWN and one UP, so it is never dropped.
+     *
+     * @return true if the event is a bounce and must be dropped.
+     */
+    private boolean isPowerKeyBounce(KeyEvent event) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN) {
+            final boolean bounce = mPowerKeyBounceDown;
+            mPowerKeyBounceDown = false;
+            mLastPowerKeyUpDeviceId = event.getDeviceId();
+            mLastPowerKeyUpTime = event.getEventTime();
+            return bounce;
+        }
+        mPowerKeyBounceDown = event.getRepeatCount() == 0
+                && event.getDeviceId() == mLastPowerKeyUpDeviceId
+                && event.getEventTime() - mLastPowerKeyUpTime < POWER_KEY_DEBOUNCE_MS;
+        if (mPowerKeyBounceDown) {
+            Slog.i(TAG, "Ignoring a power key bounce from input device " + event.getDeviceId()
+                    + ", " + (event.getEventTime() - mLastPowerKeyUpTime)
+                    + " ms after its release");
+        }
+        return mPowerKeyBounceDown;
     }
 
     /**
@@ -1748,6 +1821,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 break;
             case VERY_LONG_PRESS_POWER_GLOBAL_ACTIONS:
                 mPowerKeyHandled = true;
+                if (mPowerKeyFromExternalDevice) {
+                    // An external device's power key never opens the power menu (#381).
+                    sleepDefaultDisplayFromPowerButton(SystemClock.uptimeMillis(), 0);
+                    break;
+                }
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS_POWER_BUTTON,
                         "Power - Very Long Press - Show Global Actions");
                 showGlobalActions();
@@ -5203,6 +5281,17 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                     event.getDeviceId(), event.getScanCode(),
                     event.getFlags(), event.getSource(), event.getDisplayId(), null);
             return interceptKeyBeforeQueueing(event, policyFlags);
+        }
+
+        // LineageOS for PCs (#381): drop power key bounces before any gesture sees them, and
+        // remember where the press came from before a gesture handler can act on it.
+        if (keyCode == KEYCODE_POWER) {
+            if (isPowerKeyBounce(event)) {
+                return 0;
+            }
+            if (down) {
+                mPowerKeyFromExternalDevice = isFromExternalDevice(event);
+            }
         }
 
         // This could prevent some wrong state in multi-displays environment,

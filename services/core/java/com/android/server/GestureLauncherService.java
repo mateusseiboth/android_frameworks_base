@@ -89,6 +89,13 @@ public class GestureLauncherService extends SystemService {
     @VisibleForTesting static final long POWER_SHORT_TAP_SEQUENCE_MAX_INTERVAL_MS = 500;
 
     /**
+     * LineageOS for PCs (#381): two power key presses closer than this, from press to press, are
+     * not two taps: nobody presses, releases and presses again in 30 ms. Some USB receivers send
+     * KEY_POWER in bursts under 1 ms apart, which opened the camera as a double tap.
+     */
+    private static final long POWER_TAP_MIN_INTERVAL_MS = 30;
+
+    /**
      * Number of taps required to launch emergency gesture ui.
      */
     private static final int EMERGENCY_GESTURE_POWER_TAP_COUNT_THRESHOLD = 5;
@@ -673,6 +680,14 @@ public class GestureLauncherService extends SystemService {
         long powerTapInterval;
         synchronized (this) {
             powerTapInterval = event.getEventTime() - mLastPowerDown;
+            if (powerTapInterval < POWER_TAP_MIN_INTERVAL_MS) {
+                // Too fast for a finger (#381): not a new tap, and it does not count for the
+                // camera, wallet or emergency gestures.
+                Slog.i(TAG, "Ignoring a power key press " + powerTapInterval
+                        + " ms after the previous one");
+                outLaunched.value = false;
+                return false;
+            }
             mLastPowerDown = event.getEventTime();
             if (powerTapInterval >= POWER_SHORT_TAP_SEQUENCE_MAX_INTERVAL_MS) {
                 // Tap too slow, reset consecutive tap counts.
