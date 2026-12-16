@@ -64,6 +64,11 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     // at once.
     private static final String SETTING_TOUCHPAD_OFF = "pc_touchpad_off";
 
+    // Raised when the stored choice can no longer be trusted. 1: before #357 the embedded
+    // controller's KEY_TOUCHPAD_OFF on a fold was stored as the user's choice.
+    private static final String SETTING_TOUCHPAD_OFF_VERSION = "pc_touchpad_off_version";
+    private static final int TOUCHPAD_OFF_VERSION = 1;
+
     // Modifiers that make the key a shortcut (Copilot: Meta+Shift+F23).
     private static final int SHORTCUT_MODIFIERS = KeyEvent.META_META_MASK | KeyEvent.META_SHIFT_MASK
             | KeyEvent.META_CTRL_MASK | KeyEvent.META_ALT_MASK;
@@ -93,6 +98,7 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
         mInputManager = Objects.requireNonNull(mContext.getSystemService(InputManager.class));
         mInputManager.registerInputDeviceListener(this, mHandler);
         final ContentResolver resolver = mContext.getContentResolver();
+        dropUntrustedChoice(resolver);
         resolver.registerContentObserver(Settings.Global.getUriFor(SETTING_TOUCHPAD_OFF), false,
                 new ContentObserver(mHandler) {
                     @Override
@@ -112,6 +118,17 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
         mTabletMode = InputSettings.isPcTabletModeEnabled(mContext);
         mSystemReady = true;
         update();
+    }
+
+    /** A choice stored by an older version may not be the user's: the touchpad starts on, once. */
+    private static void dropUntrustedChoice(@NonNull ContentResolver resolver) {
+        if (Settings.Global.getInt(resolver, SETTING_TOUCHPAD_OFF_VERSION, 0)
+                >= TOUCHPAD_OFF_VERSION) {
+            return;
+        }
+        Slog.i(TAG, "Dropping the touchpad choice stored before version " + TOUCHPAD_OFF_VERSION);
+        Settings.Global.putInt(resolver, SETTING_TOUCHPAD_OFF, 0);
+        Settings.Global.putInt(resolver, SETTING_TOUCHPAD_OFF_VERSION, TOUCHPAD_OFF_VERSION);
     }
 
     /**
