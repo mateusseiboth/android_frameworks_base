@@ -17,11 +17,14 @@
 package com.android.server.input;
 
 import android.annotation.NonNull;
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.hardware.input.InputManager;
 import android.hardware.input.InputSettings;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.IndentingPrintWriter;
 import android.util.Slog;
@@ -37,18 +40,28 @@ import java.util.Objects;
  * <p>Generic.kl turns the kernel's KEY_TOUCHPAD_TOGGLE, KEY_TOUCHPAD_ON and KEY_TOUCHPAD_OFF (asus-nb-wmi,
  * ideapad-laptop, hp-wmi and others send them) into F21, F22 and F23, and some firmware sends a plain
  * F21 from the i8042 keyboard. The keys count only when they come from a built-in device, and they never
- * reach apps. The touchpad is disabled the way tablet mode disables it, and stays off after a restart.
+ * reach apps. The touchpad is disabled the way tablet mode disables it.
+ *
+ * <p>Only the toggle (F21) is the user's choice, and only it is kept across restarts. ON and OFF
+ * (F22, F23) report the state the embedded controller holds right now: ideapad-laptop sends OFF
+ * when a convertible folds into tablet mode and ON when it unfolds, racing the tablet mode switch.
+ * They apply until the next toggle, the next change of the setting, the next change of tablet mode
+ * or the next restart, and are never stored: an OFF kept across restarts left a Lenovo Flex 5
+ * without its touchpad at every boot and without a key to bring it back (#357). In tablet mode the
+ * touchpad is left to {@link PcTabletModeController}; leaving tablet mode brings back the user's
+ * choice.
  *
  * <p>A key held with Meta, Shift, Ctrl or Alt is a shortcut, not the touchpad key: the Copilot key of
- * the built-in keyboard sends Meta+Shift+F23, which must reach the assistant gesture. The touchpad keys
- * come alone (the WMI hotkey devices have no modifiers of their own); Fn is not checked, since a
+ * the built-in keyboard sends Meta+Shift+F23, which must reach the assistant gesture (#345). The touchpad
+ * keys come alone (the WMI hotkey devices have no modifiers of their own); Fn is not checked, since a
  * keyboard that reports it holds it for the touchpad key.
  */
 final class PcTouchpadToggleController implements InputManager.InputDeviceListener {
 
     private static final String TAG = "PcTouchpadToggleController";
 
-    // 1 while the key turned the built-in touchpad off.
+    // 1 while the user turned the built-in touchpad off with the toggle. A `settings put` applies
+    // at once.
     private static final String SETTING_TOUCHPAD_OFF = "pc_touchpad_off";
 
     // Modifiers that make the key a shortcut (Copilot: Meta+Shift+F23).
@@ -64,6 +77,9 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
 
     private InputManager mInputManager;
     private boolean mSystemReady;
+    // The last KEY_TOUCHPAD_OFF / KEY_TOUCHPAD_ON of the embedded controller: true after an OFF.
+    private boolean mEcOff;
+    private boolean mTabletMode;
 
     PcTouchpadToggleController(@NonNull Context context, @NonNull Looper looper,
             @NonNull NativeInputManagerService nativeService) {
@@ -76,6 +92,24 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     void systemRunning() {
         mInputManager = Objects.requireNonNull(mContext.getSystemService(InputManager.class));
         mInputManager.registerInputDeviceListener(this, mHandler);
+        final ContentResolver resolver = mContext.getContentResolver();
+        resolver.registerContentObserver(Settings.Global.getUriFor(SETTING_TOUCHPAD_OFF), false,
+                new ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        // A new choice replaces whatever the embedded controller reported.
+                        mEcOff = false;
+                        update();
+                    }
+                }, UserHandle.USER_ALL);
+        resolver.registerContentObserver(Settings.Global.getUriFor(InputSettings.PC_TABLET_MODE),
+                false, new ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        update();
+                    }
+                }, UserHandle.USER_ALL);
+        mTabletMode = InputSettings.isPcTabletModeEnabled(mContext);
         mSystemReady = true;
         update();
     }
@@ -104,14 +138,53 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     }
 
     private void onTouchpadKey(int keyCode) {
-        if (!mSystemReady || InputSettings.isPcTabletModeEnabled(mContext)) {
+        if (!mSystemReady) {
             return;
         }
-        final boolean off = keyCode == KeyEvent.KEYCODE_F21 ? !isOff()
-                : keyCode == KeyEvent.KEYCODE_F23;
+        followTabletMode();
+        if (keyCode == KeyEvent.KEYCODE_F21) {
+            onToggleKey();
+            return;
+        }
+        onEcState(keyCode == KeyEvent.KEYCODE_F23);
+    }
+
+    /** The user's touchpad key: the only key that changes the choice kept across restarts. */
+    private void onToggleKey() {
+        // Tablet mode has the touchpad off already, and leaving it brings back the user's choice.
+        if (mTabletMode) {
+            return;
+        }
+        final boolean off = !isEffectivelyOff();
         Slog.i(TAG, "Built-in touchpad " + (off ? "off" : "on"));
+        mEcOff = false;
         Settings.Global.putInt(mContext.getContentResolver(), SETTING_TOUCHPAD_OFF, off ? 1 : 0);
         update();
+    }
+
+    /**
+     * KEY_TOUCHPAD_OFF / KEY_TOUCHPAD_ON: the embedded controller's state right now. Applied, never
+     * stored, and taken in tablet mode too: an ON dropped while the fold was still on record would
+     * leave the OFF of the fold in force.
+     */
+    private void onEcState(boolean off) {
+        Slog.i(TAG, "Embedded controller reports the touchpad " + (off ? "off" : "on"));
+        mEcOff = off;
+        update();
+    }
+
+    /** Entering or leaving tablet mode drops the embedded controller's report. */
+    private void followTabletMode() {
+        final boolean tabletMode = InputSettings.isPcTabletModeEnabled(mContext);
+        if (tabletMode == mTabletMode) {
+            return;
+        }
+        mTabletMode = tabletMode;
+        mEcOff = false;
+    }
+
+    private boolean isEffectivelyOff() {
+        return !mTabletMode && (isOff() || mEcOff);
     }
 
     private boolean isOff() {
@@ -137,7 +210,8 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
         if (!mSystemReady) {
             return;
         }
-        final boolean off = isOff() && !InputSettings.isPcTabletModeEnabled(mContext);
+        followTabletMode();
+        final boolean off = isEffectivelyOff();
         for (int deviceId : mInputManager.getInputDeviceIds()) {
             final InputDevice device = mInputManager.getInputDevice(deviceId);
             if (device != null) {
@@ -169,6 +243,7 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     }
 
     void dump(IndentingPrintWriter ipw) {
-        ipw.println(TAG + ": off=" + isOff() + " disabledDeviceIds=" + mDisabledIds);
+        ipw.println(TAG + ": off=" + isOff() + " ecOff=" + mEcOff + " tabletMode=" + mTabletMode
+                + " disabledDeviceIds=" + mDisabledIds);
     }
 }
