@@ -156,6 +156,8 @@ public final class KeyGestureEvent {
     // PC: switch to the previous keyboard language, the user's own keys for it (#376). Sent to
     // handlers as KEY_GESTURE_TYPE_LANGUAGE_SWITCH with Shift, the way Ctrl+Shift+Space is.
     public static final int KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS = 1003;
+    // PC: keep the focused desktop window above the other windows of its desk, or stop it.
+    public static final int KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW = 1004;
 
     public static final int FLAG_CANCELLED = 1 << 0;
     public static final int FLAG_LONG_PRESS = 1 << 1;
@@ -265,6 +267,7 @@ public final class KeyGestureEvent {
             KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY,
             KEY_GESTURE_TYPE_PC_DISABLED,
             KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS,
+            KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface KeyGestureType {
@@ -897,6 +900,8 @@ public final class KeyGestureEvent {
                 return "KEY_GESTURE_TYPE_PC_DISABLED";
             case KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS:
                 return "KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS";
+            case KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW:
+                return "KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW";
             default:
                 return Integer.toHexString(value);
         }

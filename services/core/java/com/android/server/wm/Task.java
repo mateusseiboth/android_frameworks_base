@@ -27,6 +27,7 @@ import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED;
+import static android.app.WindowConfiguration.WINDOW_CONFIG_ALWAYS_ON_TOP;
 import static android.app.WindowConfiguration.activityTypeToString;
 import static android.app.WindowConfiguration.windowingModeToString;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT;
@@ -375,6 +376,14 @@ class Task extends TaskFragment {
     /** Only used for persistable tasks, otherwise 0. The last time this task was moved. Used for
      *  determining the order when restoring. */
     long mLastTimeMoved;
+
+    /**
+     * PC: the child task last moved to the top of this task, when an always-on-top sibling (a
+     * desktop window kept on top of its desk) keeps it below. Like
+     * {@link TaskDisplayArea#mPreferredTopFocusableRootTask}, it keeps the top resumed activity,
+     * and so the focus, while the always-on-top sibling stays above it.
+     */
+    private Task mPreferredTopFocusableChild;
 
     /**
      * If it is set, the processes belong to the task will be killed when one of its activity
@@ -1394,6 +1403,13 @@ class Task extends TaskFragment {
     @Nullable
     ActivityRecord getTopResumedActivity() {
         if (!isLeafTask()) {
+            final Task preferredChild = getPreferredTopFocusableChild();
+            if (preferredChild != null) {
+                final ActivityRecord resumedActivity = preferredChild.getTopResumedActivity();
+                if (resumedActivity != null) {
+                    return resumedActivity;
+                }
+            }
             for (int i = mChildren.size() - 1; i >= 0; --i) {
                 ActivityRecord resumedActivity = mChildren.get(i).asTask().getTopResumedActivity();
                 if (resumedActivity != null) {
@@ -1640,8 +1656,12 @@ class Task extends TaskFragment {
         if (isVisibilityBarrier()) {
             throw new IllegalStateException("Visibility barrier should be empty.");
         }
+        final boolean toTop = index >= mChildren.size();
         index = getAdjustedChildPosition(child, index);
         super.addChild(child, index);
+        if (child.asTask() != null) {
+            updatePreferredTopFocusableChild(child.asTask(), toTop);
+        }
 
         ProtoLog.v(WM_DEBUG_ADD_REMOVE, "addChild: %s at top.", this);
 
@@ -1732,6 +1752,9 @@ class Task extends TaskFragment {
 
         if (DEBUG_TASK_MOVEMENT) {
             Slog.d(TAG_WM, "removeChild: child=" + r + " reason=" + reason);
+        }
+        if (mPreferredTopFocusableChild == r) {
+            mPreferredTopFocusableChild = null;
         }
         super.removeChild(r, false /* removeSelfIfPossible */);
 
@@ -2924,6 +2947,37 @@ class Task extends TaskFragment {
         return maxPosition;
     }
 
+    /** PC: see {@link #mPreferredTopFocusableChild}. */
+    private void updatePreferredTopFocusableChild(Task child, boolean toTop) {
+        if (toTop && child.isTopActivityFocusable()) {
+            mPreferredTopFocusableChild = child;
+        } else if (mPreferredTopFocusableChild == child) {
+            mPreferredTopFocusableChild = null;
+        }
+    }
+
+    /**
+     * PC: returns {@link #mPreferredTopFocusableChild} while only always-on-top siblings are above
+     * it, so it never wins over a task added or moved above it later.
+     */
+    @Nullable
+    private Task getPreferredTopFocusableChild() {
+        final Task preferred = mPreferredTopFocusableChild;
+        if (preferred == null || preferred.getParent() != this) {
+            return null;
+        }
+        for (int i = mChildren.size() - 1; i >= 0; --i) {
+            final WindowContainer child = mChildren.get(i);
+            if (child == preferred) {
+                return preferred;
+            }
+            if (!child.isAlwaysOnTop()) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     private int getAdjustedChildPosition(WindowContainer wc, int suggestedPosition) {
         final boolean canShowChild = wc.showToCurrentUser();
 
@@ -2965,6 +3019,10 @@ class Task extends TaskFragment {
     void positionChildAt(int position, WindowContainer child, boolean includingParents) {
         final boolean toTop = position >= (mChildren.size() - 1);
         position = getAdjustedChildPosition(child, position);
+        // Before super: moving the parents to the top updates the top resumed activity.
+        if (child.asTask() != null) {
+            updatePreferredTopFocusableChild(child.asTask(), toTop);
+        }
         super.positionChildAt(position, child, includingParents);
 
         // Log positioning.
@@ -4463,8 +4521,11 @@ class Task extends TaskFragment {
         /**
          * Avoid reparenting SurfaceControl of the organized tasks that are always on top, since
          * the surfaces should be controlled by the organizer itself, like bubbles.
+         * PC: a desktop window kept on top of its desk is a plain child task: its surface follows
+         * it to the desk's minimization root, another desk or another display.
          */
-        if (isOrganized() && isAlwaysOnTop()) {
+        if (isOrganized() && isAlwaysOnTop()
+                && !(inFreeformWindowingMode() && !isRootTask())) {
             return;
         }
         super.reparentSurfaceControl(t, newParent);
@@ -6389,6 +6450,12 @@ class Task extends TaskFragment {
         // task is force hidden, so super.isAlwaysOnTop() is used here to see whether the
         // alwaysOnTop attributes should be updated.
         if (super.isAlwaysOnTop() == alwaysOnTop) {
+            // PC: a desktop window kept on top that goes full screen still holds the request,
+            // which the windowing mode ignores. Drop it too, or the window comes back on top when
+            // it is a desktop window again.
+            if (!alwaysOnTop && isAlwaysOnTopRequested()) {
+                super.setAlwaysOnTop(false);
+            }
             return;
         }
         super.setAlwaysOnTop(alwaysOnTop);
@@ -6401,6 +6468,14 @@ class Task extends TaskFragment {
         if (!isForceHidden()) {
             getParent().positionChildAt(POSITION_TOP, this, false /* includingParents */);
         }
+    }
+
+    /** PC: whether always-on-top is requested, even if the windowing mode ignores it. */
+    private boolean isAlwaysOnTopRequested() {
+        final WindowConfiguration alwaysOnTop = new WindowConfiguration();
+        alwaysOnTop.setAlwaysOnTop(true);
+        return (getRequestedOverrideConfiguration().windowConfiguration.diff(alwaysOnTop,
+                false /* compareUndefined */) & WINDOW_CONFIG_ALWAYS_ON_TOP) == 0;
     }
 
     void dismissPip() {

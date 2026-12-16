@@ -2372,6 +2372,13 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
         }
 
         @Override
+        public void onToggleAlwaysOnTop(@NonNull RunningTaskInfo taskInfo) {
+            WdLog.logD(TAG, "Using DefaultWindowDecorationActions to toggle always on top for "
+                    + "task=%d", taskInfo.taskId);
+            mDesktopTasksController.toggleAlwaysOnTop(taskInfo);
+        }
+
+        @Override
         public void onOpenHandleMenu(int taskId) {
             WdLog.logD(TAG, "Using DefaultWindowDecorationActions to open handle menu for task=%d",
                     taskId);

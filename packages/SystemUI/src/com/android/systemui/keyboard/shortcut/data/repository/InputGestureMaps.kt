@@ -47,6 +47,7 @@ import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_SPLIT_SCREEN_NAVI
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_SPLIT_SCREEN_NAVIGATION_RIGHT
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TAKE_PARTIAL_SCREENSHOT
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TAKE_SCREENSHOT
+import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_BOUNCE_KEYS
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_MAGNIFICATION
@@ -99,6 +100,7 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             KEY_GESTURE_TYPE_SNAP_RIGHT_FREEFORM_WINDOW to MultiTasking,
             KEY_GESTURE_TYPE_MINIMIZE_FREEFORM_WINDOW to MultiTasking,
             KEY_GESTURE_TYPE_TOGGLE_MAXIMIZE_FREEFORM_WINDOW to MultiTasking,
+            KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW to MultiTasking,
             KEY_GESTURE_TYPE_MOVE_TO_NEXT_DISPLAY to MultiTasking,
             KEY_GESTURE_TYPE_DESKTOP_MODE to MultiTasking,
             KEY_GESTURE_TYPE_QUIT_FOCUSED_DESKTOP_TASK to MultiTasking,
@@ -168,6 +170,8 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             KEY_GESTURE_TYPE_MINIMIZE_FREEFORM_WINDOW to
                 R.string.shortcutHelper_category_split_screen,
             KEY_GESTURE_TYPE_TOGGLE_MAXIMIZE_FREEFORM_WINDOW to
+                R.string.shortcutHelper_category_split_screen,
+            KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW to
                 R.string.shortcutHelper_category_split_screen,
             KEY_GESTURE_TYPE_MOVE_TO_NEXT_DISPLAY to R.string.shortcutHelper_category_split_screen,
             KEY_GESTURE_TYPE_DESKTOP_MODE to R.string.shortcutHelper_category_split_screen,
@@ -241,6 +245,8 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
                 R.string.system_desktop_mode_minimize_window,
             KEY_GESTURE_TYPE_TOGGLE_MAXIMIZE_FREEFORM_WINDOW to
                 R.string.system_desktop_mode_toggle_maximize_window,
+            KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW to
+                R.string.system_desktop_mode_toggle_always_on_top_window,
             KEY_GESTURE_TYPE_MOVE_TO_NEXT_DISPLAY to
                 R.string.system_multitasking_move_to_next_display,
             KEY_GESTURE_TYPE_DESKTOP_MODE to R.string.system_multitasking_desktop_view,

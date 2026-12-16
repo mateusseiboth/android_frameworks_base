@@ -28,10 +28,12 @@ import android.view.KeyEvent.KEYCODE_F4
 import android.view.KeyEvent.KEYCODE_LEFT_BRACKET
 import android.view.KeyEvent.KEYCODE_MINUS
 import android.view.KeyEvent.KEYCODE_RIGHT_BRACKET
+import android.view.KeyEvent.KEYCODE_T
 import android.view.KeyEvent.KEYCODE_W
 import android.view.KeyEvent.META_ALT_ON
 import android.view.KeyEvent.META_CTRL_ON
 import android.view.KeyEvent.META_META_ON
+import android.view.KeyEvent.META_SHIFT_ON
 import android.view.KeyboardShortcutGroup
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
@@ -123,6 +125,15 @@ constructor(
             add(
                 shortcutInfo(resources.getString(R.string.system_desktop_mode_minimize_window)) {
                     command(META_META_ON, KEYCODE_MINUS)
+                }
+            )
+            // PC: keep a freeform window on top of its desk, or stop it
+            //  - Meta + Shift + T
+            add(
+                shortcutInfo(
+                    resources.getString(R.string.system_desktop_mode_toggle_always_on_top_window)
+                ) {
+                    command(META_META_ON or META_SHIFT_ON, KEYCODE_T)
                 }
             )
             // Close focused task:

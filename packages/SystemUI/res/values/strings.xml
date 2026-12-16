@@ -2936,6 +2936,8 @@
     <string name="system_desktop_mode_toggle_maximize_window">Maximize window</string>
     <!-- User visible title for the keyboard shortcut that minimizes a task in desktop mode [CHAR LIMIT=70] -->
     <string name="system_desktop_mode_minimize_window">Minimize window</string>
+    <!-- PC: keyboard shortcut that keeps the window above the other windows of its desk, or stops it [CHAR LIMIT=70] -->
+    <string name="system_desktop_mode_toggle_always_on_top_window">Keep window always on top</string>
     <!-- User visible title for the keyboard shortcut that closes a focused task
          [CHAR LIMIT=70 BACKUP_MESSAGE_ID=1506354809787837043] -->
     <string name="system_desktop_mode_close_window">Close current window</string>

@@ -196,6 +196,7 @@ import com.android.wm.shell.windowdecor.DragPositioningCallbackUtility
 import com.android.wm.shell.windowdecor.MoveToDesktopAnimator
 import com.android.wm.shell.windowdecor.OnTaskRepositionAnimationListener
 import com.android.wm.shell.windowdecor.OnTaskResizeAnimationListener
+import com.android.wm.shell.windowdecor.extension.isAlwaysOnTop
 import com.android.wm.shell.windowdecor.extension.isFullscreen
 import com.android.wm.shell.windowdecor.extension.isMultiWindow
 import com.android.wm.shell.windowdecor.extension.requestingImmersive
@@ -3240,6 +3241,7 @@ class DesktopTasksController(
 
         desktopScrimController.handleToggleTaskSize(willMaximize, taskInfo, shouldRestoreToSnap)
         val wct = WindowContainerTransaction().setBounds(taskInfo.token, destinationBounds)
+        if (!isMaximized) wct.dropAlwaysOnTop(taskInfo)
         interaction.uiEvent?.let { uiEvent -> desktopModeUiEventLogger.log(taskInfo, uiEvent) }
         desktopModeEventLogger.logTaskResizingEnded(
             interaction.resizeTrigger,
@@ -3255,6 +3257,20 @@ class DesktopTasksController(
             interaction.animationStartBounds,
             isUserResize = true,
         )
+    }
+
+    /**
+     * PC: keeps the window above the other windows of its desk, or stops it (window menu,
+     * Win+Shift+T). WM core orders the desk's child tasks by their always-on-top flag and gives
+     * the focus to the window last brought to the front. Maximizing the window or taking it to
+     * full screen turns it off ([dropAlwaysOnTop]).
+     */
+    fun toggleAlwaysOnTop(taskInfo: RunningTaskInfo) {
+        if (!taskInfo.isFreeform) return
+        val alwaysOnTop = !taskInfo.isAlwaysOnTop
+        logV("toggleAlwaysOnTop taskId=%d alwaysOnTop=%b", taskInfo.taskId, alwaysOnTop)
+        val wct = WindowContainerTransaction().setAlwaysOnTop(taskInfo.token, alwaysOnTop)
+        transitions.startTransition(TRANSIT_CHANGE, wct, /* handler= */ null)
     }
 
     private fun dragToMaximizeDesktopTask(
@@ -5292,6 +5308,7 @@ class DesktopTasksController(
         if (!Flags.refactorCaptionSandboxingToCore()) {
             wct.setAppBounds(taskInfo.token, null)
         }
+        wct.dropAlwaysOnTop(taskInfo)
 
         if (desktopConfig.useDesktopOverrideDensity) {
             wct.setDensityDpi(taskInfo.token, getDefaultDensityDpi())

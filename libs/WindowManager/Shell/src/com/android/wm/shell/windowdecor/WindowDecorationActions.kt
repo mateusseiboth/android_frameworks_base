@@ -111,6 +111,9 @@ interface WindowDecorationActions {
     /** Creates new instance of task. */
     fun onNewWindow(taskId: Int)
 
+    /** PC: keeps the window above the other windows of its desk, or stops it. */
+    fun onToggleAlwaysOnTop(taskInfo: RunningTaskInfo)
+
     /** Opens the handle menu. */
     fun onOpenHandleMenu(taskId: Int)
 

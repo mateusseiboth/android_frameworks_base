@@ -45,6 +45,13 @@ val TaskInfo.isFullscreen: Boolean
 val TaskInfo.isPinned: Boolean
     get() = windowingMode == WINDOWING_MODE_PINNED
 
+/**
+ * PC: whether the desktop window is kept on top of the other windows of its desk (window menu,
+ * Win+Shift+T). WM core orders the desk's child tasks by this flag.
+ */
+val TaskInfo.isAlwaysOnTop: Boolean
+    get() = configuration.windowConfiguration.isAlwaysOnTop
+
 /** Whether the task is in multi-window windowing mode. */
 val TaskInfo.isMultiWindow: Boolean
     get() = windowingMode == WINDOWING_MODE_MULTI_WINDOW

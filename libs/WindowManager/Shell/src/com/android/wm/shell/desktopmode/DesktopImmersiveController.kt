@@ -119,7 +119,11 @@ class DesktopImmersiveController(
             )
             return
         }
-        val wct = WindowContainerTransaction().apply { setBounds(taskInfo.token, Rect()) }
+        val wct =
+            WindowContainerTransaction().apply {
+                setBounds(taskInfo.token, Rect())
+                dropAlwaysOnTop(taskInfo)
+            }
         logV("Moving task %d into immersive mode", taskInfo.taskId)
         val transition = transitions.startTransition(TRANSIT_CHANGE, wct, /* handler= */ this)
         addPendingImmersiveTransition(

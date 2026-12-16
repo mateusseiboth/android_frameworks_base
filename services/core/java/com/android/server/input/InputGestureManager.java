@@ -325,6 +325,14 @@ final class InputGestureManager {
                         KeyGestureEvent.KEY_GESTURE_TYPE_MINIMIZE_FREEFORM_WINDOW,
                         /* allowCaptureByFocusedWindow = */false
                 ));
+        // PC: Meta+Shift+T keeps the focused desktop window on top of its desk, or stops it.
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_T,
+                        KeyEvent.META_META_ON | KeyEvent.META_SHIFT_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW,
+                        /* allowCaptureByFocusedWindow = */false
+                ));
         systemShortcuts.add(
                 createKeyGesture(
                         KeyEvent.KEYCODE_3,

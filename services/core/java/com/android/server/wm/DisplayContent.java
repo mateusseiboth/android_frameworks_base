@@ -1015,8 +1015,10 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
                 // window that matches the focused app. If no match is found, the current window
                 // will be focused.
                 mTmpWindow = w;
+                // PC: a desktop window kept on top is a child task of its desk's root task.
                 final boolean isAlwaysOnTop = activity != null && activity.getRootTask() != null
-                        && activity.getRootTask().isAlwaysOnTop();
+                        && (activity.getRootTask().isAlwaysOnTop()
+                                || activity.getTask().isAlwaysOnTop());
                 if (focusedApp != null && isAlwaysOnTop) {
                     // Only always-on-top windows can be skipped to search for the focused app.
                     ProtoLog.v(WM_DEBUG_FOCUS_LIGHT,
