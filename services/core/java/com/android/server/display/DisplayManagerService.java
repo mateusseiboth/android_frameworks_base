@@ -445,6 +445,11 @@ public final class DisplayManagerService extends SystemService {
                     if (stateChanged) {
                         final int size = mDisplayStates.size();
                         for (int i = 0; i < size; i++) {
+                            // A never-blank display gets no state of its own (see
+                            // isNeverBlankLocked), so it must not keep allOff false.
+                            if (i != index && isNeverBlankLocked(mDisplayStates.keyAt(i))) {
+                                continue;
+                            }
                             final int displayState = i == index ? state : mDisplayStates.valueAt(i);
                             if (displayState != Display.STATE_OFF) {
                                 allOff = false;
@@ -476,6 +481,26 @@ public final class DisplayManagerService extends SystemService {
             }
         }
     };
+
+    /**
+     * A never-blank display (a private virtual display in the default display group, such as an
+     * app's 1x1 helper display) follows the displays it depends on. requestPowerState() skips its
+     * DisplayPowerController, which then never asks the blanker for a state, so its entry in
+     * mDisplayStates stays STATE_UNKNOWN for as long as the display exists. Counted as "not off",
+     * that entry kept allOff false after every screen off, and with the auto-suspend mode coupled
+     * to the display (config_powerDecoupleAutoSuspendModeFromDisplay false) the PC never
+     * suspended again until the app released the display (#351).
+     */
+    @GuardedBy("mSyncRoot")
+    private boolean isNeverBlankLocked(int displayId) {
+        final LogicalDisplay display = mLogicalDisplayMapper.getDisplayLocked(displayId);
+        if (display == null) {
+            return false;
+        }
+        final DisplayDevice device = display.getPrimaryDisplayDeviceLocked();
+        return device != null && (device.getDisplayDeviceInfoLocked().flags
+                & DisplayDeviceInfo.FLAG_NEVER_BLANK) != 0;
+    }
 
     /**
      * Used to inform {@link com.android.server.power.PowerManagerService} of changes to display
