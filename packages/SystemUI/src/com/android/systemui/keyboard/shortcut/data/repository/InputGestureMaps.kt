@@ -24,6 +24,8 @@ import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_CHANGE_SPLITSCREE
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_CHANGE_SPLITSCREEN_FOCUS_RIGHT
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_DESKTOP_MODE
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_HOME
+import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LANGUAGE_SWITCH
+import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_APPLICATION
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_ASSISTANT
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR
@@ -58,6 +60,7 @@ import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_STICKY_KEY
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_VOICE_ACCESS
 import com.android.systemui.keyboard.shortcut.shared.model.ShortcutCategoryType.Accessibility
 import com.android.systemui.keyboard.shortcut.shared.model.ShortcutCategoryType.AppCategories
+import com.android.systemui.keyboard.shortcut.shared.model.ShortcutCategoryType.InputMethodEditor
 import com.android.systemui.keyboard.shortcut.shared.model.ShortcutCategoryType.MultiTasking
 import com.android.systemui.keyboard.shortcut.shared.model.ShortcutCategoryType.System
 import com.android.systemui.res.R
@@ -102,6 +105,10 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
 
             // App Category
             KEY_GESTURE_TYPE_LAUNCH_APPLICATION to AppCategories,
+
+            // PC: keyboard language keys the user set in Settings (#376)
+            KEY_GESTURE_TYPE_LANGUAGE_SWITCH to InputMethodEditor,
+            KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS to InputMethodEditor,
 
             // Accessibility Category
             KEY_GESTURE_TYPE_TOGGLE_BOUNCE_KEYS to Accessibility,
@@ -170,6 +177,10 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             // App Category
             KEY_GESTURE_TYPE_LAUNCH_APPLICATION to R.string.keyboard_shortcut_group_applications,
 
+            // PC: keyboard language keys the user set in Settings (#376)
+            KEY_GESTURE_TYPE_LANGUAGE_SWITCH to R.string.shortcut_helper_category_input,
+            KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS to R.string.shortcut_helper_category_input,
+
             // Accessibility Category
             KEY_GESTURE_TYPE_TOGGLE_BOUNCE_KEYS to R.string.shortcutHelper_category_accessibility,
             KEY_GESTURE_TYPE_TOGGLE_MOUSE_KEYS to R.string.shortcutHelper_category_accessibility,
@@ -188,6 +199,10 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
      */
     val gestureToInternalKeyboardShortcutInfoLabelResIdMap =
         mapOf(
+            // PC: keyboard language keys the user set in Settings (#376)
+            KEY_GESTURE_TYPE_LANGUAGE_SWITCH to R.string.input_switch_input_language_next,
+            KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS to
+                R.string.input_switch_input_language_previous,
             // System Category
             KEY_GESTURE_TYPE_HOME to R.string.group_system_access_home_screen,
             KEY_GESTURE_TYPE_RECENT_APPS to R.string.group_system_overview_open_apps,

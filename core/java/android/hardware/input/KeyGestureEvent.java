@@ -150,6 +150,12 @@ public final class KeyGestureEvent {
     // PC: Meta+V opens or closes the clipboard history panel of the desktop status bar. Far from
     // the AOSP range, so a new AOSP type never takes the same value.
     public static final int KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY = 1001;
+    // PC: a custom gesture of this type frees a default shortcut the user turned off or moved
+    // (#376). It is never dispatched; the keys go to the app as if no shortcut used them.
+    public static final int KEY_GESTURE_TYPE_PC_DISABLED = 1002;
+    // PC: switch to the previous keyboard language, the user's own keys for it (#376). Sent to
+    // handlers as KEY_GESTURE_TYPE_LANGUAGE_SWITCH with Shift, the way Ctrl+Shift+Space is.
+    public static final int KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS = 1003;
 
     public static final int FLAG_CANCELLED = 1 << 0;
     public static final int FLAG_LONG_PRESS = 1 << 1;
@@ -257,6 +263,8 @@ public final class KeyGestureEvent {
             KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_PREVIOUS_DESK,
             KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_NEXT_DESK,
             KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY,
+            KEY_GESTURE_TYPE_PC_DISABLED,
+            KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface KeyGestureType {
@@ -885,6 +893,10 @@ public final class KeyGestureEvent {
                 return "KEY_GESTURE_TYPE_MOVE_FOCUSED_TASK_TO_NEXT_DESK";
             case KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY:
                 return "KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY";
+            case KEY_GESTURE_TYPE_PC_DISABLED:
+                return "KEY_GESTURE_TYPE_PC_DISABLED";
+            case KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS:
+                return "KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS";
             default:
                 return Integer.toHexString(value);
         }

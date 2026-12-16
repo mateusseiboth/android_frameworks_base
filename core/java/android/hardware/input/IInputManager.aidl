@@ -383,6 +383,12 @@ interface IInputManager {
 
     AidlInputGestureData[] getAppLaunchBookmarks();
 
+    // PC (#376): the default shortcuts, editable or fixed, for the shortcuts page of Settings.
+    @EnforcePermission("MANAGE_KEY_GESTURES")
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(value = "
+            + "android.Manifest.permission.MANAGE_KEY_GESTURES)")
+    AidlInputGestureData[] getDefaultInputGestures(boolean fixed);
+
     void resetLockedModifierState();
 
     void setMouseScalingEnabled(boolean enabled, int displayId);

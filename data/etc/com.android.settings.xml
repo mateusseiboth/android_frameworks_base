@@ -18,6 +18,8 @@
     <privapp-permissions package="com.android.settings">
         <!-- Settings > Display > Font installs and resets system fonts (FontManager). -->
         <permission name="android.permission.UPDATE_FONTS"/>
+        <!-- Settings > Keyboard shortcuts records Win key combinations (#376). -->
+        <permission name="android.permission.OVERRIDE_SYSTEM_KEY_BEHAVIOR_IN_FOCUSED_WINDOW"/>
         <permission name="android.permission.ACCESS_CHECKIN_PROPERTIES"/>
         <permission name="android.permission.ACCESS_NOTIFICATIONS"/>
         <permission name="android.permission.BACKUP"/>

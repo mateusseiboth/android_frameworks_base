@@ -3618,6 +3618,13 @@ public class InputManagerService extends IInputManager.Stub
         return mKeyGestureController.getAppLaunchBookmarks();
     }
 
+    @EnforcePermission(Manifest.permission.MANAGE_KEY_GESTURES)
+    @Override
+    public AidlInputGestureData[] getDefaultInputGestures(boolean fixed) {
+        super.getDefaultInputGestures_enforcePermission();
+        return mKeyGestureController.getDefaultInputGestures(fixed);
+    }
+
     @Override
     public void resetLockedModifierState() {
         mNative.resetLockedModifierState();

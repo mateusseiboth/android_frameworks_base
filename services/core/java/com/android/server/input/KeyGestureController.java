@@ -57,7 +57,6 @@ import android.hardware.input.IKeyGestureEventListener;
 import android.hardware.input.IKeyGestureHandler;
 import android.hardware.input.InputGestureData;
 import android.hardware.input.InputManager;
-import android.hardware.input.InputSettings;
 import android.hardware.input.KeyGestureEvent;
 import android.os.Handler;
 import android.os.IBinder;
@@ -254,9 +253,6 @@ final class KeyGestureController {
     // Volume Up and Down to mute on Android TV
     boolean mVolUpAndDownMute;
 
-    // PC: Meta+Space, not Ctrl+Space, switches the keyboard language (#376)
-    private volatile boolean mLanguageSwitchOnMeta;
-
     // List of currently registered key gesture event listeners keyed by process pid
     @GuardedBy("mKeyGestureEventListenerRecords")
     private final SparseArray<KeyGestureEventListenerRecord>
@@ -340,8 +336,6 @@ final class KeyGestureController {
         mVolUpAndDownMute = LineageSettings.System.getIntForUser(resolver,
                 LineageSettings.System.VOLUME_UP_AND_DOWN_MUTE, 0,
                 UserHandle.USER_CURRENT) == 1;
-        mLanguageSwitchOnMeta = InputSettings.isLanguageSwitchOnMeta(mContext);
-        mInputGestureManager.setLanguageSwitchOnMeta(mLanguageSwitchOnMeta);
     }
 
     private void initKeyCombinationRules() {
@@ -761,7 +755,7 @@ final class KeyGestureController {
         // Handle system shortcuts that should not be captured by the focused window
         if (firstDown) {
             InputGestureData systemShortcut = mInputGestureManager.getSystemShortcutForKeyEvent(
-                    event);
+                    getCurrentUserId(), event);
             if (systemShortcut != null && !systemShortcut.allowCaptureByFocusedWindow()) {
                 handleKeyGesture(deviceId, new int[]{keyCode}, metaState,
                         systemShortcut.getAction().keyGestureType(),
@@ -1129,7 +1123,7 @@ final class KeyGestureController {
         // Handle system shortcuts: That can be captured by key capture
         if (firstDown) {
             InputGestureData systemShortcut = mInputGestureManager.getSystemShortcutForKeyEvent(
-                    event);
+                    getCurrentUserId(), event);
             if (systemShortcut != null) {
                 handleKeyGesture(deviceId, new int[]{keyCode}, metaState,
                         systemShortcut.getAction().keyGestureType(),
@@ -1146,19 +1140,16 @@ final class KeyGestureController {
         }
 
         // Handle custom shortcuts
-        if (firstDown) {
-            InputGestureData customGesture;
-            synchronized (mUserLock) {
-                customGesture = mInputGestureManager.getCustomGestureForKeyEvent(mCurrentUserId,
-                        event);
-            }
-            if (customGesture != null) {
-                handleKeyGesture(deviceId, new int[]{keyCode}, metaState,
-                        customGesture.getAction().keyGestureType(),
-                        KeyGestureEvent.ACTION_GESTURE_COMPLETE, displayId, focusedToken,
-                        /* flags = */0, customGesture.getAction().appLaunchData());
-                return true;
-            }
+        final InputGestureData customGesture = mInputGestureManager.getCustomGestureForKeyEvent(
+                getCurrentUserId(), event);
+        if (customGesture != null && InputGestureManager.isDisabledDefault(customGesture)) {
+            // PC (#376): the user turned off the default on these keys, the app gets them.
+            return false;
+        }
+        if (firstDown && customGesture != null) {
+            handleCustomKeyGesture(customGesture, deviceId, keyCode, metaState, displayId,
+                    focusedToken);
+            return true;
         }
 
         switch (keyCode) {
@@ -1252,6 +1243,11 @@ final class KeyGestureController {
         if (interceptCapturableShortcuts(focusedToken, event)) {
             return true;
         }
+        // PC (#376): keys the user took or turned off skip the defaults below (Ctrl+Space,
+        // Print Screen).
+        if (mInputGestureManager.getCustomGestureForKeyEvent(getCurrentUserId(), event) != null) {
+            return false;
+        }
 
         final int keyCode = event.getKeyCode();
         final int repeatCount = event.getRepeatCount();
@@ -1263,8 +1259,7 @@ final class KeyGestureController {
 
         switch(keyCode) {
             case KeyEvent.KEYCODE_SPACE:
-                // PC: with Win+Space chosen for the language (#376), Ctrl+Space goes to the app.
-                if (firstDown && !mLanguageSwitchOnMeta) {
+                if (firstDown) {
                     // Handle keyboard layout switching. (CTRL + SPACE)
                     if (KeyEvent.metaStateHasModifiers(metaState & ~KeyEvent.META_SHIFT_MASK,
                             KeyEvent.META_CTRL_ON)) {
@@ -1420,13 +1415,39 @@ final class KeyGestureController {
     }
 
     @MainThread
+    private int getCurrentUserId() {
+        synchronized (mUserLock) {
+            return mCurrentUserId;
+        }
+    }
+
+    /**
+     * Runs a gesture the user set. PC (#376): a language switch goes forward whatever modifiers
+     * the user chose, and the previous-language gesture reaches the handlers as a language switch
+     * with Shift, like Ctrl+Shift+Space.
+     */
+    private void handleCustomKeyGesture(InputGestureData customGesture, int deviceId, int keyCode,
+            int metaState, int displayId, @Nullable IBinder focusedToken) {
+        final int type = customGesture.getAction().keyGestureType();
+        final boolean previousLanguage =
+                type == KeyGestureEvent.KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS;
+        final boolean languageSwitch =
+                previousLanguage || type == KeyGestureEvent.KEY_GESTURE_TYPE_LANGUAGE_SWITCH;
+        final int modifierState = languageSwitch
+                ? (metaState & ~KeyEvent.META_SHIFT_MASK)
+                        | (previousLanguage ? KeyEvent.META_SHIFT_ON : 0)
+                : metaState;
+        handleKeyGesture(deviceId, new int[]{keyCode}, modifierState,
+                languageSwitch ? KeyGestureEvent.KEY_GESTURE_TYPE_LANGUAGE_SWITCH : type,
+                KeyGestureEvent.ACTION_GESTURE_COMPLETE, displayId, focusedToken,
+                /* flags = */0, customGesture.getAction().appLaunchData());
+    }
+
     public void setCurrentUserId(@UserIdInt int userId) {
         synchronized (mUserLock) {
             mCurrentUserId = userId;
         }
         mAccessibilityShortcutController.setCurrentUser(userId);
-        // The settings are per user, Win+Space for the language among them (#376).
-        mHandler.post(this::initBehaviorsFromSettings);
     }
 
 
@@ -1600,6 +1621,31 @@ final class KeyGestureController {
         AidlInputGestureData[] result = new AidlInputGestureData[customGestures.size()];
         for (int i = 0; i < customGestures.size(); i++) {
             result[i] = customGestures.get(i).getAidlData();
+        }
+        return result;
+    }
+
+    /**
+     * PC (#376): the default shortcuts for Settings, editable or fixed. Print Screen is listed
+     * under the screenshot it takes (handleScreenshotKey).
+     */
+    @BinderThread
+    public AidlInputGestureData[] getDefaultInputGestures(boolean fixed) {
+        final InputGestureData.Trigger printScreen =
+                InputGestureData.createKeyTrigger(KeyEvent.KEYCODE_SYSRQ, /* modifierState = */0);
+        final boolean partialScreenshot = enablePartialScreenshotKeyboardShortcut()
+                && hasKeyGestureHandlerRegistered(
+                        KeyGestureEvent.KEY_GESTURE_TYPE_TAKE_PARTIAL_SCREENSHOT);
+        List<InputGestureData> gestures = mInputGestureManager.getDefaultInputGestures(fixed);
+        AidlInputGestureData[] result = new AidlInputGestureData[gestures.size()];
+        for (int i = 0; i < gestures.size(); i++) {
+            InputGestureData gesture = gestures.get(i);
+            result[i] = partialScreenshot && printScreen.equals(gesture.getTrigger())
+                    ? new InputGestureData.Builder().setTrigger(printScreen)
+                            .setKeyGestureType(
+                                    KeyGestureEvent.KEY_GESTURE_TYPE_TAKE_PARTIAL_SCREENSHOT)
+                            .build().getAidlData()
+                    : gesture.getAidlData();
         }
         return result;
     }
@@ -1832,9 +1878,6 @@ final class KeyGestureController {
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(LineageSettings.System.getUriFor(
                     LineageSettings.System.VOLUME_UP_AND_DOWN_MUTE), false, this,
-                    UserHandle.USER_ALL);
-            resolver.registerContentObserver(Settings.Secure.getUriFor(
-                    InputSettings.PC_LANGUAGE_SWITCH_ON_META), false, this,
                     UserHandle.USER_ALL);
         }
 

@@ -1336,34 +1336,4 @@ public class InputSettings {
     public static boolean isCustomizableInputGesturesFeatureFlagEnabled() {
         return enableCustomizableInputGestures();
     }
-
-    /**
-     * PC: Settings.Secure key of the keys that switch the keyboard language (#376). 0, the
-     * default, is Ctrl+Space; 1 is Meta+Space (Win+Space), which then no longer opens the
-     * assistant. Shift added to either goes to the previous language.
-     *
-     * @hide
-     */
-    public static final String PC_LANGUAGE_SWITCH_ON_META = "pc_language_switch_on_meta";
-
-    /**
-     * PC: whether Meta+Space, not Ctrl+Space, switches the keyboard language of the current user.
-     *
-     * @hide
-     */
-    public static boolean isLanguageSwitchOnMeta(@NonNull Context context) {
-        return Settings.Secure.getIntForUser(context.getContentResolver(),
-                PC_LANGUAGE_SWITCH_ON_META, 0, UserHandle.USER_CURRENT) != 0;
-    }
-
-    /**
-     * PC: makes Meta+Space (true) or Ctrl+Space (false) switch the keyboard language of the
-     * current user.
-     *
-     * @hide
-     */
-    public static void setLanguageSwitchOnMeta(@NonNull Context context, boolean onMeta) {
-        Settings.Secure.putIntForUser(context.getContentResolver(),
-                PC_LANGUAGE_SWITCH_ON_META, onMeta ? 1 : 0, UserHandle.USER_CURRENT);
-    }
 }

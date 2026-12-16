@@ -17,10 +17,8 @@
 package com.android.systemui.keyboard.shortcut.data.source
 
 import android.app.role.RoleManager
-import android.content.Context
 import android.content.res.Resources
 import android.hardware.input.InputManager
-import android.hardware.input.InputSettings
 import android.hardware.input.KeyGlyphMap
 import android.view.KeyEvent.KEYCODE_A
 import android.view.KeyEvent.KEYCODE_BACK
@@ -51,7 +49,6 @@ import com.android.hardware.input.Flags.enableNoteTakingKeyboardShortcut
 import com.android.hardware.input.Flags.enablePartialScreenshotKeyboardShortcut
 import com.android.hardware.input.Flags.enableQuickSettingsPanelShortcut
 import com.android.systemui.Flags.shortcutHelperKeyGlyph
-import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.keyboard.shortcut.data.model.shortcutInfo
 import com.android.systemui.keyboard.shortcut.data.repository.ShortcutHelperKeys
@@ -64,7 +61,6 @@ constructor(
     @Main private val resources: Resources,
     private val inputManager: InputManager,
     private val roleManager: RoleManager,
-    @Application private val context: Context,
 ) : KeyboardShortcutGroupsSource {
 
     override suspend fun shortcutGroups(deviceId: Int) =
@@ -266,14 +262,12 @@ constructor(
             }
         )
         // Access Assistant:
-        //  - Meta + Space, unless the PC uses it to switch the keyboard language (#376)
-        if (!InputSettings.isLanguageSwitchOnMeta(context)) {
-            add(
-                shortcutInfo(resources.getString(R.string.group_system_access_google_assistant)) {
-                    command(META_META_ON, KEYCODE_SPACE)
-                }
-            )
-        }
+        //  - Meta + Space
+        add(
+            shortcutInfo(resources.getString(R.string.group_system_access_google_assistant)) {
+                command(META_META_ON, KEYCODE_SPACE)
+            }
+        )
         // PC: Meta + A opens quick settings (above), not contextual search.
         // Pull up Notes app for quick memo:
         //  - Meta + Ctrl + N

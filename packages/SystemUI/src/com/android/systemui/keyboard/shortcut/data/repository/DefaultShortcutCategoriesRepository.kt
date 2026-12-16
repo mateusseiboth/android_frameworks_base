@@ -16,6 +16,7 @@
 
 package com.android.systemui.keyboard.shortcut.data.repository
 
+import android.hardware.input.InputGestureData.KeyTrigger
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
 import com.android.systemui.dagger.SysUISingleton
@@ -53,10 +54,11 @@ constructor(
     @MultitaskingShortcuts multitaskingShortcutsSource: KeyboardShortcutGroupsSource,
     @AppCategoriesShortcuts appCategoriesShortcutsSource: KeyboardShortcutGroupsSource,
     @InputShortcuts inputShortcutsSource: KeyboardShortcutGroupsSource,
-    @CurrentAppShortcuts currentAppShortcutsSource: KeyboardShortcutGroupsSource,
+    @CurrentAppShortcuts private val currentAppShortcutsSource: KeyboardShortcutGroupsSource,
     @AccessibilityShortcuts accessibilityShortcutsSource: KeyboardShortcutGroupsSource,
     inputDeviceRepository: ShortcutHelperInputDeviceRepository,
     shortcutCategoriesUtils: ShortcutCategoriesUtils,
+    private val customInputGesturesRepository: CustomInputGesturesRepository,
 ) : ShortcutCategoriesRepository {
 
     private val sources =
@@ -90,9 +92,13 @@ constructor(
                 if (inputDevice == null) {
                     return@map emptyList()
                 }
+                val keysTakenByUser = keysTakenByUser()
                 val groupsFromAllSources =
                     sources.map {
-                        toInternalKeyboardShortcutGroups(it.source.shortcutGroups(inputDevice.id))
+                        val groups =
+                            toInternalKeyboardShortcutGroups(it.source.shortcutGroups(inputDevice.id))
+                        if (it.source === currentAppShortcutsSource) groups
+                        else groups.withoutKeys(keysTakenByUser)
                     }
                 val supportedKeyCodes =
                     shortcutCategoriesUtils.fetchSupportedKeyCodes(
@@ -113,6 +119,22 @@ constructor(
                 started = SharingStarted.Lazily,
                 initialValue = emptyList(),
             )
+
+    /**
+     * PC (#376): keys the user moved to another action or turned off in Settings no longer show
+     * their default here. Their own shortcut comes from the custom gestures.
+     */
+    private fun keysTakenByUser(): Set<Pair<Int, Int>> =
+        customInputGesturesRepository
+            .retrieveCustomInputGestures()
+            .mapNotNull { it.trigger as? KeyTrigger }
+            .map { it.keycode to it.modifierState }
+            .toSet()
+
+    private fun List<InternalKeyboardShortcutGroup>.withoutKeys(keys: Set<Pair<Int, Int>>) =
+        map { group ->
+            group.copy(items = group.items.filterNot { (it.keycode to it.modifiers) in keys })
+        }
 
     private fun toInternalKeyboardShortcutGroups(
         keyboardShortcutGroups: List<KeyboardShortcutGroup>

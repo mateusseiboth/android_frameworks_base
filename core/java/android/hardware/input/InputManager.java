@@ -1986,6 +1986,28 @@ public final class InputManager {
     }
 
     /**
+     * PC (#376): the default keyboard shortcuts of the system. With {@code fixed}, the ones that
+     * can never change (the Copilot key, Alt+Tab, the Meta key, the accessibility shortcut);
+     * otherwise the ones a custom input gesture may take or turn off
+     * ({@link KeyGestureEvent#KEY_GESTURE_TYPE_PC_DISABLED}).
+     *
+     * @hide
+     */
+    @RequiresPermission(Manifest.permission.MANAGE_KEY_GESTURES)
+    @NonNull
+    public List<InputGestureData> getDefaultInputGestures(boolean fixed) {
+        try {
+            List<InputGestureData> result = new ArrayList<>();
+            for (AidlInputGestureData data : mIm.getDefaultInputGestures(fixed)) {
+                result.add(new InputGestureData(data));
+            }
+            return result;
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
      * Resets locked modifier state (i.e.. Caps Lock, Num Lock, Scroll Lock state)
      *
      * @hide
