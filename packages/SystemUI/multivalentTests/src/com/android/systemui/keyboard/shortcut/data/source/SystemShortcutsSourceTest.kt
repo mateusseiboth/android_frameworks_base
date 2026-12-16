@@ -18,6 +18,7 @@ package com.android.systemui.keyboard.shortcut.data.source
 
 import android.app.role.RoleManager
 import android.app.role.roleManager
+import android.content.applicationContext
 import android.content.res.mainResources
 import android.hardware.input.KeyGlyphMap
 import android.hardware.input.KeyGlyphMap.KeyCombination
@@ -58,7 +59,13 @@ class SystemShortcutsSourceTest : SysuiTestCase() {
 
     private val inputManager = kosmos.fakeInputManager.inputManager
     private val roleManager = kosmos.roleManager
-    private val source = SystemShortcutsSource(kosmos.mainResources, inputManager, roleManager)
+    private val source =
+        SystemShortcutsSource(
+            kosmos.mainResources,
+            inputManager,
+            roleManager,
+            kosmos.applicationContext,
+        )
     private val mockKeyGlyphMap = mock(KeyGlyphMap::class.java)
     private val functionRowKeyCodes = listOf(KEYCODE_HOME, KEYCODE_BACK, KEYCODE_RECENT_APPS)
 
