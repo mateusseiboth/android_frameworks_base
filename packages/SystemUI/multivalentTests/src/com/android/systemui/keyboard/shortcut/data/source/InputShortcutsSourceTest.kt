@@ -16,6 +16,7 @@
 
 package com.android.systemui.keyboard.shortcut.data.source
 
+import android.content.applicationContext
 import android.content.res.mainResources
 import android.hardware.input.KeyGlyphMap
 import android.hardware.input.fakeInputManager
@@ -49,7 +50,13 @@ class InputShortcutsSourceTest : SysuiTestCase() {
 
     private val mockWindowManager = kosmos.mockWindowManager
     private val inputManager = kosmos.fakeInputManager.inputManager
-    private val source = InputShortcutsSource(kosmos.mainResources, mockWindowManager, inputManager)
+    private val source =
+        InputShortcutsSource(
+            kosmos.mainResources,
+            mockWindowManager,
+            inputManager,
+            kosmos.applicationContext,
+        )
 
     private var wmImeShortcutGroups: List<KeyboardShortcutGroup>? = null
 

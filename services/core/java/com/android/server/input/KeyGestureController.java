@@ -57,6 +57,7 @@ import android.hardware.input.IKeyGestureEventListener;
 import android.hardware.input.IKeyGestureHandler;
 import android.hardware.input.InputGestureData;
 import android.hardware.input.InputManager;
+import android.hardware.input.InputSettings;
 import android.hardware.input.KeyGestureEvent;
 import android.os.Handler;
 import android.os.IBinder;
@@ -253,6 +254,9 @@ final class KeyGestureController {
     // Volume Up and Down to mute on Android TV
     boolean mVolUpAndDownMute;
 
+    // PC: Meta+Space, not Ctrl+Space, switches the keyboard language (#376)
+    private volatile boolean mLanguageSwitchOnMeta;
+
     // List of currently registered key gesture event listeners keyed by process pid
     @GuardedBy("mKeyGestureEventListenerRecords")
     private final SparseArray<KeyGestureEventListenerRecord>
@@ -336,6 +340,8 @@ final class KeyGestureController {
         mVolUpAndDownMute = LineageSettings.System.getIntForUser(resolver,
                 LineageSettings.System.VOLUME_UP_AND_DOWN_MUTE, 0,
                 UserHandle.USER_CURRENT) == 1;
+        mLanguageSwitchOnMeta = InputSettings.isLanguageSwitchOnMeta(mContext);
+        mInputGestureManager.setLanguageSwitchOnMeta(mLanguageSwitchOnMeta);
     }
 
     private void initKeyCombinationRules() {
@@ -1257,7 +1263,8 @@ final class KeyGestureController {
 
         switch(keyCode) {
             case KeyEvent.KEYCODE_SPACE:
-                if (firstDown) {
+                // PC: with Win+Space chosen for the language (#376), Ctrl+Space goes to the app.
+                if (firstDown && !mLanguageSwitchOnMeta) {
                     // Handle keyboard layout switching. (CTRL + SPACE)
                     if (KeyEvent.metaStateHasModifiers(metaState & ~KeyEvent.META_SHIFT_MASK,
                             KeyEvent.META_CTRL_ON)) {
@@ -1418,6 +1425,8 @@ final class KeyGestureController {
             mCurrentUserId = userId;
         }
         mAccessibilityShortcutController.setCurrentUser(userId);
+        // The settings are per user, Win+Space for the language among them (#376).
+        mHandler.post(this::initBehaviorsFromSettings);
     }
 
 
@@ -1823,6 +1832,9 @@ final class KeyGestureController {
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(LineageSettings.System.getUriFor(
                     LineageSettings.System.VOLUME_UP_AND_DOWN_MUTE), false, this,
+                    UserHandle.USER_ALL);
+            resolver.registerContentObserver(Settings.Secure.getUriFor(
+                    InputSettings.PC_LANGUAGE_SWITCH_ON_META), false, this,
                     UserHandle.USER_ALL);
         }
 

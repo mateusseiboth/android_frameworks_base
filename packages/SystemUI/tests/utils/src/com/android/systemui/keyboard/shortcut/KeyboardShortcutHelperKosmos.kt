@@ -78,7 +78,12 @@ var Kosmos.shortcutHelperAppCategoriesShortcutsSource: KeyboardShortcutGroupsSou
 
 var Kosmos.shortcutHelperSystemShortcutsSource: KeyboardShortcutGroupsSource by
     Kosmos.Fixture {
-        SystemShortcutsSource(mainResources, fakeInputManager.inputManager, roleManager)
+        SystemShortcutsSource(
+            mainResources,
+            fakeInputManager.inputManager,
+            roleManager,
+            applicationContext,
+        )
     }
 
 var Kosmos.shortcutHelperMultiTaskingShortcutsSource: KeyboardShortcutGroupsSource by
@@ -95,7 +100,12 @@ val Kosmos.shortcutHelperStateRepository by
 
 var Kosmos.shortcutHelperInputShortcutsSource: KeyboardShortcutGroupsSource by
     Kosmos.Fixture {
-        InputShortcutsSource(mainResources, windowManager, fakeInputManager.inputManager)
+        InputShortcutsSource(
+            mainResources,
+            windowManager,
+            fakeInputManager.inputManager,
+            applicationContext,
+        )
     }
 
 var Kosmos.shortcutHelperCurrentAppShortcutsSource: KeyboardShortcutGroupsSource by

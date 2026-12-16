@@ -16,17 +16,21 @@
 
 package com.android.systemui.keyboard.shortcut.data.source
 
+import android.content.Context
 import android.content.res.Resources
 import android.hardware.input.InputManager
+import android.hardware.input.InputSettings
 import android.view.KeyEvent.KEYCODE_EMOJI_PICKER
 import android.view.KeyEvent.KEYCODE_SPACE
 import android.view.KeyEvent.META_CTRL_ON
+import android.view.KeyEvent.META_META_ON
 import android.view.KeyEvent.META_SHIFT_ON
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
 import android.view.WindowManager
 import android.view.WindowManager.KeyboardShortcutsReceiver
 import com.android.systemui.Flags.shortcutHelperKeyGlyph
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.keyboard.shortcut.data.model.shortcutInfo
 import com.android.systemui.res.R
@@ -39,6 +43,7 @@ constructor(
     @Main private val resources: Resources,
     private val windowManager: WindowManager,
     private val inputManager: InputManager,
+    @Application private val context: Context,
 ) : KeyboardShortcutGroupsSource {
     override suspend fun shortcutGroups(deviceId: Int): List<KeyboardShortcutGroup> =
         getInputLanguageShortcutGroup(deviceId) + getImeShortcutGroup(deviceId)
@@ -51,17 +56,21 @@ constructor(
             )
         )
 
-    private fun inputLanguageShortcuts() =
-        listOf(
+    private fun inputLanguageShortcuts(): List<KeyboardShortcutInfo> {
+        // PC: Ctrl, or Meta when the user chose Win+Space in Settings (#376)
+        val modifier =
+            if (InputSettings.isLanguageSwitchOnMeta(context)) META_META_ON else META_CTRL_ON
+        return listOf(
             /* Switch input language (next language): Ctrl + Space */
             shortcutInfo(resources.getString(R.string.input_switch_input_language_next)) {
-                command(META_CTRL_ON, KEYCODE_SPACE)
+                command(modifier, KEYCODE_SPACE)
             },
             /* Switch previous language (next language): Ctrl + Shift + Space */
             shortcutInfo(resources.getString(R.string.input_switch_input_language_previous)) {
-                command(META_CTRL_ON or META_SHIFT_ON, KEYCODE_SPACE)
+                command(modifier or META_SHIFT_ON, KEYCODE_SPACE)
             },
         )
+    }
 
     private fun hardwareShortcuts(deviceId: Int): List<KeyboardShortcutInfo> {
         if (shortcutHelperKeyGlyph()) {
