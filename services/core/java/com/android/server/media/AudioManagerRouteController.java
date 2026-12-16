@@ -474,6 +474,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
                 mBluetoothRouteController.activateBluetoothDeviceWithAddress(deviceAddress);
                 mAudioManager.removePreferredDeviceForStrategy(mStrategyForMedia);
                 mActiveAudioRoutingPolicyOnHandler = false;
+                // A Bluetooth pick is the default routing (the last connected device wins), so
+                // there is no wired output left to bring back at the next boot.
+                LastMediaOutput.forget();
                 // We don't need to refresh the state and send updates, because that will happen
                 // as soon as the bluetooth route becomes active and the corresponding audio output
                 // becomes available.
@@ -497,9 +500,30 @@ import java.util.concurrent.CopyOnWriteArrayList;
             return () -> {
                 mActiveAudioRoutingPolicyOnHandler = true;
                 mAudioManager.setPreferredDeviceForStrategy(mStrategyForMedia, deviceAttributes);
+                LastMediaOutput.remember(deviceAttributes);
                 rebuildAvailableRoutesAndNotify();
             };
         }
+    }
+
+    /**
+     * Chooses the output the user last picked (#317) when it is among the devices just connected, at
+     * boot (the callback replays the devices already there) or when it is plugged in again. Done before
+     * the other devices of the same batch get to clear the routing policy, so a monitor's HDMI sound
+     * listed after a USB DAC does not take its place. Returns whether it did.
+     */
+    @RequiresPermission(Manifest.permission.MODIFY_AUDIO_ROUTING)
+    private boolean restoreLastOutput(AudioDeviceInfo[] addedDevices) {
+        final AudioDeviceAttributes saved = LastMediaOutput.read();
+        for (AudioDeviceInfo deviceInfo : addedDevices) {
+            if (LastMediaOutput.isRemembered(deviceInfo, saved)) {
+                mAudioManager.setPreferredDeviceForStrategy(mStrategyForMedia, saved);
+                mActiveAudioRoutingPolicyOnHandler = true;
+                rebuildAvailableRoutesAndNotify();
+                return true;
+            }
+        }
+        return false;
     }
 
     @RequiresPermission(
@@ -976,6 +1000,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
         @RequiresPermission(Manifest.permission.MODIFY_AUDIO_ROUTING)
         @Override
         public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+            if (restoreLastOutput(addedDevices)) {
+                return;
+            }
             for (AudioDeviceInfo deviceInfo : addedDevices) {
                 if (Flags.enableRemovePreferredDeviceFixes() && !deviceInfo.isSink()) {
                     // We only care about media sinks / outputs.
