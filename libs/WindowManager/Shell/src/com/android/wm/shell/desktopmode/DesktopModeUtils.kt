@@ -42,6 +42,7 @@ import android.util.Size
 import android.view.DragEvent
 import android.window.DesktopExperienceFlags
 import android.window.SplashScreen.SPLASH_SCREEN_STYLE_ICON
+import android.window.WindowContainerTransaction
 import com.android.internal.policy.DesktopModeCompatUtils
 import com.android.window.flags.Flags
 import com.android.wm.shell.ShellTaskOrganizer
@@ -51,6 +52,7 @@ import com.android.wm.shell.desktopmode.data.DesktopRepository
 import com.android.wm.shell.desktopmode.data.DesktopRepository.Companion.INVALID_DESK_ID
 import com.android.wm.shell.desktopmode.multidesks.DesksOrganizer
 import com.android.wm.shell.recents.RecentTasksController
+import com.android.wm.shell.windowdecor.extension.isAlwaysOnTop
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -284,6 +286,16 @@ fun calculateAspectRatio(taskInfo: TaskInfo): Float {
     return maxOf(appBounds.height(), appBounds.width()) /
         minOf(appBounds.height(), appBounds.width()).toFloat()
 }
+
+/**
+ * PC: a window kept on top of its desk stops being kept on top when it is maximized or fills the
+ * screen. Goes before any reparent in [wct]: WM core keeps the surface of an organized
+ * always-on-top root task where it is.
+ */
+fun WindowContainerTransaction.dropAlwaysOnTop(taskInfo: TaskInfo): WindowContainerTransaction =
+    apply {
+        if (taskInfo.isAlwaysOnTop) setAlwaysOnTop(taskInfo.token, /* alwaysOnTop= */ false)
+    }
 
 /** Returns whether the task is maximized. */
 fun isTaskMaximized(taskInfo: RunningTaskInfo, displayLayout: DisplayLayout): Boolean {

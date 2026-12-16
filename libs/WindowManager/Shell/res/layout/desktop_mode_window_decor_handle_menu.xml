@@ -118,6 +118,15 @@
             android:src="@drawable/desktop_mode_ic_handle_menu_game_controls"
             style="@style/DesktopModeHandleMenuActionButton"/>
 
+        <!-- PC: keeps the window above the other windows of its desk. The icon turns into a
+             check while it is on. -->
+        <com.android.wm.shell.windowdecor.HandleMenuActionButton
+            android:id="@+id/always_on_top_button"
+            android:contentDescription="@string/handle_menu_always_on_top_text"
+            android:text="@string/handle_menu_always_on_top_text"
+            android:src="@*android:drawable/ic_chooser_pin"
+            style="@style/DesktopModeHandleMenuActionButton"/>
+
         <LinearLayout
             android:id="@+id/handle_menu_restart_pill"
             android:layout_width="@dimen/desktop_mode_handle_menu_width"

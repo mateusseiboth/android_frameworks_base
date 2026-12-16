@@ -41,6 +41,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets.Type.systemBars
 import android.view.WindowManager.LayoutParams
 import android.view.WindowlessWindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.window.DesktopExperienceFlags
@@ -70,6 +71,7 @@ import com.android.wm.shell.windowdecor.common.DrawableInsets
 import com.android.wm.shell.windowdecor.common.WindowDecorTaskResourceLoader
 import com.android.wm.shell.windowdecor.common.calculateMenuPosition
 import com.android.wm.shell.windowdecor.common.createBackgroundDrawable
+import com.android.wm.shell.windowdecor.extension.isAlwaysOnTop
 import com.android.wm.shell.windowdecor.extension.isFullscreen
 import com.android.wm.shell.windowdecor.extension.isMultiWindow
 import kotlinx.coroutines.CoroutineDispatcher
@@ -145,6 +147,10 @@ private constructor(
     private val shouldShowBrowserPill: Boolean
         get() = appToWebData?.openInAppOrBrowserIntent != null
 
+    // PC: "Always on top" is offered for desktop windows.
+    private val shouldShowAlwaysOnTopButton: Boolean
+        get() = taskInfo.isFreeform
+
     private val shouldShowMoreActionsPill: Boolean
         get() =
             SHOULD_SHOW_SCREENSHOT_BUTTON ||
@@ -152,6 +158,7 @@ private constructor(
                 shouldShowManageWindowsButton ||
                 shouldShowChangeAspectRatioButton ||
                 shouldShowGameControlsButton ||
+                shouldShowAlwaysOnTopButton ||
                 shouldShowRestartButton
 
     private var loadAppInfoJob: Job? = null
@@ -219,6 +226,7 @@ private constructor(
                     appToWebData = appToWebData,
                     splitScreenController = splitScreenController,
                     decorThemeUtilFactory = decorThemeUtilFactory,
+                    shouldShowAlwaysOnTopButton = shouldShowAlwaysOnTopButton,
                 )
                 .apply {
                     bind(taskInfo, shouldShowMoreActionsPill)
@@ -500,6 +508,10 @@ private constructor(
             menuHeight -=
                 loadDimensionPixelSize(R.dimen.desktop_mode_handle_menu_game_controls_height)
         }
+        if (!shouldShowAlwaysOnTopButton) {
+            menuHeight -=
+                loadDimensionPixelSize(R.dimen.desktop_mode_handle_menu_always_on_top_height)
+        }
         if (!shouldShowRestartButton) {
             menuHeight -=
                 loadDimensionPixelSize(R.dimen.desktop_mode_handle_menu_restart_button_height)
@@ -554,6 +566,7 @@ private constructor(
         private val appToWebData: AppToWebData?,
         private val splitScreenController: SplitScreenController,
         private val decorThemeUtilFactory: DecorThemeUtil.Factory,
+        private val shouldShowAlwaysOnTopButton: Boolean = false,
     ) : OnClickListener {
         val rootView =
             LayoutInflater.from(context)
@@ -631,6 +644,8 @@ private constructor(
             moreActionsPill.requireViewById<HandleMenuActionButton>(R.id.change_aspect_ratio_button)
         private val gameControlsBtn =
             moreActionsPill.requireViewById<HandleMenuActionButton>(R.id.game_controls_button)
+        private val alwaysOnTopBtn =
+            moreActionsPill.requireViewById<HandleMenuActionButton>(R.id.always_on_top_button)
 
         // Restart Pill.
         private val restartPill = rootView.requireViewById<View>(R.id.handle_menu_restart_pill)
@@ -652,6 +667,7 @@ private constructor(
                 newWindowBtn,
                 changeAspectRatioBtn,
                 gameControlsBtn,
+                alwaysOnTopBtn,
                 restartBtn,
                 manageWindowBtn,
                 collapseMenuButton,
@@ -699,6 +715,9 @@ private constructor(
                 }
                 R.id.game_controls_button -> {
                     windowDecorationActions.onLaunchGameControls(taskInfo)
+                }
+                R.id.always_on_top_button -> {
+                    windowDecorationActions.onToggleAlwaysOnTop(taskInfo)
                 }
                 R.id.handle_menu_restart_button -> {
                     windowDecorationActions.onRestart(taskInfo.taskId)
@@ -828,6 +847,7 @@ private constructor(
                     manageWindowBtn to shouldShowManageWindowsButton,
                     changeAspectRatioBtn to shouldShowChangeAspectRatioButton,
                     gameControlsBtn to shouldShowGameControlsButton,
+                    alwaysOnTopBtn to shouldShowAlwaysOnTopButton,
                     restartBtn to shouldShowRestartButton,
                 )
             val firstVisible = buttons.find { it.second }?.first
@@ -865,6 +885,30 @@ private constructor(
             // The restart button is nested to show an error icon on the right. Update the
             // visibility of the parent view properly.
             restartPill.apply { isGone = !shouldShowRestartButton }
+            if (shouldShowAlwaysOnTopButton) bindAlwaysOnTopButton()
+        }
+
+        /** PC: the pin of "Always on top" turns into a check while the window is kept on top. */
+        private fun bindAlwaysOnTopButton() {
+            val alwaysOnTop = taskInfo.isAlwaysOnTop
+            alwaysOnTopBtn.iconView.setImageResource(
+                if (alwaysOnTop) {
+                    com.android.internal.R.drawable.ic_check_circle_24px
+                } else {
+                    com.android.internal.R.drawable.ic_chooser_pin
+                }
+            )
+            alwaysOnTopBtn.accessibilityDelegate =
+                object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(
+                        host: View,
+                        info: AccessibilityNodeInfo,
+                    ) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.isCheckable = true
+                        info.isChecked = alwaysOnTop
+                    }
+                }
         }
 
         private fun bindOpenInAppOrBrowserPill(style: MenuStyle) {
