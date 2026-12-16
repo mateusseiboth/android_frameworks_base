@@ -505,7 +505,8 @@ public class InputSettings {
     /**
      * Returns true if the touchpad should allow tap dragging.
      *
-     * The returned value only applies to gesture-compatible touchpads.
+     * The returned value only applies to gesture-compatible touchpads. On by default, like tap to
+     * click: a PC user expects tap, then touch again and move, to drag.
      *
      * @param context The application context.
      * @return Whether the touchpad should allow tap dragging.
@@ -514,7 +515,7 @@ public class InputSettings {
      */
     public static boolean useTouchpadTapDragging(@NonNull Context context) {
         return Settings.System.getIntForUser(context.getContentResolver(),
-                Settings.System.TOUCHPAD_TAP_DRAGGING, 0, UserHandle.USER_CURRENT) == 1;
+                Settings.System.TOUCHPAD_TAP_DRAGGING, 1, UserHandle.USER_CURRENT) == 1;
     }
 
     /**

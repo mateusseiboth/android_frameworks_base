@@ -578,8 +578,8 @@ private:
         // True to enable tap-to-click on touchpads.
         bool touchpadTapToClickEnabled{true};
 
-        // True to enable tap dragging on touchpads.
-        bool touchpadTapDraggingEnabled{false};
+        // True to enable tap dragging on touchpads. On by default, as InputSettings.
+        bool touchpadTapDraggingEnabled{true};
 
         // True if hardware state update notifications should be sent to the policy.
         bool shouldNotifyTouchpadHardwareState{false};
