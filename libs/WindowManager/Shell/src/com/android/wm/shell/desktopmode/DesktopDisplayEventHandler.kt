@@ -198,6 +198,7 @@ class DesktopDisplayEventHandler(
     }
 
     override fun onStableInsetsChanging(displayId: Int, oldLayout: DisplayLayout?) {
+        fitMaximizedTasksToTaskbarInsets(displayId)
         refreshLayoutInsets(displayId)
         val oldStableBounds = Rect()
         val newStableBounds = Rect()
@@ -247,6 +248,25 @@ class DesktopDisplayEventHandler(
         val copy = lastLayoutByDisplayId[displayId] ?: return
         if (!current.isSameGeometry(copy)) return
         lastLayoutByDisplayId[displayId] = DisplayLayout(current)
+    }
+
+    /**
+     * LineageOS for PCs: the taskbar reserves its height at the bottom and stops reserving it when
+     * its auto hide turns on, or the other way round, and SystemUI no longer restarts for it. The
+     * maximized windows took the old stable bounds: they kept stopping above where the bar was, or
+     * went under it (#387). They take the new ones. A density or resolution change is left to its
+     * own resize. [oldLayout] of [onStableInsetsChanging] already has the new insets (the
+     * controller changes its layout in place): the copy kept here still has the old ones.
+     */
+    private fun fitMaximizedTasksToTaskbarInsets(displayId: Int) {
+        if (displayId in oldDpiLayoutByDisplayId) return
+        val current = displayController.getDisplayLayout(displayId) ?: return
+        val previous = lastLayoutByDisplayId[displayId] ?: return
+        if (!current.isSameGeometry(previous)) return
+        val oldStableBounds = Rect().also { previous.getStableBounds(it) }
+        val newStableBounds = Rect().also { current.getStableBounds(it) }
+        if (!taskbarInsetsUpdated(oldStableBounds, newStableBounds)) return
+        desktopTasksController.onTaskbarInsetsChanged(displayId, oldStableBounds, newStableBounds)
     }
 
     private fun displayResolutionChanged(

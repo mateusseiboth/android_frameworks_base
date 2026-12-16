@@ -1136,6 +1136,36 @@ class DesktopTasksController(
         }
     }
 
+    /**
+     * LineageOS for PCs: the stable bounds of [displayId] changed at the bottom only, from
+     * [oldStableBounds] to [newStableBounds], because the taskbar started or stopped reserving its
+     * height (its auto hide, #387). The resizable windows maximized to the old bounds are maximized
+     * to the new ones, so they reach the screen's edge while the taskbar hides and stop above it
+     * again while it shows. Other windows keep their bounds, fullscreen ones too.
+     */
+    fun onTaskbarInsetsChanged(displayId: Int, oldStableBounds: Rect, newStableBounds: Rect) {
+        val repository = userRepositories.current
+        val wct = WindowContainerTransaction()
+        for (deskId in repository.getDeskIds(displayId)) {
+            for (taskId in repository.getActiveTaskIdsInDesk(deskId)) {
+                val task = shellTaskOrganizer.getRunningTaskInfo(taskId) ?: continue
+                if (!task.isResizeable) continue
+                // Fullscreen (immersive) windows cover the whole display: they are not maximized.
+                if (repository.isTaskInFullImmersiveState(taskId)) continue
+                if (task.configuration.windowConfiguration.bounds != oldStableBounds) continue
+                wct.setBounds(task.token, Rect(newStableBounds))
+            }
+        }
+        if (wct.isEmpty) return
+        logV(
+            "onTaskbarInsetsChanged displayId=%d %s -> %s",
+            displayId,
+            oldStableBounds,
+            newStableBounds,
+        )
+        transitions.startTransition(TRANSIT_CHANGE, wct, null)
+    }
+
     fun onDisplayResolutionOrSizeChanging(
         displayId: Int,
         newConfig: Configuration,
