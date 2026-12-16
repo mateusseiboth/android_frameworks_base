@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.pipeline.shared.ui.composable
 
 import android.graphics.RectF
 import android.view.ContextThemeWrapper
+import android.view.View
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -565,6 +566,11 @@ private fun SingleBarStatusBar(
             horizontalPadding = 12.dp,
             isHighlighted = if (isSeparate) viewModel.isQuickSettingsChipHighlighted else isShadeOpen,
             onClick = onTrayClick,
+            // The quick settings open above it (OverlayShade): it needs where the button is.
+            modifier =
+                Modifier.onGloballyPositioned {
+                    PcSingleBar.quickSettingsChipCenterPx = view.toScreenBounds(it).centerX()
+                },
         )
         if (!isClockFirst) {
             TwoLineClock(viewModel = viewModel, clockViewModelFactory = clockViewModelFactory)
@@ -577,16 +583,11 @@ private fun SingleBarStatusBar(
             badgeOffset = DpOffset((-3).dp, 3.dp),
             isHighlighted = if (isSeparate) viewModel.isNotificationsChipHighlighted else isShadeOpen,
             onClick = onBellClick,
-            isShadeAnchor = false,
+            // With the separate panels the notifications open above it (OverlayShade).
             modifier =
                 Modifier.onGloballyPositioned {
-                    val bounds = it.boundsInWindow()
-                    bellBounds.set(
-                        PcSingleBar.toScreen(
-                            view,
-                            RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
-                        )
-                    )
+                    bellBounds.set(view.toScreenBounds(it))
+                    PcSingleBar.notificationsChipCenterPx = bellBounds.centerX()
                 },
         )
     }
@@ -622,6 +623,12 @@ private fun HomeStatusBarViewModel.openPanelForSwipeUp(isSeparate: Boolean, isFr
         }
     if (panel.isOpen || !panel.isClickable) return
     panel.open()
+}
+
+/** Where [coordinates], laid out in this view's window, are on the screen. */
+private fun View.toScreenBounds(coordinates: LayoutCoordinates): RectF {
+    val bounds = coordinates.boundsInWindow()
+    return PcSingleBar.toScreen(this, RectF(bounds.left, bounds.top, bounds.right, bounds.bottom))
 }
 
 /** A panel a swipe up can open: whether it is open, whether its button takes clicks, and how. */
@@ -787,10 +794,7 @@ private fun MediaChip(viewModel: HomeStatusBarViewModel) {
 
 private fun QuickActionChipModel.isMediaChip(): Boolean = chipId == QuickActionChipId.MediaControl
 
-/**
- * The notifications button: a bell with the number of notifications in a badge. In the two bars
- * layout the notifications shade opens below it ([isShadeAnchor]).
- */
+/** The notifications button: a bell with the number of notifications in a badge. */
 @Composable
 private fun NotificationsButton(
     viewModel: HomeStatusBarViewModel,
@@ -800,30 +804,13 @@ private fun NotificationsButton(
     badgeOffset: DpOffset,
     isHighlighted: Boolean,
     onClick: () -> Unit,
-    isShadeAnchor: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalPcBarColors.current
-    val view = LocalView.current
     val notifications = viewModel.startNotificationIcons
     val count = notifications.icons.size + notifications.overflowCount
     val contentDescription = stringResource(R.string.accessibility_notification_bell)
-    Box(
-        modifier =
-            modifier.size(size).then(
-                if (!isShadeAnchor) Modifier
-                else
-                    Modifier.onGloballyPositioned {
-                        val bounds = it.boundsInWindow()
-                        PcSingleBar.notificationsChipStartPx =
-                            PcSingleBar.toScreen(
-                                    view,
-                                    RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
-                                )
-                                .left
-                    }
-            )
-    ) {
+    Box(modifier = modifier.size(size)) {
         Box(
             contentAlignment = Alignment.Center,
             modifier =
@@ -895,6 +882,7 @@ private fun StatusTray(
     horizontalPadding: Dp,
     isHighlighted: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalPcBarColors.current
     val shape = RoundedCornerShape(height / 2)
@@ -902,7 +890,8 @@ private fun StatusTray(
         horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.Start),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
-            Modifier.height(height)
+            modifier
+                .height(height)
                 .clip(shape)
                 .background(if (isHighlighted) colors.chipHover else colors.chip)
                 .sysuiResTag("statusIcons")
@@ -1044,7 +1033,6 @@ private fun NotificationsChip(viewModel: HomeStatusBarViewModel, modifier: Modif
             ChipHighlightModel.Transparent
         }
 
-    val view = LocalView.current
     WithAdaptiveTint(
         highlightModel = chipHighlightModel,
         isDarkProvider = viewModel.barAreaDark()::isDarkTheme,
@@ -1065,17 +1053,7 @@ private fun NotificationsChip(viewModel: HomeStatusBarViewModel, modifier: Modif
                     .height(DesktopStatusBar.Dimensions.ChipHeight)
                     .widthIn(min = DesktopStatusBar.Dimensions.ChipHeight)
                     .semantics { this.contentDescription = contentDescription }
-                    .sysuiResTag("notificationIcons")
-                    // The single bar's shade opens above the bell: it needs where the bell is.
-                    .onGloballyPositioned {
-                        val bounds = it.boundsInWindow()
-                        PcSingleBar.notificationsChipStartPx =
-                            PcSingleBar.toScreen(
-                                    view,
-                                    RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
-                                )
-                                .left
-                    },
+                    .sysuiResTag("notificationIcons"),
             onClick = viewModel::onNotificationIconChipClicked,
             clickTargetModifier =
                 Modifier.fillMaxHeight()

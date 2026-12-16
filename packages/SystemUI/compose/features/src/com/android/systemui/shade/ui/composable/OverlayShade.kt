@@ -20,6 +20,7 @@ import android.annotation.SuppressLint
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -46,8 +48,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.android.compose.animation.scene.ContentScope
@@ -92,19 +92,28 @@ fun ContentScope.OverlayShade(
     val isFullWidth = LocalSceneContainerPreloadedResources.current.isFullWidthShade
     val panelSpec = rememberShadeExpansionMotion(isFullWidth)
     val panelCornerRadiusPx = with(LocalDensity.current) { panelSpec.radius.toPx() }
-    // The single bar of a PC is at the bottom of the screen: the shade opens from its right end,
-    // and a shade on the start side (the notifications) opens above the bell, as far left as the
-    // bell is, like the clipboard panel opens above its button.
+    // The single bar of a PC is at the bottom of the screen: each panel opens above its button, as
+    // the bar's other popups do (#346), and kept on the screen. Before the button was laid out, at
+    // the bar's right end.
     val context = LocalContext.current
     val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
     val isPc = remember(context) { PcSingleBar.isPc(context) }
-    val bellStartPx = PcSingleBar.notificationsChipStartPx
-    val isAboveBell =
-        isSingleBar && !isFullWidth && alignmentOnWideScreens != Alignment.End && !bellStartPx.isNaN()
+    // With the separate panels (pc_separate_shade) each button opens its own panel, one at a time.
+    val isSeparate = remember(context) { PcBarSettings.isSeparateShade(context) }
+    val anchorStartPadding =
+        if (isSingleBar && !isFullWidth) {
+            rememberAnchorStartPadding(
+                PcSingleBar.findPanelAnchorPx(isNotificationsPanel, isSeparate)
+            )
+        } else {
+            null
+        }
+    val isAtAnchor = anchorStartPadding != null
     val panelAlignment =
         when {
             isSingleBar && isFullWidth -> Alignment.BottomCenter
-            isAboveBell -> Alignment.BottomStart
+            // Screen pixels: the start padding is from the left edge, whatever the layout direction.
+            isAtAnchor -> AbsoluteAlignment.BottomLeft
             isSingleBar -> Alignment.BottomEnd
             isFullWidth -> Alignment.TopCenter
             alignmentOnWideScreens == Alignment.End -> Alignment.TopEnd
@@ -112,18 +121,15 @@ fun ContentScope.OverlayShade(
         }
     val panelAlignmentOnWideScreens =
         when {
-            isAboveBell -> Alignment.CenterHorizontally
+            isAtAnchor -> Alignment.CenterHorizontally
             isSingleBar -> Alignment.End
             else -> alignmentOnWideScreens
         }
     val panelStatusBarHeightPx = if (isSingleBar) 0 else statusBarHeightPx
-    val bellStartPadding =
-        if (isAboveBell) rememberBellStartPadding(bellStartPx) else 0.dp
     // The single bar has one button for the quick settings and the notifications: they open as one
-    // column at the bottom right, the notifications above the quick settings. The quick settings
+    // column above the status icons, the notifications above the quick settings. The quick settings
     // panel tells how tall it is, and the notifications panel stands on top of it.
-    // With the separate panels (pc_separate_shade) they open one at a time and nothing stacks.
-    val isSeparate = remember(context) { PcBarSettings.isSeparateShade(context) }
+    // With the separate panels nothing stacks.
     val isStackedOnQuickSettings =
         isSingleBar && !isFullWidth && isNotificationsPanel && !isSeparate
     val quickSettingsHeightPx = if (isStackedOnQuickSettings) PcSingleBar.quickSettingsPanelHeightPx else 0f
@@ -163,7 +169,8 @@ fun ContentScope.OverlayShade(
                         panelAlignmentOnWideScreens,
                         panelStatusBarHeightPx,
                     )
-                    .padding(start = bellStartPadding, bottom = stackedBottomPadding),
+                    .absolutePadding(left = anchorStartPadding ?: 0.dp)
+                    .padding(bottom = stackedBottomPadding),
             contentAlignment = panelAlignment,
         ) {
             Panel(
@@ -270,13 +277,23 @@ private fun ContentScope.Panel(
     }
 }
 
-/** The bell's left edge as a start padding that keeps the panel on the screen. */
+/**
+ * The room left of a panel centered over its button at [anchorPx] on the screen
+ * ([PcSingleBar.findPanelStartPx]), past the panel's padding from the screen's edge, or null while the
+ * button was not laid out. The single bar's notification stack is placed with the same numbers.
+ */
 @Composable
-@SuppressLint("ConfigurationScreenWidthHeight")
-private fun rememberBellStartPadding(bellStartPx: Float): Dp {
-    val bellStart = with(LocalDensity.current) { bellStartPx.toDp() }
-    val room = LocalConfiguration.current.screenWidthDp.dp - Dimensions.PanelWidth
-    return bellStart.coerceIn(0.dp, (room - Dimensions.PanelPaddingHorizontal * 2).coerceAtLeast(0.dp))
+private fun rememberAnchorStartPadding(anchorPx: Float): Dp? {
+    val density = LocalDensity.current
+    // The width the stack reads too, again when the screen changes.
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val screenWidthPx = remember(context, configuration) { context.resources.displayMetrics.widthPixels }
+    val panelWidthPx = with(density) { Dimensions.PanelWidth.roundToPx() }
+    val paddingPx = with(density) { Dimensions.PanelPaddingHorizontal.roundToPx() }
+    val startPx =
+        PcSingleBar.findPanelStartPx(anchorPx, screenWidthPx, panelWidthPx, paddingPx) ?: return null
+    return with(density) { (startPx - paddingPx).toDp() }
 }
 
 @Composable

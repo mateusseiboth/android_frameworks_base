@@ -38,6 +38,7 @@ import com.android.systemui.communal.domain.interactor.CommunalInteractor
 import com.android.systemui.communal.domain.interactor.CommunalSceneInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.desktop.PcBarSettings
 import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.dump.DumpManager
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
@@ -327,10 +328,10 @@ constructor(
         }
 
     /**
-     * In the single bar the notifications panel opens at the bottom right, above the bell, so the
-     * stack, a legacy view placed by these dimensions, goes to the panel's column from the first
-     * frame. Without this it takes the start side of the shade (left half) for as long as the
-     * panel's own placement takes to reach it.
+     * In the single bar the notifications panel opens above its button (OverlayShade), so the stack,
+     * a legacy view placed by these dimensions, goes to the panel's column from the first frame.
+     * Without this it takes the start side of the shade (left half) for as long as the panel's own
+     * placement takes to reach it.
      */
     private fun buildSingleBarDimensions(
         dimensions: ConfigurationBasedDimensions,
@@ -341,7 +342,8 @@ constructor(
             val panelWidth = getDimensionPixelSize(R.dimen.shade_panel_width)
             val padding = getDimensionPixelSize(R.dimen.shade_panel_margin_horizontal)
             val screenWidth = displayMetrics.widthPixels
-            val start = PcSingleBar.findNotificationsPanelStartPx(screenWidth, panelWidth, padding)
+            val anchor = PcSingleBar.findPanelAnchorPx(isNotificationsPanel = true, isSeparate)
+            val start = PcSingleBar.findPanelStartPx(anchor, screenWidth, panelWidth, padding)
             if (start == null) {
                 return dimensions.copy(
                     horizontalPosition = HorizontalPosition.MiddleToEdge(panelWidth),
@@ -357,6 +359,9 @@ constructor(
         }
 
     private val isSingleBar: Boolean by lazy { PcSingleBar.isEnabled(context) }
+
+    /** The single bar's separate panels: the notifications open above the bell. */
+    private val isSeparate: Boolean by lazy { PcBarSettings.isSeparateShade(context) }
 
     val configurationBasedDimensions: Flow<ConfigurationBasedDimensions> =
         if (SceneContainerFlag.isEnabled) {
