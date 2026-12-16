@@ -26,6 +26,8 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.key
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
 import com.android.systemui.shade.ui.composable.ShadeHighlightChip
@@ -243,12 +245,7 @@ private fun TopBar(
     val isMediaChipCentered = rememberIsMediaChipCentered()
     val displayId = LocalContext.current.displayId
     // Transparency and blur: a frosted bar in the palette's tone, the screen behind it blurred.
-    val glass =
-        if (isGlass) {
-            Modifier.pcGlass(pcGlassColor(LocalContext.current, isSystemInDarkTheme()), 0.dp)
-        } else {
-            Modifier
-        }
+    val glass = if (isGlass) Modifier.pcGlass(rememberTopBarGlassColor(displayId), 0.dp) else Modifier
     TopBarWithCenteredChip(
         isFallbackAtStart = viewModel.isNotificationsChipAtStart,
         // The media popup opens under the chip where the layout really put it.
@@ -481,6 +478,30 @@ private fun isRoomInTheMiddle(
     val centered = centeredX(barWidth, chipWidth)
     return centered >= gapStart + spacing && centered + chipWidth <= gapEnd - spacing
 }
+
+/**
+ * The frosted top bar's tone, which turns opaque while the focused window of [displayId] is
+ * maximized, with that option on (PcBarSettings.OPAQUE_MAXIMIZED), as the taskbar does (Launcher3's
+ * PcBar).
+ */
+@Composable
+private fun rememberTopBarGlassColor(displayId: Int): Color {
+    val context = LocalContext.current
+    val color = pcGlassColor(context, isSystemInDarkTheme())
+    val isOpaque by
+        remember(context, displayId) { PcBarSettings.opaqueForMaximized(context, displayId) }
+            .collectAsState(initial = false)
+    val alpha by
+        animateFloatAsState(
+            targetValue = if (isOpaque) 1f else color.alpha,
+            animationSpec = tween(OPAQUE_DURATION_MS),
+            label = "topBarOpacity",
+        )
+    return color.copy(alpha = alpha)
+}
+
+/** How long the bars take to turn opaque and back: the floating bar's move to the edge (Launcher3's PcBar). */
+private const val OPAQUE_DURATION_MS = 220
 
 private enum class TopBarSlot {
     Bar,
