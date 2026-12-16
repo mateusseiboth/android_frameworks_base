@@ -31,9 +31,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Mobile mode, per app. For the marked packages only, the process sees a locked phone with the
- * chosen device profile: {@code Build} fields, system properties, features and the SELinux mode
- * read through the Java API. The system and the unmarked apps keep seeing the real PC.
+ * Mobile mode, per app or for all apps (phone mode). For the marked packages only, the process
+ * sees a locked phone with the chosen device profile: {@code Build} fields, system properties,
+ * features and the SELinux mode read through the Java API. The system and the unmarked apps keep
+ * seeing the real PC.
  *
  * <p>The switch lives in {@link Settings.Secure} ({@code pc_device_profile_*}), travels to every
  * app process in the core settings bundle, and is applied once, when the process binds. To change
@@ -44,7 +45,10 @@ import java.util.List;
 public final class MobileMode {
     private static final String TAG = "PcMobileMode";
 
-    /** Marked by default: Play Store, Play Services and the Services Framework. */
+    /**
+     * Play Store, Play Services and the Services Framework (the same names in microG: FakeStore,
+     * GmsCore, GsfProxy). Always marked with "selected apps", never with "all apps".
+     */
     public static final List<String> DEFAULT_PACKAGES = Arrays.asList(
             "com.android.vending", "com.google.android.gms", "com.google.android.gsf");
 
@@ -77,10 +81,11 @@ public final class MobileMode {
     }
 
     /**
-     * Whether the mode is on in these core settings and the package is marked: listed, or any
-     * non-system app when the "all apps" option is on (system apps, which include the desktop, are
-     * never caught by it; the three default packages are marked either way). Used by the app
-     * process (Java side) and by the activity manager when it starts the process (native side).
+     * Whether the mode is on in these core settings and the package is marked. With "selected
+     * apps", the default packages and the user's list. With "all apps" (phone mode), every app
+     * but the system apps (the desktop, Launcher, SystemUI, our Pc apps), the default packages
+     * and the user's exclusions. Used by the app process (Java side) and by the activity manager
+     * when it starts the process (native side), so both always agree.
      */
     public static boolean isMarked(@NonNull String packageName, boolean isSystemApp,
             @Nullable Bundle coreSettings) {
@@ -88,21 +93,32 @@ public final class MobileMode {
                 || coreSettings.getInt(Settings.Secure.PC_DEVICE_PROFILE_ENABLED, 0) == 0) {
             return false;
         }
-        if (!isSystemApp
-                && coreSettings.getInt(Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, 0) != 0) {
-            return true;
+        if (coreSettings.getInt(Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, 0) != 0) {
+            return isAllAppsTarget(packageName, isSystemApp,
+                    coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_EXCLUDED));
         }
         return isTarget(packageName,
                 coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES));
     }
 
-    /** Whether the package is in the default list or in the user's extra list. */
+    /** "Selected apps": whether the package is in the default list or in the user's list. */
     public static boolean isTarget(@NonNull String packageName, @Nullable String extraPackages) {
-        if (DEFAULT_PACKAGES.contains(packageName)) {
-            return true;
-        }
-        return !TextUtils.isEmpty(extraPackages)
-                && Arrays.asList(extraPackages.split(",")).stream()
+        return DEFAULT_PACKAGES.contains(packageName) || isListed(packageName, extraPackages);
+    }
+
+    /**
+     * "All apps": whether the package gets the device. The Play packages keep the real PC here,
+     * so the Play Store still offers the desktop apps and the Play services answer for this PC.
+     */
+    public static boolean isAllAppsTarget(@NonNull String packageName, boolean isSystemApp,
+            @Nullable String excludedPackages) {
+        return !isSystemApp && !DEFAULT_PACKAGES.contains(packageName)
+                && !isListed(packageName, excludedPackages);
+    }
+
+    private static boolean isListed(String packageName, @Nullable String packages) {
+        return !TextUtils.isEmpty(packages)
+                && Arrays.stream(packages.split(","))
                         .anyMatch(item -> item.trim().equals(packageName));
     }
 

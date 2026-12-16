@@ -20,6 +20,9 @@ import android.annotation.Nullable;
 import android.app.ActivityManager;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.ResolveInfo;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.provider.Settings;
@@ -51,7 +54,10 @@ public final class MobileModeController {
                 Settings.Secure.PC_DEVICE_PROFILE_ENABLED, 0, mUserId) != 0;
     }
 
-    /** Whether every non-system app gets the device, without being listed. */
+    /**
+     * Whether the mode is "all apps" (phone mode): every non-system app gets the device, except
+     * the excluded ones. False = "selected apps".
+     */
     public boolean isAllApps() {
         return Settings.Secure.getIntForUser(resolver(),
                 Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, 0, mUserId) != 0;
@@ -64,12 +70,25 @@ public final class MobileModeController {
                 Settings.Secure.PC_DEVICE_PROFILE_ID, mUserId);
     }
 
-    /** The extra packages the user marked, without the default ones. */
+    /** The extra packages the user marked, without the default ones ("selected apps"). */
     @NonNull
     public Set<String> getExtraPackages() {
+        return readPackages(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES);
+    }
+
+    /**
+     * The packages the user keeps on the real PC with "all apps", besides the system apps and the
+     * default packages, which are never marked in that mode.
+     */
+    @NonNull
+    public Set<String> getExcludedPackages() {
+        return readPackages(Settings.Secure.PC_DEVICE_PROFILE_EXCLUDED);
+    }
+
+    @NonNull
+    private Set<String> readPackages(String key) {
         final Set<String> out = new LinkedHashSet<>();
-        final String raw = Settings.Secure.getStringForUser(resolver(),
-                Settings.Secure.PC_DEVICE_PROFILE_PACKAGES, mUserId);
+        final String raw = Settings.Secure.getStringForUser(resolver(), key, mUserId);
         if (TextUtils.isEmpty(raw)) {
             return out;
         }
@@ -94,12 +113,20 @@ public final class MobileModeController {
     }
 
     /**
-     * Turns the "all apps" option on or off. Only the listed apps are restarted: the others pick
-     * the change up the next time they start.
+     * Switches between "selected apps" and "all apps". Only the selected apps and the default
+     * packages are restarted; every other app picks the change up the next time it starts, so
+     * the switch never closes all the open apps. Turning "all apps" on also excludes the
+     * launchers the user installed, so the home screen keeps the PC.
      */
     public void setAllApps(boolean allApps) {
+        final Set<String> previous = currentTargets();
+        if (allApps) {
+            final Set<String> excluded = getExcludedPackages();
+            excluded.addAll(listUserLaunchers());
+            putPackages(Settings.Secure.PC_DEVICE_PROFILE_EXCLUDED, excluded);
+        }
         putInt(Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, allApps ? 1 : 0);
-        applyChange();
+        applyChange(previous);
     }
 
     /** Chooses the profile (null or empty clears it) and restarts the marked apps. */
@@ -112,9 +139,21 @@ public final class MobileModeController {
     /** Replaces the extra marked packages and restarts the marked apps. */
     public void setExtraPackages(@NonNull Set<String> packages) {
         final Set<String> previous = getExtraPackages();
-        Settings.Secure.putStringForUser(resolver(), Settings.Secure.PC_DEVICE_PROFILE_PACKAGES,
-                TextUtils.join(",", packages), mUserId);
+        putPackages(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES, packages);
         applyChange(previous);
+    }
+
+    /**
+     * Replaces the packages excluded from "all apps". Only the packages that moved in or out of
+     * the list are restarted.
+     */
+    public void setExcludedPackages(@NonNull Set<String> packages) {
+        final Set<String> previous = getExcludedPackages();
+        final Set<String> changed = new LinkedHashSet<>(previous);
+        changed.addAll(packages);
+        changed.removeIf(pkg -> previous.contains(pkg) && packages.contains(pkg));
+        putPackages(Settings.Secure.PC_DEVICE_PROFILE_EXCLUDED, packages);
+        applyChange(changed);
     }
 
     // The generation moves on every change, so caches and observers see a new value even when
@@ -125,6 +164,7 @@ public final class MobileModeController {
     }
 
     // Packages that left the list are stopped too, so they drop the profile they were running.
+    // With "all apps" nothing else is stopped: the apps change the next time they start.
     private void applyChange(Set<String> alsoStop) {
         putInt(Settings.Secure.PC_DEVICE_PROFILE_GENERATION, readGeneration() + 1);
         forceStopTargets(alsoStop);
@@ -136,12 +176,35 @@ public final class MobileModeController {
     }
 
     private void forceStopTargets(Set<String> alsoStop) {
-        final Set<String> targets = new LinkedHashSet<>(MobileMode.DEFAULT_PACKAGES);
-        targets.addAll(getExtraPackages());
+        final Set<String> targets = currentTargets();
         targets.addAll(alsoStop);
         for (String pkg : targets) {
             forceStop(pkg);
         }
+    }
+
+    // The apps a change of the switch or the profile restarts: the listed ones with "selected
+    // apps", none with "all apps".
+    private Set<String> currentTargets() {
+        final Set<String> targets = new LinkedHashSet<>();
+        if (isAllApps()) {
+            return targets;
+        }
+        targets.addAll(MobileMode.DEFAULT_PACKAGES);
+        targets.addAll(getExtraPackages());
+        return targets;
+    }
+
+    // Home screen apps the user installed. The system launcher is a system app and never marked.
+    private Set<String> listUserLaunchers() {
+        final Set<String> out = new LinkedHashSet<>();
+        final Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        for (ResolveInfo info : mContext.getPackageManager().queryIntentActivities(home, 0)) {
+            if ((info.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0) {
+                out.add(info.activityInfo.packageName);
+            }
+        }
+        return out;
     }
 
     private void forceStop(String pkg) {
@@ -150,6 +213,10 @@ public final class MobileModeController {
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
+    }
+
+    private void putPackages(String key, Set<String> packages) {
+        Settings.Secure.putStringForUser(resolver(), key, TextUtils.join(",", packages), mUserId);
     }
 
     private void putInt(String key, int value) {
