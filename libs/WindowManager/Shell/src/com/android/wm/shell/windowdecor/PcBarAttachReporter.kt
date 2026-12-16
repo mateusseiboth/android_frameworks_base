@@ -19,7 +19,9 @@ package com.android.wm.shell.windowdecor
 import android.app.ActivityManager.RunningTaskInfo
 import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
 import android.content.Context
+import android.database.ContentObserver
 import android.hardware.display.DisplayManager
+import android.os.Handler
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.Display
@@ -27,35 +29,60 @@ import com.android.wm.shell.common.DisplayController
 import com.android.wm.shell.desktopmode.isTaskMaximized
 
 /**
- * Tells the PC's floating bar when to sit on the screen's edge (Settings.Secure
- * pc_bar_attach_maximized): while the focused freeform window of a display is maximized, that is
- * its bounds fill the display's stable bounds (DesktopModeUtils.isTaskMaximized, the same test the
- * window's maximize button uses). It writes Settings.System pc_bar_attached, one key per display
- * (SystemUI's PcBarSettings.attachedKey, Launcher3's PcBar.attachedKey), which the taskbar and the
- * status window follow. Main thread only.
+ * Tells the PC's bars when the focused window is maximized: while the focused freeform window of a
+ * display is maximized, that is its bounds fill the display's stable bounds
+ * (DesktopModeUtils.isTaskMaximized, the same test the window's maximize button uses). It writes
+ * Settings.System pc_bar_attached, one key per display (SystemUI's PcBarSettings.attachedKey,
+ * Launcher3's PcBar.attachedKey), which the taskbar and the status window follow. It reports while
+ * an option needs it (Settings.Secure): the floating bar on the edge (pc_bar_attach_maximized), or
+ * the bars opaque (pc_bar_opaque_maximized). Main thread only ([mainHandler]'s).
  */
 class PcBarAttachReporter(
     private val context: Context,
     private val displayController: DisplayController,
+    mainHandler: Handler,
 ) {
     // The task that made each display attached, so only its own changes can end it.
     private val attachedBy = HashMap<Int, Int>()
 
-    // Read once: SystemUI restarts when the option changes.
-    private val isEnabled: Boolean =
-        Settings.Secure.getIntForUser(
-            context.contentResolver,
-            ATTACH_SETTING,
-            0,
-            UserHandle.USER_CURRENT,
-        ) != 0
+    private var isEnabled: Boolean = readEnabled()
 
     init {
         // Settings.System outlives this process, a reboot and a user switch: a stored 1 would
         // keep the bar on the edge with no maximized window. Every display starts floating.
-        if (isEnabled) {
-            context.getSystemService(DisplayManager::class.java).displays.forEach { clear(it.displayId) }
+        if (isEnabled) clearAll()
+        // The opaque bars are turned on and off without a restart of this process (the edge
+        // changes the window's insets, and SystemUI restarts for it).
+        val observer =
+            object : ContentObserver(mainHandler) {
+                override fun onChange(selfChange: Boolean) = onSettingChanged()
+            }
+        SETTINGS.forEach {
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(it),
+                false,
+                observer,
+                UserHandle.USER_ALL,
+            )
         }
+    }
+
+    private fun readEnabled(): Boolean =
+        SETTINGS.any {
+            Settings.Secure.getIntForUser(context.contentResolver, it, 0, UserHandle.USER_CURRENT) != 0
+        }
+
+    /** An option changed: the reports start or stop, from a state where no display is attached. */
+    private fun onSettingChanged() {
+        val isNowEnabled = readEnabled()
+        if (isNowEnabled == isEnabled) return
+        isEnabled = isNowEnabled
+        attachedBy.clear()
+        clearAll()
+    }
+
+    private fun clearAll() {
+        context.getSystemService(DisplayManager::class.java).displays.forEach { clear(it.displayId) }
     }
 
     /** [taskInfo] changed, [isFocused] being whether it is the focused task of its display. */
@@ -102,7 +129,8 @@ class PcBarAttachReporter(
         if (displayId == Display.DEFAULT_DISPLAY) ATTACHED else "${ATTACHED}_$displayId"
 
     private companion object {
-        const val ATTACH_SETTING = "pc_bar_attach_maximized"
+        /** SystemUI's PcBarSettings.ATTACH_MAXIMIZED and OPAQUE_MAXIMIZED. */
+        val SETTINGS = listOf("pc_bar_attach_maximized", "pc_bar_opaque_maximized")
         const val ATTACHED = "pc_bar_attached"
     }
 }

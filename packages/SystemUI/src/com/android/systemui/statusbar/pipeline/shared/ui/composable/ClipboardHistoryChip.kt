@@ -16,9 +16,7 @@
 
 package com.android.systemui.statusbar.pipeline.shared.ui.composable
 
-import android.app.Activity
 import android.app.ActivityManager
-import android.app.ActivityOptions
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -26,9 +24,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.graphics.RectF
+import android.os.Bundle
 import android.os.IBinder
+import android.os.Parcel
+import android.os.RemoteException
 import android.os.UserHandle
 import android.os.UserManager
+import android.util.Log
 import android.view.Display
 import android.view.View
 import androidx.compose.foundation.layout.Arrangement
@@ -68,11 +70,16 @@ import com.android.systemui.statusbar.shared.ui.compose.StatusBarIcon
 private object ClipboardHistory {
     const val PACKAGE = "org.lineageos.pcclipboard"
     val SERVICE = ComponentName(PACKAGE, "$PACKAGE.ClipboardHistoryService")
-    val PANEL = ComponentName(PACKAGE, "$PACKAGE.PanelActivity")
+
+    /** The service's one way call that opens or closes the panel (PcClipboard's PanelToggle). */
+    const val DESCRIPTOR = "$PACKAGE.PanelToggle"
+    const val TRANSACTION_TOGGLE = IBinder.FIRST_CALL_TRANSACTION
+
+    /** The call's arguments (PcClipboard's PanelWindow.EXTRA_*). */
+    const val EXTRA_DISPLAY_ID = "display_id"
     const val EXTRA_ANCHOR_RIGHT = "anchor_right"
     const val EXTRA_ANCHOR_BOTTOM = "anchor_bottom"
     const val EXTRA_ANCHOR_TOP = "anchor_top"
-    const val ACTION_CLOSE_PANEL = "$PACKAGE.action.CLOSE_PANEL"
 }
 
 /**
@@ -108,10 +115,10 @@ fun ClipboardHistoryChip(areaDark: IsAreaDark, modifier: Modifier = Modifier) {
     val (userId, unlocks) = rememberCurrentUser(context)
     if (!remember(userId, unlocks) { isHistoryAvailable(context, userId) }) return
     val isSingleBar = remember(context) { PcSingleBar.isEnabled(context) }
-    KeepHistoryRunning(context, userId)
+    val history = rememberHistoryService(context, userId)
     var chipBounds by remember { mutableStateOf(Rect.Zero) }
     val toggle by rememberUpdatedState {
-        togglePanel(context, userId, view.toScreen(chipBounds), isSingleBar)
+        togglePanel(history.service, context.displayId, view.toScreen(chipBounds), isSingleBar)
     }
     DisposableEffect(context.displayId) {
         val displayId = context.displayId
@@ -193,15 +200,25 @@ private fun isHistoryAvailable(context: Context, userId: Int): Boolean {
     return context.packageManager.resolveServiceAsUser(intent, 0, userId) != null
 }
 
-@Composable
-private fun KeepHistoryRunning(context: Context, userId: Int) {
-    DisposableEffect(context, userId) {
-        val connection =
-            object : ServiceConnection {
-                override fun onServiceConnected(name: ComponentName, service: IBinder) {}
+/** The binding that keeps the history service running, and the service it gives, once connected. */
+private class HistoryConnection : ServiceConnection {
+    var service: IBinder? = null
+        private set
 
-                override fun onServiceDisconnected(name: ComponentName) {}
-            }
+    override fun onServiceConnected(name: ComponentName, service: IBinder) {
+        this.service = service
+    }
+
+    override fun onServiceDisconnected(name: ComponentName) {
+        service = null
+    }
+}
+
+/** Keeps the history service of [userId] bound, so every copy is kept, while the button shows. */
+@Composable
+private fun rememberHistoryService(context: Context, userId: Int): HistoryConnection {
+    val connection = remember(context, userId) { HistoryConnection() }
+    DisposableEffect(connection) {
         val isBound =
             context.bindServiceAsUser(
                 Intent().setComponent(ClipboardHistory.SERVICE),
@@ -211,6 +228,7 @@ private fun KeepHistoryRunning(context: Context, userId: Int) {
             )
         onDispose { if (isBound) context.unbindService(connection) }
     }
+    return connection
 }
 
 /** [bounds], measured in this view's window, on the screen: the single bar's window is not at its corner. */
@@ -221,57 +239,36 @@ private fun View.toScreen(bounds: Rect): Rect {
 }
 
 /**
- * The button's click: closes the panel when it shows, else opens it. The close goes to the running
- * panel as an ordered broadcast, which it answers; starting the activity again just to close it moved
- * its task to the front and back, and both bars redrew with each transition.
- */
-private fun togglePanel(context: Context, userId: Int, chipBounds: Rect, isSingleBar: Boolean) {
-    val close = Intent(ClipboardHistory.ACTION_CLOSE_PANEL).setPackage(ClipboardHistory.PACKAGE)
-    val onAnswer =
-        object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (resultCode != Activity.RESULT_OK) {
-                    openPanel(context, userId, chipBounds, isSingleBar)
-                }
-            }
-        }
-    context.sendOrderedBroadcastAsUser(
-        close,
-        UserHandle.of(userId),
-        null,
-        onAnswer,
-        null,
-        Activity.RESULT_CANCELED,
-        null,
-        null,
-    )
-}
-
-/**
- * Opens the panel on this display, its right edge on the button's: under the status bar, or above the
- * single bar at the bottom of the screen (#124). The panel places its own window from these values, in
- * screen pixels (PcClipboard's PanelActivity).
+ * The button's click: the history service opens the panel on this display, its right edge on the
+ * button's, under the status bar or above the single bar at the bottom of the screen (#124), or closes
+ * it when it shows. The panel places its own window from these values, in screen pixels.
  *
- * The panel moves out of the bar by itself, like the other panels (PcPanelMotion), so its task opens
- * with no window animation and closes with none. The default one of a see through task slid the whole
- * panel up from the bottom of the screen and back down, under the frosted bars, which flashed as it
- * went by (#346).
+ * The panel is a window of PcClipboard's service, not an activity: starting an activity made its task
+ * the focused one, and the window in front lost the focus and its title bar went inactive until the
+ * panel closed, which the bar's other popups never do (#346). A one way call: SystemUI never waits
+ * for the app.
  */
-private fun openPanel(context: Context, userId: Int, chipBounds: Rect, isSingleBar: Boolean) {
-    val intent =
-        Intent()
-            .setComponent(ClipboardHistory.PANEL)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+private fun togglePanel(service: IBinder?, displayId: Int, chipBounds: Rect, isSingleBar: Boolean) {
+    service ?: return
+    val args = Bundle()
+    args.putInt(ClipboardHistory.EXTRA_DISPLAY_ID, displayId)
     if (chipBounds != Rect.Zero) {
-        intent.putExtra(ClipboardHistory.EXTRA_ANCHOR_RIGHT, chipBounds.right.toInt())
+        args.putInt(ClipboardHistory.EXTRA_ANCHOR_RIGHT, chipBounds.right.toInt())
         when {
-            isSingleBar -> intent.putExtra(ClipboardHistory.EXTRA_ANCHOR_TOP, chipBounds.top.toInt())
-            else -> intent.putExtra(ClipboardHistory.EXTRA_ANCHOR_BOTTOM, chipBounds.bottom.toInt())
+            isSingleBar -> args.putInt(ClipboardHistory.EXTRA_ANCHOR_TOP, chipBounds.top.toInt())
+            else -> args.putInt(ClipboardHistory.EXTRA_ANCHOR_BOTTOM, chipBounds.bottom.toInt())
         }
     }
-    // No task animation (0): the task override also lets the panel close with none.
-    val options =
-        ActivityOptions.makeCustomTaskAnimation(context, 0, 0, null, null, null)
-            .setLaunchDisplayId(context.displayId)
-    context.startActivityAsUser(intent, options.toBundle(), UserHandle.of(userId))
+    val data = Parcel.obtain()
+    try {
+        data.writeInterfaceToken(ClipboardHistory.DESCRIPTOR)
+        data.writeBundle(args)
+        service.transact(ClipboardHistory.TRANSACTION_TOGGLE, data, null, IBinder.FLAG_ONEWAY)
+    } catch (e: RemoteException) {
+        Log.w(TAG, "Clipboard history panel not toggled", e)
+    } finally {
+        data.recycle()
+    }
 }
+
+private const val TAG = "ClipboardHistoryChip"

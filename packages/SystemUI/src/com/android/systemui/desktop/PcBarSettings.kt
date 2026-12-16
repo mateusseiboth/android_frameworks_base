@@ -19,6 +19,7 @@ package com.android.systemui.desktop
 import android.app.ActivityManager
 import android.content.Context
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemProperties
@@ -89,6 +90,14 @@ object PcBarSettings {
      * display is maximized, and floats again when none is. Needs [FLOATING]. Off when unset.
      */
     const val ATTACH_MAXIMIZED = "pc_bar_attach_maximized"
+
+    /**
+     * The bars lose their transparency while the focused window of their display is maximized
+     * ([ATTACHED]), as dash-to-panel does: the taskbar in any layout, and the top bar of the two
+     * bars. Only with Transparency and blur on ([UI_BLUR]), since the bars are opaque without it.
+     * Followed live. Launcher3's PcBar keeps the same name. Off when unset.
+     */
+    const val OPAQUE_MAXIMIZED = "pc_bar_opaque_maximized"
 
     /**
      * Settings.System, written by the shell (PcBarAttachReporter): 1 while the focused window of
@@ -252,6 +261,26 @@ object PcBarSettings {
     @JvmOverloads
     fun isAttachMaximized(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
         read(context, ATTACH_MAXIMIZED, 0, user) && isFloating(context, user)
+
+    @JvmStatic
+    @JvmOverloads
+    fun isOpaqueMaximized(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        read(context, OPAQUE_MAXIMIZED, 0, user)
+
+    /**
+     * Whether the bars of [displayId] are opaque now ([OPAQUE_MAXIMIZED] on, and the focused window
+     * maximized), again on every change of either.
+     */
+    fun opaqueForMaximized(context: Context, displayId: Int): Flow<Boolean> =
+        combine(
+                observe(context, OPAQUE_MAXIMIZED) { isOpaqueMaximized(context) },
+                observeUri(context, Settings.System.getUriFor(attachedKey(displayId))) {
+                    isAttached(context, displayId)
+                },
+            ) { isOn, isMaximized ->
+                isOn && isMaximized
+            }
+            .distinctUntilChanged()
 
     /** Whether the focused window of [displayId] is maximized now ([ATTACHED]). */
     @JvmStatic
@@ -431,6 +460,10 @@ object PcBarSettings {
 
     /** [current] value of the Settings.Secure [name], again on every change of it. */
     private fun observe(context: Context, name: String, current: () -> Boolean): Flow<Boolean> =
+        observeUri(context, Settings.Secure.getUriFor(name), current)
+
+    /** [current] value of the setting at [uri], again on every change of it. */
+    private fun observeUri(context: Context, uri: Uri, current: () -> Boolean): Flow<Boolean> =
         callbackFlow {
                 val observer =
                     object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -438,12 +471,7 @@ object PcBarSettings {
                             trySend(current())
                         }
                     }
-                context.contentResolver.registerContentObserver(
-                    Settings.Secure.getUriFor(name),
-                    false,
-                    observer,
-                    UserHandle.USER_ALL,
-                )
+                context.contentResolver.registerContentObserver(uri, false, observer, UserHandle.USER_ALL)
                 trySend(current())
                 awaitClose { context.contentResolver.unregisterContentObserver(observer) }
             }

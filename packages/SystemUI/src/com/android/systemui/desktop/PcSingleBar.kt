@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import com.android.compose.animation.scene.OverlayKey
 import java.util.WeakHashMap
+import kotlin.math.roundToInt
 
 /**
  * The single bar layout of a PC (Settings.Secure pc_single_bar): no bar at the top, the status
@@ -80,24 +81,37 @@ object PcSingleBar {
     }
 
     /**
-     * Left edge of the notifications chip (the bell) on the screen, in pixels, or NaN before it was
-     * laid out. The notifications shade opens above it, as the clipboard panel opens above its
-     * button. Main thread only.
+     * Middle of the status icons' button (the quick settings) on the screen, in pixels, or NaN
+     * before it was laid out. Main thread only.
      */
     @JvmStatic
-    var notificationsChipStartPx = Float.NaN
+    var quickSettingsChipCenterPx = Float.NaN
+
+    /** Middle of the bell (the notifications) on the screen, in pixels, or NaN. Main thread only. */
+    @JvmStatic
+    var notificationsChipCenterPx = Float.NaN
 
     /**
-     * Left edge, in pixels, of the notifications panel that opens above the bell, or null while the
-     * bell was not laid out. The panel keeps [paddingPx] from the screen edges and stays on the
-     * screen. The notification stack, a legacy view, is placed with the same number, so it never
-     * sits at another side than its panel.
+     * Middle of the button that opens a panel of the single bar, on the screen, or NaN while it was
+     * not laid out. Like the bar's other popups, the panel opens above its button (#346): the
+     * notifications above the bell with the separate panels ([isSeparate]), else above the status
+     * icons, where one button opens the quick settings with the notifications stacked on them.
      */
     @JvmStatic
-    fun findNotificationsPanelStartPx(screenWidthPx: Int, panelWidthPx: Int, paddingPx: Int): Int? {
-        if (notificationsChipStartPx.isNaN()) return null
-        val room = (screenWidthPx - panelWidthPx - paddingPx * 2).coerceAtLeast(0)
-        return paddingPx + notificationsChipStartPx.toInt().coerceIn(0, room)
+    fun findPanelAnchorPx(isNotificationsPanel: Boolean, isSeparate: Boolean): Float =
+        if (isNotificationsPanel && isSeparate) notificationsChipCenterPx else quickSettingsChipCenterPx
+
+    /**
+     * Left edge, in pixels, of a panel [panelWidthPx] wide centered over [anchorPx]
+     * ([findPanelAnchorPx]), or null while the button was not laid out. The panel keeps [paddingPx]
+     * from the screen's edges. The notification stack, a legacy view, is placed with the same
+     * number as its panel, so it never sits at another place than the panel.
+     */
+    @JvmStatic
+    fun findPanelStartPx(anchorPx: Float, screenWidthPx: Int, panelWidthPx: Int, paddingPx: Int): Int? {
+        if (anchorPx.isNaN()) return null
+        val last = (screenWidthPx - panelWidthPx - paddingPx).coerceAtLeast(paddingPx)
+        return (anchorPx - panelWidthPx / 2f).roundToInt().coerceIn(paddingPx, last)
     }
 
     /**

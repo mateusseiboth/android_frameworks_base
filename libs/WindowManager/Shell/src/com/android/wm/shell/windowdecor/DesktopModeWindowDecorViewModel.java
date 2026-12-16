@@ -484,7 +484,7 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
         mDesktopUserRepositories = desktopUserRepositories;
         mShellController = shellController;
         mDisplayController = displayController;
-        mPcBarAttachReporter = new PcBarAttachReporter(context, displayController);
+        mPcBarAttachReporter = new PcBarAttachReporter(context, displayController, mainHandler);
         mDisplayInsetsController = displayInsetsController;
         mSyncQueue = syncQueue;
         mTransitions = transitions;
