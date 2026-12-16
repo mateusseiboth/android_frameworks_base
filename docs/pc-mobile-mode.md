@@ -64,11 +64,19 @@ sistema nunca é afetado, mesmo que o usuário o coloque na lista. Qualquer exce
 | `pc_device_profile_enabled` | 0/1 | Liga o modo. Padrão desligado |
 | `pc_device_profile_id` | texto | Nome do arquivo de perfil sem `.properties` (ex.: `pixel_9a`). Vazio = só estado seguro |
 | `pc_device_profile_packages` | lista por vírgula | Pacotes extras além de `com.android.vending`, `com.google.android.gms`, `com.google.android.gsf` |
-| `pc_device_profile_all_apps` | 0/1 | Opção global: todo app **que não é de sistema** recebe o aparelho sem estar na lista (exige `enabled`=1). Apps de sistema (desktop, Launcher, SystemUI, nossos apps) nunca entram por aqui; os 3 fixos entram sempre. Apps já abertos mudam ao reiniciar |
+| `pc_device_profile_all_apps` | 0/1 | Modo "Todos os apps" (modo celular do sistema): todo app **que não é de sistema** recebe o aparelho, menos os de `pc_device_profile_excluded` (exige `enabled`=1). Nesse modo os 3 fixos (Play Store, Play Services/microG, GSF) **nunca** recebem, nem os apps de sistema (desktop, Launcher3, SystemUI, Settings, nossos apps Pc*), e `pc_device_profile_packages` não é usada. 0 = "Apps escolhidos" (os 3 fixos + a lista) |
+| `pc_device_profile_excluded` | lista por vírgula | Só no "Todos os apps": pacotes que continuam vendo o PC, além dos de sistema e dos 3 fixos. Ao ligar o "Todos os apps", os launchers instalados pelo usuário entram nela |
 | `pc_device_profile_generation` | inteiro | Sobe a cada troca (invalida caches; o `MobileModeController` incrementa) |
 
 O app lê as chaves **ao iniciar**. Trocar de perfil ou desligar vale depois de um force-stop do app alvo;
 o `MobileModeController` já faz isso para a lista inteira. Não precisa reiniciar o sistema.
+
+No "Todos os apps" o `MobileModeController` **não** fecha os apps abertos ao ligar, desligar ou trocar de perfil
+(seria fechar todos): cada app muda na próxima vez que o processo dele subir. Fecha só o que muda de lado: ao trocar
+de modo, os 3 fixos e a lista de escolhidos; ao mexer nas exclusões, só os pacotes que entraram ou saíram da lista.
+A decisão por pacote é uma função pura (`MobileMode.isMarked`) das chaves do pacote de core settings, chamada no
+`ProcessList` (lado nativo) e no `ActivityThread` (lado Java): custa um `split` da lista por início de processo, sem
+binder.
 
 ## Perfis
 
@@ -127,7 +135,8 @@ Enquanto isso não for feito, os módulos existem mas nenhuma imagem os instala.
 
 API para o Settings (app de sistema com `WRITE_SECURE_SETTINGS` e `FORCE_STOP_PACKAGES`):
 `com.android.internal.pc.MobileModeController` (`isEnabled`, `getProfileId`, `getExtraPackages`,
-`listProfiles`, `setEnabled`, `setProfile`, `setExtraPackages`, `isAllApps`, `setAllApps`). `DeviceProfile.getName()` é o texto da
+`listProfiles`, `setEnabled`, `setProfile`, `setExtraPackages`, `isAllApps`, `setAllApps`, `getExcludedPackages`,
+`setExcludedPackages`). `DeviceProfile.getName()` é o texto da
 linha da lista.
 
 UI implementada (precisa de build para testar):
@@ -137,6 +146,9 @@ UI implementada (precisa de build para testar):
   aparelhos em diálogo de radio ("Este PC" no topo = id vazio, só estado seguro), "Apps que recebem o
   aparelho" (os 3 fixos mais os extras, com adicionar e remover). Tudo por `MobileModeController`, que já faz
   o force-stop dos apps marcados. Só aparece se algum dos 3 pacotes fixos está instalado.
+  Escolha "Apps" com "Apps escolhidos" / "Todos os apps": no segundo a lista vira "Apps que continuam vendo este
+  PC", com as linhas fixas (apps do sistema, Play Store, Play Services, GSF) e as exclusões do usuário (adicionar e
+  remover; o seletor mostra só apps que não são de sistema).
 - **Ladrilho** "Modo celular" (`SystemUI/.../qs/tiles/PcMobileModeTile.kt`, spec `pc_mobile_mode`): toque
   liga e desliga, subtítulo mostra o perfil, toque longo abre Sistema. Não entra sozinho nas Configurações
   rápidas: o usuário o adiciona pela edição.
