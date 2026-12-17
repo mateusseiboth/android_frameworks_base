@@ -23,6 +23,7 @@ import com.android.compose.animation.scene.UserActionResult
 import com.android.compose.animation.scene.UserActionResult.HideOverlay
 import com.android.compose.animation.scene.UserActionResult.ShowOverlay
 import com.android.compose.animation.scene.UserActionResult.ShowOverlay.HideCurrentOverlays
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.qs.panels.ui.viewmodel.EditModeViewModel
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.ui.viewmodel.SceneContainerArea.BottomEdge
@@ -48,7 +49,7 @@ constructor(private val editModeViewModel: EditModeViewModel) : UserActionsViewM
                         put(Swipe.Up(fromSource = BottomEdge), hideQuickSettings)
                     } else {
                         put(Back, hideQuickSettings)
-                        put(Swipe.Up, hideQuickSettings)
+                        put(PcSingleBar.findPanelHideSwipe(), hideQuickSettings)
                     }
 
                     put(

@@ -28,6 +28,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import com.android.compose.animation.scene.OverlayKey
+import com.android.compose.animation.scene.Swipe
+import com.android.compose.animation.scene.UserAction
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
 
@@ -61,6 +63,14 @@ object PcSingleBar {
     @JvmStatic
     fun isEnabledInProcess(): Boolean =
         ActivityThread.currentApplication()?.let { isEnabled(it) } == true
+
+    /**
+     * The swipe that closes a shade panel. The single bar's panels open from the bottom of the
+     * screen, above their button, so a swipe down closes them; elsewhere AOSP's swipe up, for
+     * panels that come down from the top.
+     */
+    @JvmStatic
+    fun findPanelHideSwipe(): UserAction = if (isEnabledInProcess()) Swipe.Down else Swipe.Up
 
     private val widthListeners = WeakHashMap<View, (Int) -> Unit>()
 
