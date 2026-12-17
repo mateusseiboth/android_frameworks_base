@@ -31,6 +31,7 @@ import android.util.Slog;
 import android.util.SparseBooleanArray;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 import java.util.Objects;
 
@@ -55,6 +56,10 @@ import java.util.Objects;
  * the built-in keyboard sends Meta+Shift+F23, which must reach the assistant gesture (#345). The touchpad
  * keys come alone (the WMI hotkey devices have no modifiers of their own); Fn is not checked, since a
  * keyboard that reports it holds it for the touchpad key.
+ *
+ * <p>With {@link InputSettings#PC_TOUCHPAD_OFF_WITH_MOUSE} on (off by default) the touchpad is
+ * also off while an external mouse is connected, and comes back when the last one goes. Mice are
+ * removed on suspend and added again on resume, so the device listener follows them.
  */
 final class PcTouchpadToggleController implements InputManager.InputDeviceListener {
 
@@ -85,6 +90,8 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     // The last KEY_TOUCHPAD_OFF / KEY_TOUCHPAD_ON of the embedded controller: true after an OFF.
     private boolean mEcOff;
     private boolean mTabletMode;
+    // Whether an external mouse was connected at the last update, for the dump.
+    private boolean mMouseConnected;
 
     PcTouchpadToggleController(@NonNull Context context, @NonNull Looper looper,
             @NonNull NativeInputManagerService nativeService) {
@@ -110,6 +117,14 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
                 }, UserHandle.USER_ALL);
         resolver.registerContentObserver(Settings.Global.getUriFor(InputSettings.PC_TABLET_MODE),
                 false, new ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        update();
+                    }
+                }, UserHandle.USER_ALL);
+        resolver.registerContentObserver(
+                Settings.Global.getUriFor(InputSettings.PC_TOUCHPAD_OFF_WITH_MOUSE), false,
+                new ContentObserver(mHandler) {
                     @Override
                     public void onChange(boolean selfChange) {
                         update();
@@ -201,7 +216,9 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     }
 
     private boolean isEffectivelyOff() {
-        return !mTabletMode && (isOff() || mEcOff);
+        mMouseConnected = hasExternalMouse();
+        return !mTabletMode && (isOff() || mEcOff
+                || (mMouseConnected && InputSettings.isPcTouchpadOffWithMouse(mContext)));
     }
 
     private boolean isOff() {
@@ -216,6 +233,8 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     @Override
     public void onInputDeviceRemoved(int deviceId) {
         mDisabledIds.delete(deviceId);
+        // The last external mouse may have gone.
+        update();
     }
 
     @Override
@@ -259,8 +278,41 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
                         || device.supportsSource(InputDevice.SOURCE_MOUSE));
     }
 
+    private boolean hasExternalMouse() {
+        for (int deviceId : mInputManager.getInputDeviceIds()) {
+            final InputDevice device = mInputManager.getInputDevice(deviceId);
+            if (device != null && isExternalMouse(device)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A mouse connected to the PC (USB, Bluetooth). Only a relative pointer counts: InputReader's
+     * cursor mapper, which takes a device with REL_X, REL_Y and a mouse button, gives it an X
+     * range on the mouse source, or a relative X range on the relative mouse source while an app
+     * captures the pointer. A keyboard counts only through such a pointer of its own. Touchpads, touchscreens and pens are left out, and so is a
+     * pointing interface on an internal USB port, such as one of a built-in USB keyboard.
+     */
+    private boolean isExternalMouse(@NonNull InputDevice device) {
+        if (device.isVirtual() || !device.isExternal() || !device.isEnabled()
+                || device.supportsSource(InputDevice.SOURCE_TOUCHPAD)
+                || device.supportsSource(InputDevice.SOURCE_TOUCHSCREEN)
+                || device.supportsSource(InputDevice.SOURCE_STYLUS)) {
+            return false;
+        }
+        if (device.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_MOUSE) == null
+                && device.getMotionRange(MotionEvent.AXIS_RELATIVE_X,
+                        InputDevice.SOURCE_MOUSE_RELATIVE) == null) {
+            return false;
+        }
+        return !PcBuiltInUsb.isBuiltIn(mNative, device);
+    }
+
     void dump(IndentingPrintWriter ipw) {
         ipw.println(TAG + ": off=" + isOff() + " ecOff=" + mEcOff + " tabletMode=" + mTabletMode
-                + " disabledDeviceIds=" + mDisabledIds);
+                + " offWithMouse=" + InputSettings.isPcTouchpadOffWithMouse(mContext)
+                + " mouseConnected=" + mMouseConnected + " disabledDeviceIds=" + mDisabledIds);
     }
 }

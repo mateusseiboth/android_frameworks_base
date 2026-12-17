@@ -358,6 +358,34 @@ public class InputSettings {
         Settings.Global.putInt(context.getContentResolver(), PC_TOUCHSCREEN_OFF, off ? 1 : 0);
     }
 
+    /**
+     * Settings.Global key of a PC's touchpad option (1 on, 0 off, the default): while it is 1,
+     * the built-in touchpad is off whenever an external mouse is connected.
+     * @hide
+     */
+    public static final String PC_TOUCHPAD_OFF_WITH_MOUSE = "pc_touchpad_off_with_mouse";
+
+    /**
+     * Whether a PC's built-in touchpad turns off while an external mouse is connected
+     * ({@link #PC_TOUCHPAD_OFF_WITH_MOUSE}).
+     * @hide
+     */
+    public static boolean isPcTouchpadOffWithMouse(@NonNull Context context) {
+        return Settings.Global.getInt(context.getContentResolver(), PC_TOUCHPAD_OFF_WITH_MOUSE, 0)
+                != 0;
+    }
+
+    /**
+     * Turns on or off the option that turns a PC's built-in touchpad off while an external mouse
+     * is connected ({@link #PC_TOUCHPAD_OFF_WITH_MOUSE}).
+     * @hide
+     */
+    @RequiresPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+    public static void setPcTouchpadOffWithMouse(@NonNull Context context, boolean enabled) {
+        Settings.Global.putInt(context.getContentResolver(), PC_TOUCHPAD_OFF_WITH_MOUSE,
+                enabled ? 1 : 0);
+    }
+
 
     /**
      * Gets the touchpad pointer speed.
