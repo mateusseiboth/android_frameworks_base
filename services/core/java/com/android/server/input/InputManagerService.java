@@ -390,6 +390,7 @@ public class InputManagerService extends IInputManager.Stub
     // Turns the built-in keyboard and touchpad off in a PC's tablet mode
     private final PcTabletModeController mPcTabletModeController;
     private final PcTouchpadToggleController mPcTouchpadToggleController;
+    private final PcTouchscreenToggleController mPcTouchscreenToggleController;
 
     // Manages virtual input devices
     private final VirtualInputDeviceController mVirtualInputDeviceController;
@@ -594,6 +595,8 @@ public class InputManagerService extends IInputManager.Stub
                 this::notifyPcTabletModeAppDevicesChanged);
         mPcTouchpadToggleController = new PcTouchpadToggleController(mContext, injector.getLooper(),
                 mNative);
+        mPcTouchscreenToggleController = new PcTouchscreenToggleController(mContext,
+                injector.getLooper(), mNative);
         mVirtualInputDeviceController = new VirtualInputDeviceController(
                 mContext, mContext.getMainThreadHandler(), this);
         mModifierKeyRemapper = new ModifierKeyRemapper(mContext, mNative, mDataStore,
@@ -725,6 +728,7 @@ public class InputManagerService extends IInputManager.Stub
         mKeyboardLedController.systemRunning();
         mPcTabletModeController.systemRunning();
         mPcTouchpadToggleController.systemRunning();
+        mPcTouchscreenToggleController.systemRunning();
         mModifierKeyRemapper.systemRunning();
         if (com.android.hardware.input.Flags.controllerRemapping()) {
             mInputDeviceRemapper.systemRunning();
@@ -2424,6 +2428,7 @@ public class InputManagerService extends IInputManager.Stub
         mKeyboardLedController.dump(ipw);
         mPcTabletModeController.dump(ipw);
         mPcTouchpadToggleController.dump(ipw);
+        mPcTouchscreenToggleController.dump(ipw);
         mKeyboardGlyphManager.dump(ipw);
         mKeyGestureController.dump(ipw);
         mVirtualInputDeviceController.dump(ipw);

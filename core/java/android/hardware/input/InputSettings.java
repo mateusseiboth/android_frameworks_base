@@ -317,6 +317,47 @@ public class InputSettings {
         Settings.Global.putInt(context.getContentResolver(), PC_TABLET_MODE, enabled ? 1 : 0);
     }
 
+    /**
+     * Settings.Global key of a PC's built-in touchscreen (1 off, 0 on): while it is 1, the
+     * built-in touchscreen is disabled, for a damaged panel that touches by itself. External
+     * touch monitors keep working.
+     * @hide
+     */
+    public static final String PC_TOUCHSCREEN_OFF = "pc_touchscreen_off";
+
+    /**
+     * Settings.Global key the input service sets to 1 once it has seen a built-in touchscreen.
+     * Only the input service can tell one from an external touch monitor.
+     * @hide
+     */
+    public static final String PC_TOUCHSCREEN_SEEN = "pc_touchscreen_seen";
+
+    /**
+     * Whether a PC has a built-in touchscreen to turn off: one was seen, or it is off already.
+     * @hide
+     */
+    public static boolean isPcTouchscreenToggleAvailable(@NonNull Context context) {
+        return Settings.Global.getInt(context.getContentResolver(), PC_TOUCHSCREEN_SEEN, 0) != 0
+                || isPcTouchscreenOff(context);
+    }
+
+    /**
+     * Whether a PC's built-in touchscreen is turned off ({@link #PC_TOUCHSCREEN_OFF}).
+     * @hide
+     */
+    public static boolean isPcTouchscreenOff(@NonNull Context context) {
+        return Settings.Global.getInt(context.getContentResolver(), PC_TOUCHSCREEN_OFF, 0) != 0;
+    }
+
+    /**
+     * Turns a PC's built-in touchscreen off or on ({@link #PC_TOUCHSCREEN_OFF}).
+     * @hide
+     */
+    @RequiresPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+    public static void setPcTouchscreenOff(@NonNull Context context, boolean off) {
+        Settings.Global.putInt(context.getContentResolver(), PC_TOUCHSCREEN_OFF, off ? 1 : 0);
+    }
+
 
     /**
      * Gets the touchpad pointer speed.
