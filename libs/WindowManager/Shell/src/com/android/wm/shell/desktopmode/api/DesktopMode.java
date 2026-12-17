@@ -121,4 +121,18 @@ public interface DesktopMode {
      * display coordinates, or leaves it ({@code isHovering} false).
      */
     default void onStatusBarHoverChanged(int displayId, boolean isHovering, float x, float y) { }
+
+    /**
+     * PC: whether a three finger touchpad swipe on the display switches desks: a desk is active
+     * there and Overview is closed.
+     */
+    default boolean isDeskSwipeAllowed(int displayId) {
+        return false;
+    }
+
+    /**
+     * PC: activates the desk after ({@code next}) or before the active one on the display, with
+     * the animation of the keyboard shortcut. Nothing happens at the first or the last desk.
+     */
+    default void activateAdjacentDesk(int displayId, boolean next) { }
 }

@@ -2379,6 +2379,19 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
         }
 
         @Override
+        public boolean canMoveToNewDesk(@NonNull RunningTaskInfo taskInfo) {
+            return mDesktopTasksController.canMoveTaskToNewDesk(taskInfo);
+        }
+
+        @Override
+        public void onMoveToNewDesk(@NonNull RunningTaskInfo taskInfo) {
+            WdLog.logD(TAG, "Using DefaultWindowDecorationActions to move task=%d to a new desk",
+                    taskInfo.taskId);
+            mDesktopTasksController.moveTaskToNewDesk(taskInfo.taskId,
+                    DesktopModeTransitionSource.APP_HANDLE_MENU_BUTTON);
+        }
+
+        @Override
         public void onOpenHandleMenu(int taskId) {
             WdLog.logD(TAG, "Using DefaultWindowDecorationActions to open handle menu for task=%d",
                     taskId);

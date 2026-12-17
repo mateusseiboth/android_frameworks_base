@@ -123,6 +123,11 @@ private constructor(
     private val isViewAboveStatusBar: Boolean
         get() = (DesktopModeFlags.ENABLE_HANDLE_INPUT_FIX.isTrue() && !taskInfo.isFreeform)
 
+    // PC: "Move to new desk" is offered for desktop windows while one more desk fits. Read once,
+    // before the menu height below needs it.
+    private val shouldShowNewDeskButton: Boolean =
+        windowDecorationActions.canMoveToNewDesk(taskInfo)
+
     private val pillTopMargin: Int =
         loadDimensionPixelSize(R.dimen.desktop_mode_handle_menu_pill_spacing_margin)
     private val menuWidth = loadDimensionPixelSize(R.dimen.desktop_mode_handle_menu_width)
@@ -159,6 +164,7 @@ private constructor(
                 shouldShowChangeAspectRatioButton ||
                 shouldShowGameControlsButton ||
                 shouldShowAlwaysOnTopButton ||
+                shouldShowNewDeskButton ||
                 shouldShowRestartButton
 
     private var loadAppInfoJob: Job? = null
@@ -227,6 +233,7 @@ private constructor(
                     splitScreenController = splitScreenController,
                     decorThemeUtilFactory = decorThemeUtilFactory,
                     shouldShowAlwaysOnTopButton = shouldShowAlwaysOnTopButton,
+                    shouldShowNewDeskButton = shouldShowNewDeskButton,
                 )
                 .apply {
                     bind(taskInfo, shouldShowMoreActionsPill)
@@ -512,6 +519,9 @@ private constructor(
             menuHeight -=
                 loadDimensionPixelSize(R.dimen.desktop_mode_handle_menu_always_on_top_height)
         }
+        if (!shouldShowNewDeskButton) {
+            menuHeight -= loadDimensionPixelSize(R.dimen.desktop_mode_handle_menu_new_desk_height)
+        }
         if (!shouldShowRestartButton) {
             menuHeight -=
                 loadDimensionPixelSize(R.dimen.desktop_mode_handle_menu_restart_button_height)
@@ -567,6 +577,7 @@ private constructor(
         private val splitScreenController: SplitScreenController,
         private val decorThemeUtilFactory: DecorThemeUtil.Factory,
         private val shouldShowAlwaysOnTopButton: Boolean = false,
+        private val shouldShowNewDeskButton: Boolean = false,
     ) : OnClickListener {
         val rootView =
             LayoutInflater.from(context)
@@ -646,6 +657,8 @@ private constructor(
             moreActionsPill.requireViewById<HandleMenuActionButton>(R.id.game_controls_button)
         private val alwaysOnTopBtn =
             moreActionsPill.requireViewById<HandleMenuActionButton>(R.id.always_on_top_button)
+        private val newDeskBtn =
+            moreActionsPill.requireViewById<HandleMenuActionButton>(R.id.new_desk_button)
 
         // Restart Pill.
         private val restartPill = rootView.requireViewById<View>(R.id.handle_menu_restart_pill)
@@ -668,6 +681,7 @@ private constructor(
                 changeAspectRatioBtn,
                 gameControlsBtn,
                 alwaysOnTopBtn,
+                newDeskBtn,
                 restartBtn,
                 manageWindowBtn,
                 collapseMenuButton,
@@ -718,6 +732,9 @@ private constructor(
                 }
                 R.id.always_on_top_button -> {
                     windowDecorationActions.onToggleAlwaysOnTop(taskInfo)
+                }
+                R.id.new_desk_button -> {
+                    windowDecorationActions.onMoveToNewDesk(taskInfo)
                 }
                 R.id.handle_menu_restart_button -> {
                     windowDecorationActions.onRestart(taskInfo.taskId)
@@ -848,6 +865,7 @@ private constructor(
                     changeAspectRatioBtn to shouldShowChangeAspectRatioButton,
                     gameControlsBtn to shouldShowGameControlsButton,
                     alwaysOnTopBtn to shouldShowAlwaysOnTopButton,
+                    newDeskBtn to shouldShowNewDeskButton,
                     restartBtn to shouldShowRestartButton,
                 )
             val firstVisible = buttons.find { it.second }?.first

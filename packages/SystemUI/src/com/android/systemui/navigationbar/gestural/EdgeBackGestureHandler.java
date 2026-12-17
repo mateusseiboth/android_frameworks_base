@@ -58,6 +58,7 @@ import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.Trace;
 import android.provider.DeviceConfig;
+import android.provider.Settings;
 import android.util.ArraySet;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -146,6 +147,27 @@ public class EdgeBackGestureHandler {
 
     public static final boolean DEBUG_MISSING_GESTURE = false;
     public static final String DEBUG_MISSING_GESTURE_TAG = "NoBackGesture";
+
+    /**
+     * PC: what a three finger sideways touchpad swipe does while a desk is active on the display,
+     * a Settings.Secure string of the current user: {@link #THREE_FINGER_HORIZONTAL_DESKS}
+     * switches to the desk before or after the active one (also when unset),
+     * {@link #THREE_FINGER_HORIZONTAL_BACK} keeps Back. Outside a desk the swipe is always Back.
+     */
+    public static final String PC_TOUCHPAD_THREE_FINGER_HORIZONTAL =
+            "pc_touchpad_three_finger_horizontal";
+    public static final String THREE_FINGER_HORIZONTAL_DESKS = "desks";
+    public static final String THREE_FINGER_HORIZONTAL_BACK = "back";
+
+    // PC: the desk switch waits while the lock screen, the shade or a system dialog is up, so the
+    // swipe keeps closing them as Back.
+    private static final long DESK_SWIPE_BLOCKING_FLAGS =
+            QuickStepContract.SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING
+                    | QuickStepContract.SYSUI_STATE_BOUNCER_SHOWING
+                    | QuickStepContract.SYSUI_STATE_NOTIFICATION_PANEL_EXPANDED
+                    | QuickStepContract.SYSUI_STATE_QUICK_SETTINGS_EXPANDED
+                    | QuickStepContract.SYSUI_STATE_DIALOG_SHOWING
+                    | SYSUI_STATE_TOUCHPAD_GESTURES_DISABLED;
 
     private ISystemGestureExclusionListener mGestureExclusionListener =
             new ISystemGestureExclusionListener.Stub() {
@@ -282,6 +304,11 @@ public class EdgeBackGestureHandler {
     private boolean mIsBackGestureAllowed;
     private boolean mIsLongSwipeEnabled;
     private boolean mIsTrackpadThreeFingerSwipe;
+    // PC: the three finger swipe in progress switches desks instead of going back, and was taken
+    // from the apps once it moved sideways.
+    private boolean mIsTrackpadDeskSwipe;
+    private boolean mTrackpadDeskSwipeTaken;
+    private float mDeskSwipeThreshold;
     private boolean mIsButtonForcedVisible;
 
     private final Map<Integer, DisplayBackGestureHandler> mDisplayBackGestureHandlers =
@@ -627,6 +654,8 @@ public class EdgeBackGestureHandler {
         mTouchSlop = mViewConfiguration.getScaledTouchSlop() * backGestureSlop;
         mBackSwipeLinearThreshold = res.getDimension(
                 com.android.internal.R.dimen.navigation_edge_action_progress_threshold);
+        // The desk switch takes the distance that commits Back (BackPanelController).
+        mDeskSwipeThreshold = res.getDimension(R.dimen.navigation_edge_action_drag_threshold);
         mNonLinearFactor = getDimenFloat(res,
                 com.android.internal.R.dimen.back_progress_non_linear_factor);
         updateBackAnimationThresholds();
@@ -1160,6 +1189,12 @@ public class EdgeBackGestureHandler {
             // Verify if this is in within the touch region and we aren't in immersive mode, and
             // either the bouncer is showing or the notification panel is hidden
             displayBackGestureHandler.setBatchingEnabled(false);
+            mIsTrackpadDeskSwipe = mIsTrackpadThreeFingerSwipe
+                    && isTrackpadDeskSwipeAllowed(ev.getDisplayId());
+            if (mIsTrackpadDeskSwipe) {
+                startTrackpadDeskSwipe(ev);
+                return;
+            }
             if (mIsTrackpadThreeFingerSwipe) {
                 // Since trackpad gestures don't have zones, this will be determined later by the
                 // direction of the gesture. {@code mIsOnLeftEdge} is set to false to begin with.
@@ -1214,6 +1249,8 @@ public class EdgeBackGestureHandler {
                     mGestureBlockingActivityRunning.get(), mIsInPip, mDisplaySize,
                     mEdgeWidthLeft, mLeftInset, mEdgeWidthRight, mRightInset,
                     displayBackGestureHandler.getExcludeRegion()));
+        } else if (mIsTrackpadDeskSwipe) {
+            onTrackpadDeskSwipe(ev);
         } else if (mAllowGesture || mLogGesture) {
             boolean mLastFrameThresholdCrossed = mThresholdCrossed;
             if (!mThresholdCrossed) {
@@ -1290,6 +1327,75 @@ public class EdgeBackGestureHandler {
         }
     }
 
+
+    /**
+     * PC: whether the three finger touchpad swipe starting now switches desks instead of going
+     * back: desks is the choice in Settings, nothing that Back closes is showing, and a desk is
+     * active on the display with Overview closed.
+     */
+    private boolean isTrackpadDeskSwipeAllowed(int displayId) {
+        if ((mSysUiFlags & DESK_SWIPE_BLOCKING_FLAGS) != 0 || !isDeskSwipeChosen()) {
+            return false;
+        }
+        return mDesktopModeOptional.map(dm -> dm.isDeskSwipeAllowed(displayId)).orElse(false);
+    }
+
+    private boolean isDeskSwipeChosen() {
+        String choice = Settings.Secure.getStringForUser(mContext.getContentResolver(),
+                PC_TOUCHPAD_THREE_FINGER_HORIZONTAL, mUserTracker.getUserId());
+        return !THREE_FINGER_HORIZONTAL_BACK.equals(choice);
+    }
+
+    private void startTrackpadDeskSwipe(MotionEvent ev) {
+        mAllowGesture = false;
+        mLogGesture = false;
+        mTrackpadDeskSwipeTaken = false;
+        mDownPoint.set(ev.getX(), ev.getY());
+    }
+
+    /**
+     * PC: one desk per swipe, without wrapping around, like GNOME: fingers moving left show the
+     * desk on the right. Once the fingers move sideways the swipe is taken from the apps and the
+     * launcher; an upward or downward swipe is left to the launcher (three fingers up is
+     * Overview). The desk changes when the fingers lift past the distance that commits Back.
+     */
+    private void onTrackpadDeskSwipe(MotionEvent ev) {
+        int action = ev.getActionMasked();
+        float dx = ev.getX() - mDownPoint.x;
+        if (action == MotionEvent.ACTION_CANCEL) {
+            mIsTrackpadDeskSwipe = false;
+            return;
+        }
+        if (action == MotionEvent.ACTION_MOVE && !mTrackpadDeskSwipeTaken) {
+            takeTrackpadDeskSwipeIfSideways(ev, Math.abs(dx),
+                    Math.abs(ev.getY() - mDownPoint.y));
+            return;
+        }
+        if (action != MotionEvent.ACTION_UP || !mTrackpadDeskSwipeTaken
+                || Math.abs(dx) < mDeskSwipeThreshold) {
+            return;
+        }
+        mIsTrackpadDeskSwipe = false;
+        int displayId = ev.getDisplayId();
+        boolean next = dx < 0;
+        mDesktopModeOptional.ifPresent(dm -> dm.activateAdjacentDesk(displayId, next));
+    }
+
+    private void takeTrackpadDeskSwipeIfSideways(MotionEvent ev, float absDx, float absDy) {
+        if (absDy > absDx && absDy > mTouchSlop) {
+            mIsTrackpadDeskSwipe = false;
+            return;
+        }
+        if (absDx <= absDy || absDx <= mTouchSlop) {
+            return;
+        }
+        mTrackpadDeskSwipeTaken = true;
+        DisplayBackGestureHandler displayBackGestureHandler = mDisplayBackGestureHandlers.get(
+                ev.getDisplayId());
+        if (displayBackGestureHandler != null) {
+            displayBackGestureHandler.pilferPointers();
+        }
+    }
 
     private void pilferPointers(int displayId) {
         DisplayBackGestureHandler displayBackGestureHandler = mDisplayBackGestureHandlers.get(

@@ -2860,13 +2860,15 @@ class DesktopTasksController(
 
     /**
      * Start an intent through a launch transition for starting tasks whose transition does not get
-     * handled by [handleRequest]
+     * handled by [handleRequest]. PC: [targetDeskId] launches into that desk instead of the default
+     * one of [displayId] ([startLaunchIntentInNewDesk]).
      */
     fun startLaunchIntentTransition(
         pendingIntent: PendingIntent,
         options: Bundle,
         displayId: Int,
         userId: Int = shellController.currentUserId,
+        targetDeskId: Int? = null,
     ) {
         logV(
             "startLaunchIntentTransition: displayId=%d userId=%d pendingIntent=%s options=%s",
@@ -2906,7 +2908,7 @@ class DesktopTasksController(
                 /* taskInfo= */ null,
             )
         val bounds = rememberedBounds ?: calculateDefaultDesktopTaskBounds(displayLayout)
-        val deskId = getOrCreateDefaultDeskId(displayId, userId) ?: return
+        val deskId = targetDeskId ?: getOrCreateDefaultDeskId(displayId, userId) ?: return
         val stableBounds = Rect().also { displayLayout.getStableBounds(it) }
         cascadeWindow(
             context,
@@ -5789,6 +5791,78 @@ class DesktopTasksController(
     }
 
     /**
+     * PC: whether a three finger touchpad swipe on [displayId] switches desks (SystemUI's
+     * EdgeBackGestureHandler): a desk is active there and Overview is closed. Otherwise the swipe
+     * stays Back.
+     */
+    fun isDeskSwipeAllowed(displayId: Int): Boolean =
+        isDisplayInDesktopMode(displayId) && !shellController.isOverviewVisible(displayId)
+
+    /**
+     * PC: the three finger touchpad swipe. Activates the desk after ([next]) or before the active
+     * one on [displayId] with the animation of the keyboard shortcut. Nothing happens at the first
+     * or the last desk: the swipe never wraps around nor creates a desk.
+     */
+    fun activateAdjacentDesk(displayId: Int, next: Boolean) {
+        val userId = userRepositories.current.userId
+        logV("activateAdjacentDesk displayId=%d next=%b", displayId, next)
+        if (next) {
+            activateNextDesk(displayId, userId, EnterReason.UNKNOWN_ENTER)
+            return
+        }
+        activatePreviousDesk(displayId, userId, EnterReason.UNKNOWN_ENTER)
+    }
+
+    /**
+     * PC: whether "Move to new desk" is offered for [taskInfo] in the window menu: a desktop window
+     * whose display can take one more desk.
+     */
+    fun canMoveTaskToNewDesk(taskInfo: RunningTaskInfo): Boolean =
+        taskInfo.isFreeform &&
+            desksController.canCreateDeskInDisplay(taskInfo.displayId, taskInfo.userId)
+
+    /**
+     * PC: creates a desk on the display of [taskId] and moves the task there, which activates the
+     * new desk (the window menu and the taskbar's menu). Nothing happens when the desk limit is
+     * reached.
+     */
+    fun moveTaskToNewDesk(taskId: Int, transitionSource: DesktopModeTransitionSource) {
+        val task = shellTaskOrganizer.getRunningTaskInfo(taskId)
+        val displayId = task?.displayId ?: focusTransitionObserver.globallyFocusedDisplayId
+        val userId = task?.userId ?: shellController.currentUserId
+        logV("moveTaskToNewDesk taskId=%d displayId=%d", taskId, displayId)
+        desksController.createDesk(displayId = displayId, userId = userId) { deskId ->
+            moveTaskToDesk(
+                taskId = taskId,
+                deskId = deskId,
+                userId = userId,
+                transitionSource = transitionSource,
+            )
+        }
+    }
+
+    /**
+     * PC: creates a desk on [displayId] and starts [pendingIntent] in it as
+     * [startLaunchIntentTransition] does, which activates the new desk ("Open in new desk" in the
+     * taskbar's menu). Nothing happens when the desk limit is reached.
+     */
+    fun startLaunchIntentInNewDesk(
+        pendingIntent: PendingIntent,
+        options: Bundle,
+        displayId: Int,
+        userId: Int = shellController.currentUserId,
+    ) {
+        if (lockTaskChangeListener.isTaskLocked) {
+            logV("startLaunchIntentInNewDesk device in lock task mode, not creating a desk")
+            return
+        }
+        logV("startLaunchIntentInNewDesk displayId=%d userId=%d", displayId, userId)
+        desksController.createDesk(displayId = displayId, userId = userId) { deskId ->
+            startLaunchIntentTransition(pendingIntent, options, displayId, userId, deskId)
+        }
+    }
+
+    /**
      * Activates the given desk and brings [taskIdToReorderToFront] to front if provided and is
      * already on the given desk.
      */
@@ -7354,6 +7428,22 @@ class DesktopTasksController(
         ) {
             executeRemoteCallWithTaskPermission(controller, "startLaunchIntentTransition") { c ->
                 c.startLaunchIntentTransition(pendingIntent, options, displayId)
+            }
+        }
+
+        override fun moveTaskToNewDesk(taskId: Int, transitionSource: DesktopModeTransitionSource) {
+            executeRemoteCallWithTaskPermission(controller, "moveTaskToNewDesk") { c ->
+                c.moveTaskToNewDesk(taskId, transitionSource)
+            }
+        }
+
+        override fun startLaunchIntentInNewDesk(
+            pendingIntent: PendingIntent,
+            options: Bundle,
+            displayId: Int,
+        ) {
+            executeRemoteCallWithTaskPermission(controller, "startLaunchIntentInNewDesk") { c ->
+                c.startLaunchIntentInNewDesk(pendingIntent, options, displayId)
             }
         }
 
