@@ -1901,6 +1901,7 @@
     <string name="accessibility_clipboard_history">Histórico da área de transferência</string>
     <string name="group_system_access_clipboard_history">Ver o histórico da área de transferência</string>
     <string name="accessibility_linux_tray_overflow">Mais ícones da bandeja</string>
+    <string name="accessibility_bluetooth_device_battery"><xliff:g id="device_name" example="MX Keys">%1$s</xliff:g>: <xliff:g id="percentage" example="80%">%2$s</xliff:g> de bateria</string>
     <string name="phone_hub_settings">Configurações</string>
     <string name="phone_hub_disconnected">Desconectado</string>
     <string name="phone_hub_disconnected_hint">Abra o CapivaConnect no celular, na mesma rede deste computador.</string>

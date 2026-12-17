@@ -120,6 +120,9 @@ var Kosmos.homeStatusBarViewModelFactory: (Int) -> HomeStatusBarViewModel by
                 calendarPopupInteractor = calendarPopupInteractor,
                 desktopStatusBarPointerInteractor = desktopStatusBarPointerInteractor,
                 linuxTrayViewModel = { error("the Linux tray is not available in tests") },
+                bluetoothBatteryRepository = {
+                    error("the Bluetooth batteries are not available in tests")
+                },
             )
         }
     }

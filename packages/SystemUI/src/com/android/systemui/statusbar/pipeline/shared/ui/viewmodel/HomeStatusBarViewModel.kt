@@ -27,6 +27,8 @@ import com.android.app.tracing.FlowTracing.traceEach
 import com.android.app.tracing.TrackGroupUtils.trackGroup
 import com.android.systemui.Flags
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.desktop.bluetooth.BluetoothBattery
+import com.android.systemui.desktop.bluetooth.BluetoothBatteryRepository
 import com.android.systemui.desktop.domain.interactor.DesktopInteractor
 import com.android.systemui.desktop.tray.ui.LinuxTrayViewModel
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayAware
@@ -289,6 +291,10 @@ interface HomeStatusBarViewModel : Activatable {
     val linuxTray: LinuxTrayViewModel?
         get() = null
 
+    /** The connected Bluetooth devices that report their battery, for the desktop status bar. */
+    val bluetoothBatteries: StateFlow<List<BluetoothBattery>>?
+        get() = null
+
     /** True while any notification is in the shade, silent ones included. */
     val hasAnyNotifications: Boolean
         get() = false
@@ -355,12 +361,17 @@ constructor(
     private val calendarPopupInteractor: CalendarPopupInteractor,
     private val desktopStatusBarPointerInteractor: DesktopStatusBarPointerInteractor,
     linuxTrayViewModel: Lazy<LinuxTrayViewModel>,
+    bluetoothBatteryRepository: Lazy<BluetoothBatteryRepository>,
 ) : HomeStatusBarViewModel, HydratedActivatable(enableEnqueuedActivations = true) {
 
     val logger = loggerFactory.getOrCreate(logBufferName(thisDisplayId), 60)
     val tableLogger = tableLoggerFactory.getOrCreate(tableLogBufferName(thisDisplayId), 200)
 
     override val linuxTray: LinuxTrayViewModel? by lazy { linuxTrayViewModel.get() }
+
+    override val bluetoothBatteries: StateFlow<List<BluetoothBattery>>? by lazy {
+        bluetoothBatteryRepository.get().devices
+    }
 
     private val statusBarPopupChips by lazy {
         statusBarPopupChipsViewModelFactory.create(thisDisplayId)

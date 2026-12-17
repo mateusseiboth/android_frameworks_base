@@ -115,6 +115,7 @@ import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.desktop.PcSingleBar
+import com.android.systemui.desktop.bluetooth.ui.BluetoothBatteryIcons
 import com.android.systemui.desktop.pcGlass
 import com.android.systemui.desktop.pcGlassColor
 import com.android.systemui.desktop.rememberPcGlass
@@ -958,6 +959,10 @@ private fun StatusTray(
             )
         }
 
+        // The batteries of the Bluetooth devices sit between the status icons and the
+        // computer's own battery (#357).
+        BluetoothBatteryIcons(devices = viewModel.bluetoothBatteries, tint = colors.text)
+
         val batteryViewModel =
             rememberViewModel("DesktopStatusBar.BatteryViewModel") {
                 viewModel.unifiedBatteryViewModel.create()
@@ -1354,6 +1359,10 @@ private fun QuickSettingsChip(
                     content = movableContent,
                 )
             }
+
+            // The batteries of the Bluetooth devices sit between the status icons and the
+            // computer's own battery (#357).
+            BluetoothBatteryIcons(devices = viewModel.bluetoothBatteries, tint = tint)
 
             val isDarkTheme = isSystemInDarkTheme()
             val batteryDarkProvider: IsAreaDark =

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 The LineageOS Project
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+         http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+-->
+<!-- A Bluetooth keyboard, next to its battery in the PC bars. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4,5 L20,5 Q22,5 22,7 L22,17 Q22,19 20,19 L4,19 Q2,19 2,17 L2,7 Q2,5 4,5 Z M4,7 L4,17 L20,17 L20,7 Z M5.5,8.5 L7,8.5 L7,10 L5.5,10 Z M8.38,8.5 L9.88,8.5 L9.88,10 L8.38,10 Z M11.25,8.5 L12.75,8.5 L12.75,10 L11.25,10 Z M14.13,8.5 L15.63,8.5 L15.63,10 L14.13,10 Z M17,8.5 L18.5,8.5 L18.5,10 L17,10 Z M5.5,11.25 L7,11.25 L7,12.75 L5.5,12.75 Z M8.38,11.25 L9.88,11.25 L9.88,12.75 L8.38,12.75 Z M11.25,11.25 L12.75,11.25 L12.75,12.75 L11.25,12.75 Z M14.13,11.25 L15.63,11.25 L15.63,12.75 L14.13,12.75 Z M17,11.25 L18.5,11.25 L18.5,12.75 L17,12.75 Z M8,14 L16,14 L16,15.5 L8,15.5 Z" />
+</vector>

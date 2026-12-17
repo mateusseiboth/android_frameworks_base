@@ -228,8 +228,12 @@ internal fun LinuxTrayIcon(item: LinuxTrayItem, tint: Color, size: Dp) {
     )
 }
 
+/**
+ * A tooltip with [text] while [isHovered], after a short rest, where [currentAnchor] says. Also for
+ * the Bluetooth batteries in the status pill (#357).
+ */
 @Composable
-private fun rememberTooltip(
+internal fun rememberTooltip(
     text: String,
     isHovered: Boolean,
     currentAnchor: () -> LinuxTrayAnchor?,
@@ -247,7 +251,7 @@ private fun rememberTooltip(
 }
 
 // The status bar window of the single bar is not at the screen's corner.
-private fun findAnchor(view: View, boundsInWindow: RectF): LinuxTrayAnchor? {
+internal fun findAnchor(view: View, boundsInWindow: RectF): LinuxTrayAnchor? {
     val display = view.display ?: return null
     val bounds = Rect().also { PcSingleBar.toScreen(view, boundsInWindow).roundOut(it) }
     return LinuxTrayAnchor(display, bounds)

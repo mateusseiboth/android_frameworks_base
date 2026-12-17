@@ -5083,6 +5083,8 @@
     <string name="group_system_access_clipboard_history">View clipboard history</string>
     <!-- Name of the desktop status bar's arrow that shows the tray icons of Linux apps that do not fit. [CHAR LIMIT=40] -->
     <string name="accessibility_linux_tray_overflow">More tray icons</string>
+    <!-- Name and tooltip of a Bluetooth device's battery in the desktop status bar, e.g. "MX Keys: 80% battery". [CHAR LIMIT=NONE] -->
+    <string name="accessibility_bluetooth_device_battery"><xliff:g id="device_name" example="MX Keys">%1$s</xliff:g>: <xliff:g id="percentage" example="80%">%2$s</xliff:g> battery</string>
     <string name="desktop_status_bar_more_notifications" translatable="false">+<xliff:g id="count" example="3">%1$d</xliff:g></string>
     <!-- PC: the phone panel of CapivaConnect, opened by its button in the taskbar. -->
     <string name="phone_hub_battery" translatable="false"><xliff:g id="percent" example="84">%1$d</xliff:g>%%</string>
