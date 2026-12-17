@@ -200,6 +200,19 @@ class DesktopModeImpl(
         }
     }
 
+    override fun isDeskSwipeAllowed(displayId: Int) =
+        mainExecutor.executeBlockingForResult(
+            { desktopTasksController.getOrNull()?.isDeskSwipeAllowed(displayId) ?: false },
+            Boolean::class.javaObjectType,
+        ) ?: false
+
+    override fun activateAdjacentDesk(displayId: Int, next: Boolean) {
+        ProtoLog.v(WM_SHELL_DESKTOP_MODE, "$TAG: activateAdjacentDesk")
+        mainExecutor.execute {
+            desktopTasksController.getOrNull()?.activateAdjacentDesk(displayId, next)
+        }
+    }
+
     companion object {
         private const val TAG = "DesktopModeImpl"
     }

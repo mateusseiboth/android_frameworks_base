@@ -5789,6 +5789,29 @@ class DesktopTasksController(
     }
 
     /**
+     * PC: whether a three finger touchpad swipe on [displayId] switches desks (SystemUI's
+     * EdgeBackGestureHandler): a desk is active there and Overview is closed. Otherwise the swipe
+     * stays Back.
+     */
+    fun isDeskSwipeAllowed(displayId: Int): Boolean =
+        isDisplayInDesktopMode(displayId) && !shellController.isOverviewVisible(displayId)
+
+    /**
+     * PC: the three finger touchpad swipe. Activates the desk after ([next]) or before the active
+     * one on [displayId] with the animation of the keyboard shortcut. Nothing happens at the first
+     * or the last desk: the swipe never wraps around nor creates a desk.
+     */
+    fun activateAdjacentDesk(displayId: Int, next: Boolean) {
+        val userId = userRepositories.current.userId
+        logV("activateAdjacentDesk displayId=%d next=%b", displayId, next)
+        if (next) {
+            activateNextDesk(displayId, userId, EnterReason.UNKNOWN_ENTER)
+            return
+        }
+        activatePreviousDesk(displayId, userId, EnterReason.UNKNOWN_ENTER)
+    }
+
+    /**
      * Activates the given desk and brings [taskIdToReorderToFront] to front if provided and is
      * already on the given desk.
      */
