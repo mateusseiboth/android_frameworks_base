@@ -127,6 +127,14 @@
             android:src="@*android:drawable/ic_chooser_pin"
             style="@style/DesktopModeHandleMenuActionButton"/>
 
+        <!-- PC: creates a desk, moves the window there and switches to it. -->
+        <com.android.wm.shell.windowdecor.HandleMenuActionButton
+            android:id="@+id/new_desk_button"
+            android:contentDescription="@string/handle_menu_new_desk_text"
+            android:text="@string/handle_menu_new_desk_text"
+            android:src="@drawable/desktop_mode_ic_handle_menu_new_desk"
+            style="@style/DesktopModeHandleMenuActionButton"/>
+
         <LinearLayout
             android:id="@+id/handle_menu_restart_pill"
             android:layout_width="@dimen/desktop_mode_handle_menu_width"

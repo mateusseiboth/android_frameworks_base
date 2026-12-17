@@ -114,6 +114,12 @@ interface WindowDecorationActions {
     /** PC: keeps the window above the other windows of its desk, or stops it. */
     fun onToggleAlwaysOnTop(taskInfo: RunningTaskInfo)
 
+    /** PC: whether the window can go to a new desk (a desktop window, under the desk limit). */
+    fun canMoveToNewDesk(taskInfo: RunningTaskInfo): Boolean
+
+    /** PC: creates a desk, moves the window there and switches to that desk. */
+    fun onMoveToNewDesk(taskInfo: RunningTaskInfo)
+
     /** Opens the handle menu. */
     fun onOpenHandleMenu(taskId: Int)
 

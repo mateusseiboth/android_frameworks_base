@@ -557,8 +557,9 @@
 
     <!-- The maximum height of the handle menu in desktop mode. Three pills at 52dp each,
          additional actions at 52dp each, plus 2dp spacing between them plus 4dp top padding.
-         52*3 + 52*6 + (6-1)*2 + 4 = 482, plus 52 for the PC "Always on top" button. -->
-    <dimen name="desktop_mode_handle_menu_height">534dp</dimen>
+         52*3 + 52*6 + (6-1)*2 + 4 = 482, plus 52 each for the PC "Always on top" and
+         "Move to new desk" buttons. -->
+    <dimen name="desktop_mode_handle_menu_height">586dp</dimen>
 
     <!-- The elevation set on the handle menu pills. -->
     <dimen name="desktop_mode_handle_menu_pill_elevation">1dp</dimen>
@@ -583,6 +584,9 @@
 
     <!-- The height of the handle menu's "Always on top" button (PC) in desktop mode. -->
     <dimen name="desktop_mode_handle_menu_always_on_top_height">52dp</dimen>
+
+    <!-- The height of the handle menu's "Move to new desk" button (PC) in desktop mode. -->
+    <dimen name="desktop_mode_handle_menu_new_desk_height">52dp</dimen>
 
     <!-- The maximum height of the handle menu's "Game Controls" button in desktop mode. -->
     <dimen name="desktop_mode_handle_menu_game_controls_height">52dp</dimen>

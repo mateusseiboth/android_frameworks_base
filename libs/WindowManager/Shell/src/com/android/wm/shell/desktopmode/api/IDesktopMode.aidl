@@ -118,4 +118,18 @@ interface IDesktopMode {
     /** Move a task with given `taskId` to the desk `deskId`, and activate that desk */
     void moveTaskToDesk(int taskId, int deskId, in DesktopModeTransitionSource transitionSource,
                         in @nullable IMoveToDesktopCallback callback);
+
+    /**
+     * PC: creates a desk on the display of the task `taskId`, moves the task there and activates
+     * that desk. Nothing happens when the desk limit is reached.
+     */
+    void moveTaskToNewDesk(int taskId, in DesktopModeTransitionSource transitionSource);
+
+    /**
+     * PC: creates a desk on `displayId` and starts the intent in it, as
+     * startLaunchIntentTransition does, which activates that desk. Nothing happens when the desk
+     * limit is reached.
+     */
+    void startLaunchIntentInNewDesk(in PendingIntent pendingIntent, in Bundle options,
+                                    int displayId);
 }

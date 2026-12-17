@@ -313,6 +313,8 @@
     <string name="handle_menu_game_controls_text">Game Controls</string>
     <!-- PC: handle menu item that keeps the window above the other windows of its desk. -->
     <string name="handle_menu_always_on_top_text">Always on top</string>
+    <!-- PC: handle menu item that creates a desk and moves the window there. -->
+    <string name="handle_menu_new_desk_text">Move to new desk</string>
     <!-- Accessibility text for the handle menu restart button [CHAR LIMIT=NONE] -->
     <string name="handle_menu_restart_text">Optimize View</string>
     <!-- Accessibility text for the handle menu error icon [CHAR LIMIT=NONE] -->
