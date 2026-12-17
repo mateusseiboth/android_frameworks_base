@@ -1150,6 +1150,10 @@ class AppErrors {
         }
         synchronized (mProcLock) {
             final ProcessErrorStateRecord errState = proc.mErrorState;
+            if (errState.hasProcessDied()) {
+                Slog.w(TAG, "Not showing ANR dialog for dead process: " + proc);
+                return;
+            }
             errState.setAnrData(data);
             if (!proc.isPersistent()) {
                 packageList = proc.getPackageListWithVersionCode();

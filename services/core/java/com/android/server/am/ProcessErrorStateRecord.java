@@ -317,6 +317,15 @@ class ProcessErrorStateRecord {
         return mAnrData;
     }
 
+    /**
+     * Returns whether the process has died or is being killed. An ANR dialog for it is stale:
+     * nothing can resume input dispatching and dismiss it anymore.
+     */
+    @GuardedBy(anyOf = {"mService", "mProcLock"})
+    boolean hasProcessDied() {
+        return !mApp.isProcessRunning() || mApp.isKilled();
+    }
+
     ProcessErrorStateRecord(ProcessRecord app) {
         mApp = app;
         mService = app.mService;
@@ -947,6 +956,12 @@ class ProcessErrorStateRecord {
     void onCleanupApplicationRecordLSP() {
         // Dismiss any open dialogs.
         getDialogController().clearAllErrorDialogs();
+        // Cancel any ANR dialog still scheduled to (re)appear for this process.
+        if (mAnrData != null && mService.mUiHandler != null) {
+            mService.mUiHandler.removeMessages(
+                    ActivityManagerService.SHOW_NOT_RESPONDING_UI_MSG, mAnrData);
+        }
+        mAnrData = null;
 
         setCrashing(false);
         setNotResponding(false);
