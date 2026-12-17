@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.quickactions.ime.domain.interactor
 
+import com.android.systemui.broadcast.broadcastDispatcher
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryInteractor
 import com.android.systemui.inputmethod.data.repository.fakeInputMethodRepository
 import com.android.systemui.inputmethod.domain.interactor.inputMethodInteractor
@@ -41,5 +42,6 @@ val Kosmos.imeIndicatorChipInteractor: ImeIndicatorChipInteractor by
             deviceProvisioningInteractor = deviceProvisioningInteractor,
             deviceEntryInteractor = deviceEntryInteractor,
             headlessSystemUserMode = headlessSystemUserMode,
+            broadcastDispatcher = broadcastDispatcher,
         )
     }

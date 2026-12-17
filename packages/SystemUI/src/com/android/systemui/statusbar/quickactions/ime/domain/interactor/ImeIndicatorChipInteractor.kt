@@ -16,9 +16,12 @@
 
 package com.android.systemui.statusbar.quickactions.ime.domain.interactor
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import com.android.systemui.Flags
+import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -62,6 +66,7 @@ constructor(
     private val deviceProvisioningInteractor: DeviceProvisioningInteractor,
     private val deviceEntryInteractor: DeviceEntryInteractor,
     private val headlessSystemUserMode: HeadlessSystemUserMode,
+    private val broadcastDispatcher: BroadcastDispatcher,
 ) {
     private val isFeatureEnabled: Boolean
         get() = Flags.statusBarImeChip()
@@ -109,11 +114,25 @@ constructor(
                 if (preconditionsMet) {
                     userRepository.selectedUserInfo.flatMapLatest { userInfo ->
                         val user = userInfo.userHandle
+                        // Right after a switch from the login screen (user 0 on a headless system
+                        // user device) the input method service may not have loaded the person's
+                        // subtypes yet, so the first answer can be false while
+                        // ENABLED_INPUT_METHODS never changes afterwards (#369). The service loads
+                        // them while the user unlocks, before ACTION_USER_UNLOCKED, and tells a
+                        // change of input method with ACTION_INPUT_METHOD_CHANGED: both ask again.
                         val hasMultipleEnabledImesOrSubtypes =
-                            secureSettings
-                                .observerFlow(
-                                    user.identifier,
-                                    Settings.Secure.ENABLED_INPUT_METHODS,
+                            merge(
+                                    secureSettings.observerFlow(
+                                        user.identifier,
+                                        Settings.Secure.ENABLED_INPUT_METHODS,
+                                    ),
+                                    broadcastDispatcher.broadcastFlow(
+                                        IntentFilter().apply {
+                                            addAction(Intent.ACTION_USER_UNLOCKED)
+                                            addAction(Intent.ACTION_INPUT_METHOD_CHANGED)
+                                        },
+                                        user = user,
+                                    ),
                                 )
                                 .onStart { emit(Unit) }
                                 .mapLatest {
