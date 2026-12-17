@@ -18482,9 +18482,17 @@ public class ActivityManagerService extends IActivityManager.Stub
 
         @Override
         public void rescheduleAnrDialog(Object data) {
+            final AppNotRespondingDialog.Data anrData = (AppNotRespondingDialog.Data) data;
+            // Keep at most one pending re-show per ANR, and none once the process is gone.
+            mUiHandler.removeMessages(SHOW_NOT_RESPONDING_UI_MSG, anrData);
+            synchronized (mProcLock) {
+                if (anrData.proc.mErrorState.hasProcessDied()) {
+                    return;
+                }
+            }
             Message msg = Message.obtain();
             msg.what = SHOW_NOT_RESPONDING_UI_MSG;
-            msg.obj = (AppNotRespondingDialog.Data) data;
+            msg.obj = anrData;
 
             mUiHandler.sendMessageDelayed(msg, InputConstants.DEFAULT_DISPATCHING_TIMEOUT_MILLIS);
         }
