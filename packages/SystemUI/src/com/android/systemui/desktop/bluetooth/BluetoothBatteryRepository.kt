@@ -111,6 +111,7 @@ constructor(
     /** The Bluetooth input devices by address, a device's input nodes together. */
     private fun readInputBatteries(): Map<String, InputBattery> =
         inputManager.inputDeviceIds
+            .asList()
             .mapNotNull { inputManager.getInputDevice(it) }
             .filter { it.isExternal && !it.isVirtual }
             .mapNotNull { device -> device.bluetoothAddress?.let { it.normalized() to device } }
