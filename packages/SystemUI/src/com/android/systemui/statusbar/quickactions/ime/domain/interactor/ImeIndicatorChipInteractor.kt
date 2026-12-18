@@ -120,19 +120,21 @@ constructor(
                         // ENABLED_INPUT_METHODS never changes afterwards (#369). The service loads
                         // them while the user unlocks, before ACTION_USER_UNLOCKED, and tells a
                         // change of input method with ACTION_INPUT_METHOD_CHANGED: both ask again.
+                        val inputMethodEvents =
+                            broadcastDispatcher.broadcastFlow(
+                                IntentFilter().apply {
+                                    addAction(Intent.ACTION_USER_UNLOCKED)
+                                    addAction(Intent.ACTION_INPUT_METHOD_CHANGED)
+                                },
+                                user = user,
+                            )
                         val hasMultipleEnabledImesOrSubtypes =
                             merge(
                                     secureSettings.observerFlow(
                                         user.identifier,
                                         Settings.Secure.ENABLED_INPUT_METHODS,
                                     ),
-                                    broadcastDispatcher.broadcastFlow(
-                                        IntentFilter().apply {
-                                            addAction(Intent.ACTION_USER_UNLOCKED)
-                                            addAction(Intent.ACTION_INPUT_METHOD_CHANGED)
-                                        },
-                                        user = user,
-                                    ),
+                                    inputMethodEvents,
                                 )
                                 .onStart { emit(Unit) }
                                 .mapLatest {
@@ -142,19 +144,28 @@ constructor(
                                 }
 
                         // The language code is told apart from the other enabled subtypes of the
-                        // same language, so it is worked out with them.
+                        // same language, so it is worked out with them. The selected subtype is
+                        // looked up again on the same events: read at the login, before the
+                        // subtypes loaded, it was none, and the chip kept the keyboard icon
+                        // instead of EN or RU until the language changed by hand (#369).
                         val selectedSubtypeAndCode =
-                            inputMethodRepository.selectedInputMethodSubtype(user).mapLatest {
-                                subtype ->
-                                val code =
-                                    subtype?.let {
-                                        languageCodeOf(
-                                            it,
-                                            inputMethodRepository.selectedInputMethodSubtypes(user),
-                                        )
-                                    }
-                                subtype to code
-                            }
+                            inputMethodEvents
+                                .onStart { emit(Unit) }
+                                .flatMapLatest {
+                                    inputMethodRepository.selectedInputMethodSubtype(user)
+                                }
+                                .mapLatest { subtype ->
+                                    val code =
+                                        subtype?.let {
+                                            languageCodeOf(
+                                                it,
+                                                inputMethodRepository.selectedInputMethodSubtypes(
+                                                    user
+                                                ),
+                                            )
+                                        }
+                                    subtype to code
+                                }
 
                         combine(hasMultipleEnabledImesOrSubtypes, selectedSubtypeAndCode) {
                             isVisible,
