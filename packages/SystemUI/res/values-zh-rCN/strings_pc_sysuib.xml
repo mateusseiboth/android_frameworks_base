@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The LineageOS Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- QuickSettings: Label for the tile that opens the input method picker to switch the
+         keyboard and its layout. [CHAR LIMIT=NONE] -->
+    <string name="quick_settings_ime_label">键盘</string>
+    <!-- QuickSettings: Label for the tile that turns tablet mode on or off: the built-in keyboard
+         and touchpad turn off, so games show their touch controls. [CHAR LIMIT=NONE] -->
+    <string name="quick_settings_pc_tablet_mode_label">平板模式</string>
+    <string name="quick_settings_pc_mobile_mode_label">手机模式</string>
+    <string name="quick_settings_pc_mobile_mode_this_pc">本电脑</string>
+</resources>

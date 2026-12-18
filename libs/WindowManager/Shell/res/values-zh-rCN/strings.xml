@@ -181,4 +181,8 @@
     <string name="open_by_default_splash_dialog_app_text" msgid="2680408983754147907">"留在应用内"</string>
     <string name="open_by_default_splash_dialog_ask_me_later_text" msgid="2706872945449736432">"以后再说"</string>
     <string name="package_update_text" msgid="196015273357188152">"正在更新…"</string>
+    <string name="pip_phone_minimize">"最小化"</string>
+    <string name="pip_phone_dismiss_hint">"向下拖动即可关闭"</string>
+    <string name="handle_menu_always_on_top_text">"置顶显示"</string>
 </resources>
+
