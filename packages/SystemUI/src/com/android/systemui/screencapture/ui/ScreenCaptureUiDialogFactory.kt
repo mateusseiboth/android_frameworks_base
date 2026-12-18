@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ScreenCaptureScope
@@ -83,8 +84,14 @@ constructor(
                         /* options= */ null,
                     ),
                 theme = R.style.Theme_SystemUI_Dialog_ScreenCapture,
+                // A PC's taskbar stays while the screenshot UI shows: stashed, it left the gesture
+                // handle and a band of wallpaper under a maximized app, which kept the taskbar's
+                // inset (#423). The UI's window is a navigation bar panel, above the taskbar.
                 dialogDelegate =
-                    EdgeToEdgeDialogDelegate(touchEvent = dialogViewModel::onTouchEvent),
+                    EdgeToEdgeDialogDelegate(
+                        touchEvent = dialogViewModel::onTouchEvent,
+                        shouldStashTaskbar = !PcSingleBar.isPc(appContext),
+                    ),
                 dismissOnDeviceLock = true,
                 isTransient = !dialogViewModel.isLargeScreen,
             ) { dialog: SystemUIDialog ->
