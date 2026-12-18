@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The LineageOS Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- PC media player: the app that plays and how many media sessions play, next to the dots
+         that switch between them. [CHAR LIMIT=40] -->
+    <plurals name="pc_media_sessions">
+        <item quantity="other"><xliff:g id="app" example="Music">%1$s</xliff:g> · <xliff:g id="count" example="3">%2$d</xliff:g> 个会话</item>
+    </plurals>
+    <!-- PC media player: accessibility label of a dot that shows another media session. -->
+    <string name="pc_media_show_session">显示 <xliff:g id="app" example="Music">%1$s</xliff:g></string>
+    <!-- PC media player: accessibility label of the album art, a click opens the app. -->
+    <string name="pc_media_open_app">打开 <xliff:g id="app" example="Music">%1$s</xliff:g></string>
+    <!-- PC media player: accessibility labels of the handle that shows or hides the rest of the
+         queue. -->
+    <string name="pc_media_queue_more">展开更多播放队列</string>
+    <string name="pc_media_queue_less">收起播放队列</string>
+    <!-- PC media player: where media plays, on the output pill, when the device has no name of
+         its own. [CHAR LIMIT=24] -->
+    <string name="pc_media_output_speakers">扬声器</string>
+    <string name="pc_media_output_headphones">耳机</string>
+    <!-- PC media player: accessibility labels of buttons the playing app does not offer. -->
+    <string name="pc_media_shuffle">随机播放</string>
+    <string name="pc_media_queue">播放队列</string>
+</resources>
