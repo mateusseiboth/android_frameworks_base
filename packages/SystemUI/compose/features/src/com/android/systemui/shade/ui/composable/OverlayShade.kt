@@ -173,9 +173,7 @@ fun ContentScope.OverlayShade(
                     // With no status bar above it, a tall single bar panel reached the screen's top
                     // edge: its corners went off the screen and a long list looked cut (#410). It
                     // keeps the same gap from the top as from the screen's side, and scrolls inside.
-                    .thenIf(isSingleBar && !isFullWidth) {
-                        Modifier.padding(top = Dimensions.PanelPaddingHorizontal)
-                    }
+                    .padding(top = if (isSingleBar && !isFullWidth) Dimensions.PanelPaddingHorizontal else 0.dp)
                     .padding(bottom = stackedBottomPadding),
             contentAlignment = panelAlignment,
         ) {
