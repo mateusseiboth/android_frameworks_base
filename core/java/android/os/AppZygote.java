@@ -169,8 +169,9 @@ public class AppZygote {
             allowlistedDataInfoList,
             long startSeq,
             @Nullable String[] zygoteArgs) {
+        final ChildZygoteProcess zygote = requireProcess();
         try {
-            return getProcess().getZygoteProcess().start(processClass,
+            return zygote.getZygoteProcess().start(processClass,
                     niceName, uid, uid, gids, runtimeFlags, mountExternal,
                     targetSdkVersion, seInfo, abi, instructionSet,
                     appDataDir, null, packageName,
@@ -180,7 +181,7 @@ public class AppZygote {
                     false, false, false, startSeq,
                     zygoteArgs);
         } catch (RuntimeException e) {
-            final boolean zygote_dead = getProcess().isDead();
+            final boolean zygote_dead = zygote.isDead();
             if (!zygote_dead) {
                 throw e; // Zygote process is alive. Do nothing.
             }
@@ -188,7 +189,7 @@ public class AppZygote {
         // Retry here if the previous start fails.
         Log.w(LOG_TAG, "retry starting process " + niceName);
         stopZygote();
-        return getProcess().getZygoteProcess().start(processClass,
+        return requireProcess().getZygoteProcess().start(processClass,
                 niceName, uid, uid, gids, runtimeFlags, mountExternal,
                 targetSdkVersion, seInfo, abi, instructionSet,
                 appDataDir, null, packageName,
@@ -197,6 +198,19 @@ public class AppZygote {
                 allowlistedDataInfoList,
                 false, false, false, startSeq,
                 zygoteArgs);
+    }
+
+    /**
+     * Like {@link #getProcess()}, but fails the process start when the app zygote could not be
+     * started. A zygote that failed to come up was already stopped and discarded, so the next
+     * start spawns a fresh one.
+     */
+    private ChildZygoteProcess requireProcess() {
+        final ChildZygoteProcess zygote = getProcess();
+        if (zygote == null) {
+            throw new RuntimeException("App zygote " + mProcessName + " is not available");
+        }
+        return zygote;
     }
 
     @GuardedBy("mLock")
@@ -239,12 +253,13 @@ public class AppZygote {
                     mZygoteUidGidMax,
                     mAppInfo);
 
-            if (mIsNativeService) {
-                ZygoteProcess.waitForConnectionToNativeZygote(
-                        mZygote.getZygoteProcess().getPrimarySocketAddress());
-            } else {
-                ZygoteProcess.waitForConnectionToZygote(
-                        mZygote.getZygoteProcess().getPrimarySocketAddress());
+            // Fails at once if the app zygote dies (e.g. its preload library is missing) and
+            // after the preload budget if it never listens; the catch below then discards it.
+            // The native app zygote loads its library before it listens, so use the same
+            // budget as the managed preload below.
+            ZygoteProcess.waitForConnectionToChildZygote(mZygote, mIsNativeService,
+                    ZygoteProcess.sAppZygotePreloadTimeoutMs);
+            if (!mIsNativeService) {
                 // preload application code in the zygote
                 Log.i(LOG_TAG, "Starting application preload.");
                 mZygote.getZygoteProcess().preloadApp(mAppInfo, abi);

@@ -19,6 +19,7 @@ package android.os;
 import android.net.LocalSocketAddress;
 import android.system.ErrnoException;
 import android.system.Os;
+import android.system.OsConstants;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -109,6 +110,30 @@ public class ChildZygoteProcess {
             }
         } catch (ErrnoException e) {
             // Do nothing, it's dead.
+        } finally {
+            StrictMode.setThreadPolicy(oldStrictModeThreadPolicy);
+        }
+        mDead.set(true);
+        return true;
+    }
+
+    /**
+     * Check if the child-zygote process no longer exists. Unlike {@link #isDead()}, this does
+     * not compare the owner of /proc/pid, which is still root until the child switches to its
+     * uid, so it is safe to call while the child zygote is starting.
+     */
+    public boolean hasExited() {
+        if (mDead.get()) {
+            return true;
+        }
+        StrictMode.ThreadPolicy oldStrictModeThreadPolicy = StrictMode.allowThreadDiskReads();
+        try {
+            Os.stat("/proc/" + mPid);
+            return false;
+        } catch (ErrnoException e) {
+            if (e.errno != OsConstants.ENOENT) {
+                return false;
+            }
         } finally {
             StrictMode.setThreadPolicy(oldStrictModeThreadPolicy);
         }

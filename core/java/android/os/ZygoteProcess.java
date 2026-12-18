@@ -1193,14 +1193,7 @@ public class ZygoteProcess implements IZygoteProcess {
         int numRetries = ZYGOTE_CONNECT_TIMEOUT_MS / ZYGOTE_CONNECT_RETRY_DELAY_MS;
         for (int n = numRetries; n >= 0; n--) {
             try {
-                if (isNativeZygote) {
-                    final LocalSocket socket = new LocalSocket(LocalSocket.SOCKET_SEQPACKET);
-                    socket.connect(zygoteSocketAddress);
-                    socket.close();
-                } else {
-                    final ZygoteState zs = ZygoteState.connect(zygoteSocketAddress, null);
-                    zs.close();
-                }
+                tryConnectionToZygote(zygoteSocketAddress, isNativeZygote);
                 return;
             } catch (IOException ioe) {
                 Log.w(LOG_TAG,
@@ -1213,6 +1206,64 @@ public class ZygoteProcess implements IZygoteProcess {
         }
         Slog.wtf(LOG_TAG, "Failed to connect to Zygote through socket "
                 + zygoteSocketAddress.getName());
+    }
+
+    /**
+     * Try connecting to a child zygote (app zygote) until it accepts a connection, its process
+     * exits, or {@code timeoutMs} passes.
+     *
+     * <p>Unlike the system zygotes, nobody restarts a child zygote: one that crashed at start
+     * would otherwise keep the caller (the process start thread of system_server) retrying a
+     * dead socket for a minute, with every other process start queued behind it.
+     *
+     * @param zygote The child zygote that was just started.
+     * @param isNativeZygote Whether the child zygote was started by the native zygote.
+     * @param timeoutMs Upper bound for a child zygote that is alive but not listening yet.
+     * @throws IOException if the child zygote exited or did not listen in time.
+     */
+    public static void waitForConnectionToChildZygote(ChildZygoteProcess zygote,
+                                                      boolean isNativeZygote, int timeoutMs)
+            throws IOException {
+        final LocalSocketAddress zygoteSocketAddress =
+                zygote.getZygoteProcess().getPrimarySocketAddress();
+        final long deadline = SystemClock.uptimeMillis() + timeoutMs;
+        while (true) {
+            try {
+                tryConnectionToZygote(zygoteSocketAddress, isNativeZygote);
+                return;
+            } catch (IOException ioe) {
+                if (zygote.hasExited()) {
+                    throw new IOException("Child zygote " + zygote.getPid()
+                            + " exited before accepting connections on "
+                            + zygoteSocketAddress.getName(), ioe);
+                }
+                if (SystemClock.uptimeMillis() >= deadline) {
+                    throw new IOException("Child zygote " + zygote.getPid()
+                            + " did not accept connections on " + zygoteSocketAddress.getName()
+                            + " within " + timeoutMs + " ms", ioe);
+                }
+            }
+
+            try {
+                Thread.sleep(ZYGOTE_CONNECT_RETRY_DELAY_MS);
+            } catch (InterruptedException ignored) { }
+        }
+    }
+
+    private static void tryConnectionToZygote(LocalSocketAddress zygoteSocketAddress,
+                                              boolean isNativeZygote) throws IOException {
+        if (isNativeZygote) {
+            final LocalSocket socket = new LocalSocket(LocalSocket.SOCKET_SEQPACKET);
+            try {
+                socket.connect(zygoteSocketAddress);
+            } finally {
+                // Close on a refused connect too, or each retry leaks a socket fd until GC.
+                socket.close();
+            }
+        } else {
+            final ZygoteState zs = ZygoteState.connect(zygoteSocketAddress, null);
+            zs.close();
+        }
     }
 
     /**
