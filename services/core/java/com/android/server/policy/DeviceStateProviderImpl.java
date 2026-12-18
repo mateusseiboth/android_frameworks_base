@@ -35,6 +35,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemProperties;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.Slog;
@@ -152,6 +153,11 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
             "com.android.server.policy.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_SLATE";
     private static final String PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED =
             "com.android.server.policy.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED";
+
+    // Set by drm_hwcomposer: "1" when the first display is a monitor (a desktop, or a laptop panel
+    // held back), "0" when it is the PC's own panel.
+    private static final String PROPERTY_PRIMARY_IS_MONITOR =
+            "vendor.pc.display.primary_is_monitor";
 
     // Deprecated flag definitions to maintain backwards compatibility.
     private static final String FLAG_CANCEL_OVERRIDE_REQUESTS = "FLAG_CANCEL_OVERRIDE_REQUESTS";
@@ -399,6 +405,9 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
     // PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED.
     @GuardedBy("mLock")
     private boolean mHasExternalDisplay;
+    // Whether a TYPE_INTERNAL display exists (kept up to date like mHasExternalDisplay).
+    @GuardedBy("mLock")
+    private boolean mHasInternalDisplay;
     private boolean mListenToExternalDisplays;
 
     private DeviceStateProviderImpl(@NonNull Context context,
@@ -694,28 +703,39 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
     }
 
     private void updateExternalDisplay(DisplayManager displayManager) {
-        boolean found = false;
+        boolean foundExternal = false;
+        boolean foundInternal = false;
         for (Display display : displayManager.getDisplays()) {
-            found |= display.getType() == Display.TYPE_EXTERNAL;
+            foundExternal |= display.getType() == Display.TYPE_EXTERNAL;
+            foundInternal |= display.getType() == Display.TYPE_INTERNAL;
         }
         synchronized (mLock) {
-            if (mHasExternalDisplay == found) {
+            if (mHasExternalDisplay == foundExternal && mHasInternalDisplay == foundInternal) {
                 return;
             }
-            mHasExternalDisplay = found;
+            mHasExternalDisplay = foundExternal;
+            mHasInternalDisplay = foundInternal;
         }
         notifyDeviceStateChangedIfNeeded();
     }
 
     @Override
     public void notifyLidSwitchChanged(long whenNanos, boolean lidOpen) {
+        // The input manager reports a PC with no lid switch as "closed" (the unknown switch state
+        // is not "up"). Only a switch that exists can say the lid is closed; without one the lid is
+        // open. A real switch event always comes from a device that has the switch.
+        final boolean isLidOpen = lidOpen || (whenNanos == 0 && !hasLidSwitch());
         synchronized (mLock) {
-            mIsLidOpen = lidOpen;
+            mIsLidOpen = isLidOpen;
         }
         if (DEBUG) {
-            Slog.d(TAG, "Lid switch state: " + (lidOpen ? "open" : "closed"));
+            Slog.d(TAG, "Lid switch state: " + (isLidOpen ? "open" : "closed"));
         }
         notifyDeviceStateChangedIfNeeded();
+    }
+
+    private boolean hasLidSwitch() {
+        return LocalServices.getService(InputManagerInternal.class).hasLidSwitch();
     }
 
     @Override
@@ -740,6 +760,8 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
             writer.println("  mPowerSaveModeEnabled = " + mPowerSaveModeEnabled);
             writer.println("  mThermalStatus = " + mThermalStatus);
             writer.println("  mIsLidOpen = " + mIsLidOpen);
+            writer.println("  mHasExternalDisplay = " + mHasExternalDisplay);
+            writer.println("  mHasInternalDisplay = " + mHasInternalDisplay);
             writer.println("  Sensor values:");
 
             for (Sensor sensor : mLatestSensorEvent.keySet()) {
@@ -772,12 +794,19 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
         }
     }
 
-    /** Implementation of {@link BooleanSupplier} that returns {@code true} while a monitor is on. */
+    /**
+     * Implementation of {@link BooleanSupplier} that returns {@code true} while a monitor is
+     * connected next to the PC's own panel. A desktop (the first display is a monitor, reported as
+     * internal too) never satisfies it.
+     */
     private final class ExternalDisplayBooleanSupplier implements BooleanSupplier {
         @Override
         public boolean getAsBoolean() {
+            if (SystemProperties.getBoolean(PROPERTY_PRIMARY_IS_MONITOR, false)) {
+                return false;
+            }
             synchronized (mLock) {
-                return mHasExternalDisplay;
+                return mHasInternalDisplay && mHasExternalDisplay;
             }
         }
     }
