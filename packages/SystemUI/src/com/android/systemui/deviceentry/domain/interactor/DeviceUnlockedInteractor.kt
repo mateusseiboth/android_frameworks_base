@@ -342,13 +342,23 @@ constructor(
     /**
      * A SystemUI that starts again during or right after a switch from the login screen (a bar
      * layout restart) unlocks as after a bouncer entry: the lock settings service saw the login
-     * screen check this user's credential just now, and answers only for that switch.
+     * screen check this user's credential just now, and answers only for that switch. The same
+     * when the SystemUI before this one ended itself for a bar layout or font change while the
+     * session was unlocked: the lock settings service checked that, and answers only for a few
+     * seconds and for this one process.
      */
     private fun unlockIfLoginScreenVerified() {
         if (repository.deviceUnlockStatus.value.isUnlocked) return
         val userId = selectedUserInteractor.getSelectedUserId()
-        if (!lockPatternUtils.consumeLoginVerifiedSwitch(userId)) return
-        Log.i(TAG, "unlocking: the login screen checked the credential of user $userId")
+        val reason =
+            when {
+                lockPatternUtils.consumeLoginVerifiedSwitch(userId) ->
+                    "the login screen checked the credential of user $userId"
+                lockPatternUtils.consumeSystemUiRestart(userId) ->
+                    "SystemUI restarted with user $userId unlocked"
+                else -> return
+            }
+        Log.i(TAG, "unlocking: $reason")
         repository.deviceUnlockStatus.value =
             DeviceUnlockStatus(true, DeviceUnlockSource.BouncerInput)
     }
