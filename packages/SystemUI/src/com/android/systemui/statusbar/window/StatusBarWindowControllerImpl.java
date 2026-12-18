@@ -732,6 +732,21 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 : ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
+    /**
+     * While the auto hide keeps only the edge strip, the bar is not drawn in it: the strip showed the
+     * top rows of the icons, the date and the bar's background, cut off. The strip stays, empty, to
+     * catch the pointer. A launch animation draws at full height, so the bar shows during it.
+     */
+    private void applyTopEdgeContent(State state) {
+        if (!isAutoHideTopBar()) {
+            return;
+        }
+        View bar = mStatusBarWindowView.findViewById(R.id.status_bar_container);
+        if (bar != null) {
+            bar.setAlpha(mTopRevealed || state.mIsLaunchAnimationRunning ? 1f : 0f);
+        }
+    }
+
     private void applyHeight(State state) {
         mLpChanged.height =
                 state.mIsLaunchAnimationRunning
@@ -775,6 +790,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         }
         applyForceStatusBarVisibleFlag(state);
         applyHeight(state);
+        applyTopEdgeContent(state);
         applyWidth(state);
         applyNavOffset(state);
         applyTaskbarHidden();
