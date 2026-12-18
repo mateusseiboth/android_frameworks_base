@@ -184,5 +184,5 @@
     <string name="pip_phone_minimize">"最小化"</string>
     <string name="pip_phone_dismiss_hint">"向下拖动即可关闭"</string>
     <string name="handle_menu_always_on_top_text">"置顶显示"</string>
+    <string name="handle_menu_new_desk_text">"移至新桌面"</string>
 </resources>
-

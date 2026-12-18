@@ -1117,6 +1117,7 @@
     <string name="system_desktop_mode_snap_right_window" msgid="2162560187639411929">"将窗口移至右侧"</string>
     <string name="system_desktop_mode_toggle_maximize_window" msgid="4084100093691768239">"最大化窗口"</string>
     <string name="system_desktop_mode_minimize_window" msgid="1248714536732927092">"最小化窗口"</string>
+    <string name="system_desktop_mode_toggle_always_on_top_window">"保持窗口置顶显示"</string>
     <string name="system_desktop_mode_close_window" msgid="3072490692608682536">"关闭当前窗口"</string>
     <string name="system_multiple_desktop_mode_switch_between_desks" msgid="6093884593003003708">"在桌面之间移动"</string>
     <string name="keyboard_shortcut_group_input" msgid="6888282716546625610">"输入"</string>
@@ -1893,4 +1894,43 @@
     <string name="ace_attribution_settings_button_accessibility_description" msgid="8426163772933746374">"“设置”按钮"</string>
     <string name="ace_attribution_thumbs_up_button_accessibility_description" msgid="3561722934830934360">"“我喜欢”反馈按钮"</string>
     <string name="ace_attribution_thumbs_down_button_accessibility_description" msgid="5471283747650437662">"“不喜欢”反馈按钮"</string>
+    <string name="status_bar_calendar_open">"打开日历"</string>
+    <string name="status_bar_calendar_no_events">"暂无近期日程"</string>
+    <string name="status_bar_calendar_untitled_event">"（无标题）"</string>
+    <string name="global_action_switch_user">"切换用户"</string>
+    <string name="status_bar_calendar_all_day_event">"<xliff:g id="date" example="11月24日 周一">%1$s</xliff:g>，全天"</string>
+    <string name="accessibility_clipboard_history">"剪贴板历史"</string>
+    <string name="group_system_access_clipboard_history">"查看剪贴板历史"</string>
+    <string name="accessibility_linux_tray_overflow">"更多托盘图标"</string>
+    <string name="accessibility_bluetooth_device_battery">"<xliff:g id="device_name" example="MX Keys">%1$s</xliff:g>：电量 <xliff:g id="percentage" example="80%">%2$s</xliff:g>"</string>
+    <string name="phone_hub_settings">"设置"</string>
+    <string name="phone_hub_disconnected">"未连接"</string>
+    <string name="phone_hub_disconnected_hint">"请在与此电脑处于同一网络的手机上打开 CapivaConnect。"</string>
+    <string name="phone_hub_connecting">"正在连接 CapivaConnect…"</string>
+    <string name="phone_hub_install_title">"连接手机"</string>
+    <string name="phone_hub_install_text">"在手机上安装 CapivaConnect 并在同一网络下打开。"</string>
+    <string name="phone_hub_qr_description">"用于在手机上安装 CapivaConnect 的二维码"</string>
+    <string name="phone_hub_call_ringing">"<xliff:g id="caller" example="Ana">%1$s</xliff:g> 来电"</string>
+    <string name="phone_hub_call_talking">"正在与 <xliff:g id="caller" example="Ana">%1$s</xliff:g> 通话"</string>
+    <string name="phone_hub_answer">"接听"</string>
+    <string name="phone_hub_decline">"拒接"</string>
+    <string name="phone_hub_silence">"静音"</string>
+    <string name="phone_hub_hang_up">"挂断"</string>
+    <string name="phone_hub_play">"播放"</string>
+    <string name="phone_hub_pause">"暂停"</string>
+    <string name="phone_hub_next">"下一首"</string>
+    <string name="phone_hub_previous">"上一首"</string>
+    <string name="phone_hub_photos">"最近照片"</string>
+    <string name="phone_hub_save_photo">"保存"</string>
+    <string name="phone_hub_notifications">"通知"</string>
+    <string name="phone_hub_dismiss">"清除"</string>
+    <string name="phone_hub_reply">"回复"</string>
+    <string name="phone_hub_reply_hint">"输入回复"</string>
+    <string name="phone_hub_send">"发送"</string>
+    <string name="phone_hub_ring">"让手机响铃"</string>
+    <string name="phone_hub_send_files">"发送文件"</string>
+    <string name="phone_hub_send_clipboard">"发送已复制文本"</string>
+    <string name="phone_hub_open_link">"打开上一个链接"</string>
+    <string name="phone_hub_messages">"短信"</string>
+    <string name="phone_hub_messages_all">"查看全部"</string>
 </resources>
