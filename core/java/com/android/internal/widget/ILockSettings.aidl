@@ -117,4 +117,6 @@ interface ILockSettings {
     byte getLockPatternSize(int userId);
     boolean consumeLoginVerifiedSwitch(int userId);
     void clearLoginVerification();
+    boolean beginSystemUiRestart(int userId);
+    boolean consumeSystemUiRestart(int userId);
 }

@@ -1916,6 +1916,11 @@ public class KeyguardViewMediator implements CoreStartable,
                 // SystemUI started again during or right after a switch from the login screen (a
                 // bar layout restart): the login screen checked this user's credential just now.
                 Log.d(TAG, "Skipping keyguard at start: the login screen checked the credential");
+            } else if (mLockPatternUtils.isSecure(userId)
+                    && mLockPatternUtils.consumeSystemUiRestart(userId)) {
+                // The SystemUI before this one ended itself for a bar layout or font change while
+                // this user's session was unlocked; the lock settings service checked that.
+                Log.d(TAG, "Skipping keyguard at start: SystemUI restarted unlocked");
             } else {
                 doKeyguardLocked(null);
             }

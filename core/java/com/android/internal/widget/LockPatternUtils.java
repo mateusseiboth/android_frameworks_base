@@ -295,6 +295,33 @@ public class LockPatternUtils {
         }
     }
 
+    /**
+     * For SystemUI only, right before it ends its own process to rebuild its windows: asks that
+     * the next SystemUI process starts with {@code userId}'s session unlocked. The lock settings
+     * service grants it only when it sees that session unlocked now (screen on, keyguard not
+     * shown), for a few seconds and for one process. Returns whether it was granted.
+     */
+    public boolean beginSystemUiRestart(int userId) {
+        try {
+            return getLockSettings().beginSystemUiRestart(userId);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
+     * For SystemUI's keyguard only, when SystemUI starts: whether the SystemUI before it ended
+     * itself with {@code userId}'s session unlocked ({@link #beginSystemUiRestart}), so the lock
+     * screen is not shown again. True only for the first process that asks, for a few seconds.
+     */
+    public boolean consumeSystemUiRestart(int userId) {
+        try {
+            return getLockSettings().consumeSystemUiRestart(userId);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
     @UnsupportedAppUsage
     public DevicePolicyManager getDevicePolicyManager() {
         if (mDevicePolicyManager == null) {

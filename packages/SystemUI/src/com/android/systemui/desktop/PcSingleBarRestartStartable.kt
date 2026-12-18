@@ -28,6 +28,7 @@ import android.provider.Settings
 import android.util.Log
 import android.window.WindowContainerTransaction
 import android.window.WindowOrganizer
+import com.android.internal.widget.LockPatternUtils
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -52,6 +53,16 @@ import javax.inject.Inject
  *
  * The system font (Settings.Global pc_system_font, written by Settings > Display > Font) restarts
  * it too: a process reads the font map once, when it starts.
+ *
+ * A restart for a setting the person changed keeps the session unlocked: the lock settings service
+ * records it (beginSystemUiRestart) only when it sees the session unlocked itself, and the next
+ * process's keyguard takes it once, within a few seconds (consumeSystemUiRestart). Without it a PIN
+ * user typed the PIN again for every layout change. The user switch restarts do not ask: there the
+ * login verification decides.
+ *
+ * Only this process (user 0) restarts. SystemUI's instance for the current user runs only the
+ * per-user startables (notification channels, communal widget host) and draws no window: the bars,
+ * the shade, the keyguard and the wallpaper (ImageWallpaper is singleUser) all live here.
  */
 @SysUISingleton
 class PcSingleBarRestartStartable
@@ -61,6 +72,7 @@ constructor(
     @Main private val handler: Handler,
     @Main private val mainExecutor: Executor,
     private val userTracker: UserTracker,
+    private val lockPatternUtils: LockPatternUtils,
 ) : CoreStartable {
 
     override fun start() {
@@ -69,7 +81,7 @@ constructor(
         val observer =
             object : ContentObserver(handler) {
                 override fun onChange(selfChange: Boolean) {
-                    if (layout() != startedWith) return restart()
+                    if (layout() != startedWith) return restartForSetting()
                     taskbarAutoHide = PcBarSettings.isTaskbarAutoHide(context)
                 }
             }
@@ -99,7 +111,7 @@ constructor(
             object : ContentObserver(handler) {
                 override fun onChange(selfChange: Boolean) {
                     if (systemFont() == fontStartedWith) return
-                    restart()
+                    restartForSetting()
                 }
             },
         )
@@ -166,6 +178,25 @@ constructor(
     private var userCallback: UserTracker.Callback? = null
 
     private var isRestarting = false
+
+    /**
+     * A bar layout or font change made in this session: the next process starts with the session
+     * unlocked when the lock settings service sees it unlocked now (screen on, keyguard not shown,
+     * no user switch). Otherwise it starts with the keyguard, as any SystemUI that starts does.
+     */
+    private fun restartForSetting() {
+        if (isRestarting) return
+        val user = userTracker.userId
+        val isKept =
+            try {
+                lockPatternUtils.beginSystemUiRestart(user)
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Restart without keeping the session unlocked", e)
+                false
+            }
+        Log.i(TAG, "Restart for a setting change, user $user unlocked after it: $isKept")
+        restart()
+    }
 
     /**
      * Ends the process; the system starts SystemUI again. The desktop's desks are root tasks the
