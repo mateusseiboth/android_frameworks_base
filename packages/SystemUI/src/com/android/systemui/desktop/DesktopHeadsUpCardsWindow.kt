@@ -261,7 +261,7 @@ constructor(
             CardView(
                 themed,
                 onSwipedAway = { hideFromUser(entry.key, "swiped") },
-                onHover = { event -> onCardHover(entry, close, event) },
+                onHover = { event, isOver -> onCardHover(entry, close, event, isOver) },
             )
         card.background =
             GradientDrawable().apply {
@@ -392,10 +392,15 @@ constructor(
         hideFromUser(entry.key, "clicked")
     }
 
-    /** The pointer restarts the card's time once ([HeadsUpManager]) and shows the X. */
-    private fun onCardHover(entry: NotificationEntry, close: View, event: MotionEvent) {
+    /**
+     * The pointer restarts the card's time once ([HeadsUpManager]) and shows the X. The X hides only
+     * when the pointer leaves the card: a mouse press sends a hover exit just before its press,
+     * inside the card, and an X hidden then let the press fall to the card, which opened the app
+     * instead of closing the card (#419).
+     */
+    private fun onCardHover(entry: NotificationEntry, close: View, event: MotionEvent, isOver: Boolean) {
         if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER) restartDeadlineOnce(entry)
-        close.isInvisible = event.actionMasked == MotionEvent.ACTION_HOVER_EXIT
+        close.isInvisible = event.actionMasked == MotionEvent.ACTION_HOVER_EXIT && !isOver
     }
 
     /** The pointer or expanding the card gives it its whole time again, only once. */
@@ -464,14 +469,16 @@ constructor(
     private class CardView(
         context: Context,
         private val onSwipedAway: () -> Unit,
-        private val onHover: (MotionEvent) -> Unit,
+        private val onHover: (MotionEvent, Boolean) -> Unit,
     ) : FrameLayout(context) {
 
         /** Layout of the template its content was made from: an update of it is applied in place. */
         var contentLayoutId = View.NO_ID
 
         override fun dispatchHoverEvent(event: MotionEvent): Boolean {
-            onHover(event)
+            // In the card's coordinates: whether the pointer is still over it.
+            val isOver = event.x >= 0 && event.x < width && event.y >= 0 && event.y < height
+            onHover(event, isOver)
             return super.dispatchHoverEvent(event)
         }
 
