@@ -23,6 +23,7 @@ import com.android.compose.animation.scene.UserActionResult
 import com.android.compose.animation.scene.UserActionResult.HideOverlay
 import com.android.compose.animation.scene.UserActionResult.ShowOverlay
 import com.android.compose.animation.scene.UserActionResult.ShowOverlay.HideCurrentOverlays
+import com.android.systemui.desktop.PcSingleBar
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.ui.viewmodel.SceneContainerArea.TopEdgeEndHalf
 import com.android.systemui.scene.ui.viewmodel.UserActionsViewModel
@@ -36,7 +37,7 @@ class NotificationsShadeOverlayActionsViewModel @AssistedInject constructor() :
     override suspend fun hydrateActions(setActions: (Map<UserAction, UserActionResult>) -> Unit) {
         setActions(
             mapOf(
-                Swipe.Up to HideOverlay(Overlays.NotificationsShade),
+                PcSingleBar.findPanelHideSwipe() to HideOverlay(Overlays.NotificationsShade),
                 Back to HideOverlay(Overlays.NotificationsShade),
                 Swipe.Down(fromSource = TopEdgeEndHalf) to
                     ShowOverlay(
