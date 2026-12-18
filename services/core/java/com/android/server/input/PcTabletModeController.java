@@ -143,12 +143,24 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         setKeyMapperUid(0);
         mSystemReady = true;
 
-        final int switchState = mNative.getSwitchState(-1, InputDevice.SOURCE_ANY,
+        followSwitchOf(-1);
+        update();
+    }
+
+    /**
+     * Reads the tablet mode switch of a device (-1: any) and follows it. A device that appears
+     * after the first fold (intel-hid creates its switch device at the first event on a laptop
+     * outside its allow list) already holds the state the kernel set, and the input reader only
+     * reports changes after it opened the device, so that first fold would never be seen. A state
+     * that matches the last one followed does nothing, so a re-added device or the tile never
+     * fights the switch.
+     */
+    private void followSwitchOf(int deviceId) {
+        final int switchState = mNative.getSwitchState(deviceId, InputDevice.SOURCE_ANY,
                 SW_TABLET_MODE);
         if (switchState != KEY_STATE_UNKNOWN) {
             onTabletModeSwitchChanged(switchState == KEY_STATE_DOWN);
         }
-        update();
     }
 
     /** Called on the handler when the kernel reports the tablet mode switch. */
@@ -274,6 +286,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
 
     @Override
     public void onInputDeviceAdded(int deviceId) {
+        followSwitchOf(deviceId);
         update();
     }
 
