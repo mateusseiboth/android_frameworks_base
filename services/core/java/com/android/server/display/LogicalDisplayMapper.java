@@ -1642,8 +1642,10 @@ class LogicalDisplayMapper implements DisplayDeviceRepository.Listener {
             return false;
         }
         DisplayInfo displayInfo = display.getDisplayInfoLocked();
+        // The PC does not run the display topology (an external display is not "allowed" in it
+        // unless extended displays are forced on), so a monitor may take over from the closed lid
+        // whatever the topology says (#279).
         return displayInfo.type != Display.TYPE_INTERNAL && display.isEnabledLocked()
-                && mIsDisplayAllowedInTopology.test(displayInfo)
                 && (device.getDisplayDeviceInfoLocked().flags & FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY)
                 != 0;
     }

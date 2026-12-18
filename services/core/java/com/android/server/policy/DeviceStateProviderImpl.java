@@ -30,12 +30,16 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.hardware.devicestate.DeviceState;
+import android.hardware.display.DisplayManager;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.Slog;
 import android.util.SparseArray;
+import android.view.Display;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
@@ -140,6 +144,14 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
             "com.android.server.policy.PROPERTY_FEATURE_DUAL_DISPLAY_INTERNAL_DEFAULT";
     private static final String PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT =
             "com.android.server.policy.PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT";
+    private static final String PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_CLOSED =
+            "com.android.server.policy.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_CLOSED";
+    private static final String PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_OPEN =
+            "com.android.server.policy.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_OPEN";
+    private static final String PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_SLATE =
+            "com.android.server.policy.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_SLATE";
+    private static final String PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED =
+            "com.android.server.policy.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED";
 
     // Deprecated flag definitions to maintain backwards compatibility.
     private static final String FLAG_CANCEL_OVERRIDE_REQUESTS = "FLAG_CANCEL_OVERRIDE_REQUESTS";
@@ -310,6 +322,20 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
             case PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT:
                 systemProperties.add(DeviceState.PROPERTY_FEATURE_REAR_DISPLAY_OUTER_DEFAULT);
                 break;
+            case PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_CLOSED:
+                physicalProperties.add(
+                        DeviceState.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_CLOSED);
+                break;
+            case PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_OPEN:
+                physicalProperties.add(
+                        DeviceState.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_LID_OPEN);
+                break;
+            case PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_SLATE:
+                physicalProperties.add(DeviceState.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_SLATE);
+                break;
+            case PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED:
+                physicalProperties.add(DeviceState.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED);
+                break;
             default:
                 Slog.w(TAG, "Parsed unknown flag with name: " + propertyString);
                 break;
@@ -368,6 +394,12 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
 
     @GuardedBy("mLock")
     private boolean mPowerSaveModeEnabled;
+
+    // Whether a TYPE_EXTERNAL display is connected. Only kept up to date when a state carries
+    // PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED.
+    @GuardedBy("mLock")
+    private boolean mHasExternalDisplay;
+    private boolean mListenToExternalDisplays;
 
     private DeviceStateProviderImpl(@NonNull Context context,
             @NonNull List<DeviceState> deviceStates,
@@ -457,6 +489,13 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
                 if (DEBUG) {
                     Slog.d(TAG, "Lid switch required");
                 }
+            }
+
+            // A docked laptop state also needs a monitor: the lid switch alone says nothing about it.
+            if (deviceStates.get(i).hasProperty(
+                    DeviceState.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED)) {
+                suppliers.add(new ExternalDisplayBooleanSupplier());
+                mListenToExternalDisplays = true;
             }
 
             List<SensorCondition> sensorConditions = conditions.getSensor();
@@ -629,6 +668,46 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
     }
 
     @Override
+    public void onSystemReady() {
+        if (!mListenToExternalDisplays) {
+            return;
+        }
+        final DisplayManager displayManager = mContext.getSystemService(DisplayManager.class);
+        if (displayManager == null) {
+            return;
+        }
+        displayManager.registerDisplayListener(new DisplayManager.DisplayListener() {
+            @Override
+            public void onDisplayAdded(int displayId) {
+                updateExternalDisplay(displayManager);
+            }
+
+            @Override
+            public void onDisplayChanged(int displayId) {}
+
+            @Override
+            public void onDisplayRemoved(int displayId) {
+                updateExternalDisplay(displayManager);
+            }
+        }, new Handler(Looper.getMainLooper()));
+        updateExternalDisplay(displayManager);
+    }
+
+    private void updateExternalDisplay(DisplayManager displayManager) {
+        boolean found = false;
+        for (Display display : displayManager.getDisplays()) {
+            found |= display.getType() == Display.TYPE_EXTERNAL;
+        }
+        synchronized (mLock) {
+            if (mHasExternalDisplay == found) {
+                return;
+            }
+            mHasExternalDisplay = found;
+        }
+        notifyDeviceStateChangedIfNeeded();
+    }
+
+    @Override
     public void notifyLidSwitchChanged(long whenNanos, boolean lidOpen) {
         synchronized (mLock) {
             mIsLidOpen = lidOpen;
@@ -689,6 +768,16 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
                 }
 
                 return mIsLidOpen == mExpectedOpen;
+            }
+        }
+    }
+
+    /** Implementation of {@link BooleanSupplier} that returns {@code true} while a monitor is on. */
+    private final class ExternalDisplayBooleanSupplier implements BooleanSupplier {
+        @Override
+        public boolean getAsBoolean() {
+            synchronized (mLock) {
+                return mHasExternalDisplay;
             }
         }
     }
