@@ -4274,6 +4274,12 @@ public class InputManagerService extends IInputManager.Stub
         }
 
         @Override
+        public boolean hasLidSwitch() {
+            return getSwitchState(-1 /* deviceId */, InputDevice.SOURCE_ANY, SW_LID)
+                    != KEY_STATE_UNKNOWN;
+        }
+
+        @Override
         public void registerLidSwitchCallback(@NonNull LidSwitchCallback callback) {
             registerLidSwitchCallbackInternal(callback);
         }

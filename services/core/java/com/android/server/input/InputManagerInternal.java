@@ -142,6 +142,9 @@ public abstract class InputManagerInternal {
     /** Sets the visibility of the cursor. */
     public abstract void setPointerIconVisible(boolean visible, int displayId);
 
+    /** Whether any input device has a lid switch (SW_LID). Desktops and VMs have none. */
+    public abstract boolean hasLidSwitch();
+
     /** Registers the {@link LidSwitchCallback} to begin receiving notifications. */
     public abstract void registerLidSwitchCallback(@NonNull LidSwitchCallback callbacks);
 
