@@ -100,6 +100,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.IProgressListener;
 import android.os.ParcelDuration;
+import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteException;
 import android.os.ResultReceiver;
@@ -288,9 +289,15 @@ public class LockSettingsService extends ILockSettings.Stub {
 
     /** The login screen's credential check that lets the next switch skip one bouncer. */
     private final LoginVerification mLoginVerification = new LoginVerification();
+    /** SystemUI's own restart, for a bar layout or font change, with the session unlocked. */
+    private final SystemUiRestartContinuation mRestartContinuation =
+            new SystemUiRestartContinuation();
     /** App id of config_loginScreenPackage, the only caller whose check counts; resolved at boot. */
     private volatile int mLoginScreenAppId = Process.INVALID_UID;
-    /** App id of SystemUI, the only caller that consumes a login verification; resolved at boot. */
+    /**
+     * App id of SystemUI, the only caller that consumes a login verification or keeps the session
+     * unlocked across its own restart; resolved at boot.
+     */
     private volatile int mSystemUiAppId = Process.INVALID_UID;
 
     private final NotificationManager mNotificationManager;
@@ -415,27 +422,22 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     /**
-     * Login verification (see {@link LoginVerification}) only runs on a headless system user
-     * device whose product names its login screen app. Both trusted callers are resolved once
-     * here, as system apps of the system user, never from the identity of a caller.
+     * SystemUI's restart continuation (see {@link SystemUiRestartContinuation}) runs wherever
+     * SystemUI is a system app. Login verification (see {@link LoginVerification}) only runs on a
+     * headless system user device whose product names its login screen app. The trusted callers
+     * are resolved once here, as system apps of the system user, never from the identity of a
+     * caller.
      */
     private void setUpLoginVerification() {
-        final String loginScreen = mContext.getString(
-                com.android.internal.R.string.config_loginScreenPackage);
-        if (!UserManager.isHeadlessSystemUserMode() || TextUtils.isEmpty(loginScreen)) {
-            return;
-        }
-        mLoginScreenAppId = readSystemAppId(loginScreen);
         mSystemUiAppId = readSystemAppId(
                 mContext.getString(com.android.internal.R.string.config_systemUi));
-        if (mLoginScreenAppId == Process.INVALID_UID || mSystemUiAppId == Process.INVALID_UID) {
-            mLoginScreenAppId = Process.INVALID_UID;
+        if (mSystemUiAppId == Process.INVALID_UID) {
             return;
         }
         mContext.registerReceiver(new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                mLoginVerification.clear("screen off");
+                clearKeyguardSkips("screen off");
             }
         }, new IntentFilter(Intent.ACTION_SCREEN_OFF), null, mHandler);
         final LockPatternUtils.StrongAuthTracker tracker =
@@ -443,11 +445,29 @@ public class LockSettingsService extends ILockSettings.Stub {
                     @Override
                     public void onStrongAuthRequiredChanged(int userId) {
                         if (getStrongAuthForUser(userId) != STRONG_AUTH_NOT_REQUIRED) {
-                            mLoginVerification.clearFor(userId, "strong auth required");
+                            clearKeyguardSkipsFor(userId, "strong auth required");
                         }
                     }
                 };
         mStrongAuth.registerStrongAuthTracker(tracker.getStub());
+        final String loginScreen = mContext.getString(
+                com.android.internal.R.string.config_loginScreenPackage);
+        if (!UserManager.isHeadlessSystemUserMode() || TextUtils.isEmpty(loginScreen)) {
+            return;
+        }
+        mLoginScreenAppId = readSystemAppId(loginScreen);
+    }
+
+    /** Ends the login verification and SystemUI's restart continuation. */
+    private void clearKeyguardSkips(String reason) {
+        mLoginVerification.clear(reason);
+        mRestartContinuation.clear(reason);
+    }
+
+    /** Ends the login verification and SystemUI's restart continuation of {@code userId}. */
+    private void clearKeyguardSkipsFor(@UserIdInt int userId, String reason) {
+        mLoginVerification.clearFor(userId, reason);
+        mRestartContinuation.clearFor(userId, reason);
     }
 
     private int readSystemAppId(String packageName) {
@@ -458,6 +478,13 @@ public class LockSettingsService extends ILockSettings.Stub {
             Slog.w(TAG, "Login verification is off: no system app " + packageName);
             return Process.INVALID_UID;
         }
+    }
+
+    /** Whether {@code callingUid} is SystemUI running as the system user. */
+    private boolean isSystemUiCaller(int callingUid) {
+        return mSystemUiAppId != Process.INVALID_UID
+                && UserHandle.getAppId(callingUid) == mSystemUiAppId
+                && UserHandle.getUserId(callingUid) == UserHandle.USER_SYSTEM;
     }
 
     /** Whether {@code callingUid} is the login screen app running as the system user. */
@@ -987,7 +1014,7 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     private void onUserStopped(int userId) {
-        mLoginVerification.clearFor(userId, "user stopped");
+        clearKeyguardSkipsFor(userId, "user stopped");
         hideEncryptionNotification(new UserHandle(userId));
         // Don't perform any locking actions (e.g. locking CE storage) here, since the user is not
         // necessarily being locked. These actions happen in lockUser() instead.
@@ -2094,11 +2121,90 @@ public class LockSettingsService extends ILockSettings.Stub {
         if (mLoginScreenAppId == Process.INVALID_UID) {
             return false;
         }
-        if (UserHandle.getAppId(callingUid) != mSystemUiAppId
-                || UserHandle.getUserId(callingUid) != UserHandle.USER_SYSTEM) {
+        if (!isSystemUiCaller(callingUid)) {
             throw new SecurityException("Only SystemUI may consume a login verification");
         }
         return mLoginVerification.consume(userId);
+    }
+
+    /**
+     * SystemUI is about to end its own process (a bar layout or system font change) and asks that
+     * its next process starts with {@code userId}'s session unlocked. Granted only when this
+     * service sees that session unlocked now, on its own: {@code userId} is the current user, the
+     * screen is on, the keyguard is not shown, no strong auth is required, the user's storage is
+     * unlocked and no user switch runs. Only SystemUI, running as the system user, may ask.
+     */
+    @Override
+    public boolean beginSystemUiRestart(int userId) {
+        final int callingUid = Binder.getCallingUid();
+        final int callingPid = Binder.getCallingPid();
+        if (mSystemUiAppId == Process.INVALID_UID) {
+            return false;
+        }
+        if (!isSystemUiCaller(callingUid)) {
+            throw new SecurityException("Only SystemUI may restart with the session unlocked");
+        }
+        final long ident = Binder.clearCallingIdentity();
+        try {
+            final String refusal = findSystemUiRestartRefusal(userId);
+            if (refusal != null) {
+                Slog.i(TAG, "SystemUI restarts with the keyguard: " + refusal);
+                mRestartContinuation.clear(refusal);
+                return false;
+            }
+            return mRestartContinuation.begin(userId, callingPid);
+        } finally {
+            Binder.restoreCallingIdentity(ident);
+        }
+    }
+
+    /** Why {@code userId}'s session does not count as unlocked now; null when it does. */
+    private String findSystemUiRestartRefusal(@UserIdInt int userId) {
+        if (userId != ActivityManager.getCurrentUser()) {
+            return "user " + userId + " is not the current user";
+        }
+        if (!mContext.getSystemService(PowerManager.class).isInteractive()) {
+            return "screen off";
+        }
+        if (mContext.getSystemService(KeyguardManager.class).isKeyguardLocked()) {
+            return "keyguard shown";
+        }
+        if (mStrongAuthTracker.getStrongAuthForUser(userId) != STRONG_AUTH_NOT_REQUIRED) {
+            return "strong auth required";
+        }
+        if (!mUserManager.isUserUnlocked(userId)) {
+            return "user storage locked";
+        }
+        return null;
+    }
+
+    /**
+     * The keyguard of a SystemUI that starts asks whether it may skip {@code userId}'s lock screen
+     * because the SystemUI before it ended itself with that session unlocked
+     * ({@link #beginSystemUiRestart}). True only for the first new SystemUI process that asks, and
+     * only for a few seconds. Only SystemUI, running as the system user, may ask.
+     */
+    @Override
+    public boolean consumeSystemUiRestart(int userId) {
+        final int callingUid = Binder.getCallingUid();
+        if (mSystemUiAppId == Process.INVALID_UID) {
+            return false;
+        }
+        if (!isSystemUiCaller(callingUid)) {
+            throw new SecurityException("Only SystemUI may consume a restart continuation");
+        }
+        final int callingPid = Binder.getCallingPid();
+        final long ident = Binder.clearCallingIdentity();
+        try {
+            // The screen off broadcast that ends the record may still be on its way.
+            if (!mContext.getSystemService(PowerManager.class).isInteractive()) {
+                mRestartContinuation.clear("screen off");
+                return false;
+            }
+            return mRestartContinuation.consume(userId, callingPid);
+        } finally {
+            Binder.restoreCallingIdentity(ident);
+        }
     }
 
     /**
@@ -2109,13 +2215,13 @@ public class LockSettingsService extends ILockSettings.Stub {
     @Override
     public void clearLoginVerification() {
         final int callingUid = Binder.getCallingUid();
-        if (mLoginScreenAppId == Process.INVALID_UID) {
+        if (mSystemUiAppId == Process.INVALID_UID) {
             return;
         }
-        if (UserHandle.getAppId(callingUid) != mSystemUiAppId
-                || UserHandle.getUserId(callingUid) != UserHandle.USER_SYSTEM) {
+        if (!isSystemUiCaller(callingUid)) {
             throw new SecurityException("Only SystemUI may clear a login verification");
         }
+        mRestartContinuation.clear("keyguard shown");
         mLoginVerification.clearDone("keyguard shown");
     }
 
@@ -2286,7 +2392,7 @@ public class LockSettingsService extends ILockSettings.Stub {
             boolean isLockTiedToParent) {
         Objects.requireNonNull(credential);
         Objects.requireNonNull(savedCredential);
-        mLoginVerification.clearFor(userId, "credential changing");
+        clearKeyguardSkipsFor(userId, "credential changing");
         LockscreenCredential profilePassword = null;
         try {
             synchronized (mSpManager) {
@@ -3033,7 +3139,7 @@ public class LockSettingsService extends ILockSettings.Stub {
     }
 
     private void removeUser(@UserIdInt int userId) {
-        mLoginVerification.clearFor(userId, "user removed");
+        clearKeyguardSkipsFor(userId, "user removed");
         synchronized (mUserCreationAndRemovalLock) {
             // During early boot, don't actually remove the LSS state yet, but rather automatically
             // delay it to later.  We do this because deleting synthetic password protectors
@@ -3098,10 +3204,10 @@ public class LockSettingsService extends ILockSettings.Stub {
     /** Strong auth is now required for {@code userId}, or for everyone with USER_ALL. */
     private void endLoginVerification(int userId) {
         if (userId == UserHandle.USER_ALL) {
-            mLoginVerification.clear("strong auth required for all users");
+            clearKeyguardSkips("strong auth required for all users");
             return;
         }
-        mLoginVerification.clearFor(userId, "strong auth required");
+        clearKeyguardSkipsFor(userId, "strong auth required");
     }
 
     @Override
@@ -4358,17 +4464,19 @@ public class LockSettingsService extends ILockSettings.Stub {
 
         @Override
         public boolean armLoginVerifiedSwitch(@UserIdInt int userId, @UserIdInt int fromUserId) {
+            mRestartContinuation.onSwitchStarted();
             return mLoginVerification.arm(userId, fromUserId);
         }
 
         @Override
         public boolean finishLoginVerifiedSwitch(@UserIdInt int userId) {
+            mRestartContinuation.onSwitchDecided();
             return mLoginVerification.finish(userId);
         }
 
         @Override
         public void clearLoginVerification(String reason) {
-            mLoginVerification.clear(reason);
+            clearKeyguardSkips(reason);
         }
     }
 
