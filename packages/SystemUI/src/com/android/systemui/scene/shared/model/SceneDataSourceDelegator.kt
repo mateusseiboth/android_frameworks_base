@@ -63,7 +63,16 @@ class SceneDataSourceDelegator(applicationScope: CoroutineScope, config: SceneCo
                 initialValue = emptySet(),
             )
 
+    /**
+     * The scene asked for while no delegate is set, before the scene container is composed: the
+     * next delegate starts on it. Without it the container started on the initial scene and the
+     * change was lost: an unlock right at SystemUI's start (a PC's bar layout restart keeps the
+     * session unlocked) went to Gone, and the lock screen came back with "Click to unlock".
+     */
+    private var pendingScene: SceneKey? = null
+
     override fun changeScene(toScene: SceneKey, transitionKey: TransitionKey?) {
+        if (delegateState === noOpDelegate) pendingScene = toScene
         delegateState.changeScene(toScene = toScene, transitionKey = transitionKey)
     }
 
@@ -84,6 +93,7 @@ class SceneDataSourceDelegator(applicationScope: CoroutineScope, config: SceneCo
     }
 
     override fun instantlyTransitionTo(scene: SceneKey?, overlays: Set<OverlayKey>?) {
+        if (delegateState === noOpDelegate && scene != null) pendingScene = scene
         delegateState.instantlyTransitionTo(scene = scene, overlays = overlays)
     }
 
@@ -99,11 +109,18 @@ class SceneDataSourceDelegator(applicationScope: CoroutineScope, config: SceneCo
      *
      * If `null` is passed in, the delegator will use a no-op implementation of [SceneDataSource].
      *
-     * This removes any previously set delegate.
+     * This removes any previously set delegate. A scene asked for while there was none is where
+     * the given [delegate] goes at once.
      */
     fun setDelegate(delegate: SceneDataSource?) {
         val newDelegate = delegate ?: noOpDelegate
         this.delegateState = newDelegate
         delegateMutable.value = newDelegate
+        if (delegate == null) return
+        val scene = pendingScene ?: return
+        pendingScene = null
+        if (scene != delegate.currentScene.value) {
+            delegate.instantlyTransitionTo(scene = scene, overlays = null)
+        }
     }
 }
