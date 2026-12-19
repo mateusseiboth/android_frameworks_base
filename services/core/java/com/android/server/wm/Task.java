@@ -4028,6 +4028,14 @@ class Task extends TaskFragment {
         if (lastDescription != null) {
             pw.print(prefix); pw.print("lastDescription="); pw.println(lastDescription);
         }
+        final TaskDescription td = getTaskDescription();
+        if (td != null && (td.getSystemBarsAppearance() != 0
+                || td.getTopOpaqueSystemBarsAppearance() != 0)) {
+            pw.print(prefix); pw.print("taskDescription systemBarsAppearance=0x");
+            pw.print(Integer.toHexString(td.getSystemBarsAppearance()));
+            pw.print(" topOpaqueSystemBarsAppearance=0x");
+            pw.println(Integer.toHexString(td.getTopOpaqueSystemBarsAppearance()));
+        }
         if (mRootProcess != null) {
             pw.print(prefix); pw.print("mRootProcess="); pw.println(mRootProcess);
         }

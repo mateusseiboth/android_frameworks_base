@@ -1030,6 +1030,10 @@ final class ActivityRecord extends WindowToken {
                         pw.println(Integer.toHexString(
                                 taskDescription.getBackgroundColorFloating()));
             }
+            if (taskDescription.getSystemBarsAppearance() != 0) {
+                pw.print(prefix); pw.print("taskDescription systemBarsAppearance=0x");
+                pw.println(Integer.toHexString(taskDescription.getSystemBarsAppearance()));
+            }
         }
         if (results != null) {
             pw.print(prefix); pw.print("results="); pw.println(results);
