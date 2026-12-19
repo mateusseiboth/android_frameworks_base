@@ -204,7 +204,6 @@ object PcBarSettings {
             UserHandle.USER_CURRENT,
         )
 
-    @JvmStatic
     /**
      * Settings.System, written by the single bar's status window when the pointer leaves it
      * upwards: the time of that exit (SystemClock.uptimeMillis), so each exit is a change. The
@@ -213,6 +212,7 @@ object PcBarSettings {
      */
     const val STATUS_EXIT = "pc_bar_status_exit"
 
+    @JvmStatic
     fun writeStatusExit(context: Context) {
         Settings.System.putLongForUser(
             context.contentResolver,
@@ -222,6 +222,7 @@ object PcBarSettings {
         )
     }
 
+    @JvmStatic
     fun writeStatusWidthPx(context: Context, width: Int) {
         Settings.Secure.putIntForUser(
             context.contentResolver,
