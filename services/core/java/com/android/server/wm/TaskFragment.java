@@ -1395,7 +1395,14 @@ class TaskFragment extends WindowContainer<WindowContainer> {
             // same task because it can break focused state. (e.g. activity embedding)
             if (taskDisplayArea.inMultiWindowMode() && taskDisplayArea.mDisplayContent != null) {
                 final ActivityRecord focusedApp = taskDisplayArea.mDisplayContent.mFocusedApp;
+                // PC: a desktop window kept on top of its desk resumes above the window the user
+                // brought to the front, which keeps the focus (Task#getTopResumedActivity).
+                final Task nextTask = next.getTask();
+                final boolean keptOnTopWithoutFocus = nextTask.isAlwaysOnTop()
+                        && !nextTask.isRootTask()
+                        && nextTask.getRootTask().getTopResumedActivity() != next;
                 if (focusedApp == null || (focusedApp.getTask() != next.getTask()
+                        && !keptOnTopWithoutFocus
                         && (!com.android.window.flags.Flags.fixMultiWindowTaskFocusChange()
                                 || next.getTask().compareTo(focusedApp.getTask()) > 0))) {
                     taskDisplayArea.mDisplayContent.setFocusedApp(next);

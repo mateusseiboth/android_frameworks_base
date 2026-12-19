@@ -3019,11 +3019,26 @@ class Task extends TaskFragment {
     void positionChildAt(int position, WindowContainer child, boolean includingParents) {
         final boolean toTop = position >= (mChildren.size() - 1);
         position = getAdjustedChildPosition(child, position);
-        // Before super: moving the parents to the top updates the top resumed activity.
+        // Before moving the parents: moving them to the top updates the top resumed activity.
         if (child.asTask() != null) {
             updatePreferredTopFocusableChild(child.asTask(), toTop);
         }
-        super.positionChildAt(position, child, includingParents);
+        // PC: a child moved to the top lands below the always-on-top children (desktop windows
+        // kept on top of their desk). WindowContainer would then leave the parents where they are,
+        // or move them to the bottom when only always-on-top children are above, so the window
+        // the user brought to the front got the input focus while the top resumed activity stayed
+        // with the window kept on top. Move the parents to the top as asked, like
+        // TaskDisplayArea#positionChildTaskAt does for an always-on-top root task.
+        final boolean keptBelowAlwaysOnTop = toTop && child.showToCurrentUser()
+                && !child.isAlwaysOnTop() && position < mChildren.size() - 1;
+        if (keptBelowAlwaysOnTop) {
+            super.positionChildAt(position, child, false /* includingParents */);
+            if (includingParents && getParent() != null) {
+                getParent().positionChildAt(POSITION_TOP, this, true /* includingParents */);
+            }
+        } else {
+            super.positionChildAt(position, child, includingParents);
+        }
 
         // Log positioning.
         if (DEBUG_TASK_MOVEMENT) Slog.d(TAG_WM, "positionChildAt: child=" + child
