@@ -231,6 +231,14 @@ public class AccessibilityInputFilter extends InputFilter implements EventStream
     private int mCombinedGenericMotionEventSources = 0;
     private int mCombinedMotionEventObservedSources = 0;
 
+    /**
+     * Devices with a press in progress, and whether that press goes to the services that take
+     * generic motion events. The sources a service takes can change in the middle of a press (a
+     * service that follows the focused window). The change applies from the next press, so a press
+     * ends where it began and neither the service nor the window gets half of it.
+     */
+    private final SparseBooleanArray mGenericMotionPresses = new SparseBooleanArray();
+
     private EventStreamState mKeyboardStreamState;
 
     private final Handler mHandler;
@@ -324,6 +332,7 @@ public class AccessibilityInputFilter extends InputFilter implements EventStream
         }
         mInstalled = false;
         disableFeatures(/* featuresToBeEnabled= */ FLAG_FEATURE_NONE);
+        mGenericMotionPresses.clear();
         if (mInputDebugger != null) {
             mInputDebugger.clearCachedEvents();
         }
@@ -381,6 +390,34 @@ public class AccessibilityInputFilter extends InputFilter implements EventStream
     }
 
     private void onInputEventInternal(InputEvent event, int policyFlags) {
+        if (!(event instanceof MotionEvent motion)) {
+            processInputEvent(event, policyFlags);
+            return;
+        }
+        startGenericMotionPress(motion);
+        processInputEvent(event, policyFlags);
+        endGenericMotionPress(motion);
+    }
+
+    private void startGenericMotionPress(MotionEvent event) {
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            mGenericMotionPresses.put(
+                    event.getDeviceId(), anyServiceWantsGenericMotionSource(event));
+        } else if (event.isHoverEvent()) {
+            // No button is down while hovering: a press whose end was never seen is over.
+            mGenericMotionPresses.delete(event.getDeviceId());
+        }
+    }
+
+    private void endGenericMotionPress(MotionEvent event) {
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            mGenericMotionPresses.delete(event.getDeviceId());
+        }
+    }
+
+    private void processInputEvent(InputEvent event, int policyFlags) {
         final int displayId = event.getDisplayId();
         if (mEventHandler.size() == 0 || (Flags.ignoreInputEventsFromDisplayWithoutHandler()
                 && displayId != Display.INVALID_DISPLAY && mEventHandler.get(displayId) == null)) {
@@ -1424,6 +1461,14 @@ public class AccessibilityInputFilter extends InputFilter implements EventStream
     }
 
     private boolean anyServiceWantsGenericMotionEvent(MotionEvent event) {
+        final int pressIndex = mGenericMotionPresses.indexOfKey(event.getDeviceId());
+        if (pressIndex >= 0) {
+            return mGenericMotionPresses.valueAt(pressIndex);
+        }
+        return anyServiceWantsGenericMotionSource(event);
+    }
+
+    private boolean anyServiceWantsGenericMotionSource(MotionEvent event) {
         final boolean isTouchEvent = event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN);
         if (isTouchEvent && !canShareGenericTouchEvent()) {
             return false;
