@@ -49,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,9 +86,12 @@ fun CalendarPopup(viewModel: CalendarPopupViewModel, modifier: Modifier = Modifi
             MaterialTheme.colorScheme.surfaceBright
         }
     // With the glass only the screen behind is blurred here, as the shade does; the tone is painted
-    // by the date picker and by the part below it, side by side so it is never doubled. The date
-    // picker has to paint its own: its year list covers the month with that color. No shadow on the
-    // glass, it would darken the blurred screen; a thin edge keeps the panel apart instead.
+    // by the date picker and by the part below it, side by side so it is never doubled. No shadow on
+    // the glass, it would darken the blurred screen; a thin edge keeps the panel apart instead.
+    // The date picker's year list covers the month with the container color: a see-through tone let
+    // the month show through the years (#440). It paints the opaque tone in a layer of its own, and
+    // the layer takes the glass's alpha, so the year list hides the month and the panel looks the
+    // same as below it.
     val blur =
         if (isGlass) Modifier.pcGlass(Color.Transparent, CalendarPopup.CornerRadius) else Modifier
     val edge = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.08f else 0.06f)
@@ -101,10 +106,22 @@ fun CalendarPopup(viewModel: CalendarPopupViewModel, modifier: Modifier = Modifi
         Column {
             DatePicker(
                 state = datePickerState,
+                modifier =
+                    if (isGlass) {
+                        Modifier.graphicsLayer {
+                            alpha = surface.alpha
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                    } else {
+                        Modifier
+                    },
                 title = null,
                 headline = null,
                 showModeToggle = false,
-                colors = DatePickerDefaults.colors(containerColor = surface),
+                colors =
+                    DatePickerDefaults.colors(
+                        containerColor = if (isGlass) surface.copy(alpha = 1f) else surface
+                    ),
             )
             Column(modifier = Modifier.fillMaxWidth().background(surface).padding(bottom = 12.dp)) {
                 UpcomingEvents(events = events, onEventClicked = viewModel::onEventClicked)
