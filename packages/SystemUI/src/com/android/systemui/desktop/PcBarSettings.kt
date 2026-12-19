@@ -205,6 +205,23 @@ object PcBarSettings {
         )
 
     @JvmStatic
+    /**
+     * Settings.System, written by the single bar's status window when the pointer leaves it
+     * upwards: the time of that exit (SystemClock.uptimeMillis), so each exit is a change. The
+     * launcher's auto hidden taskbar hides as when the pointer leaves the taskbar itself: the
+     * pointer moved onto this window from the taskbar, and only SystemUI sees it leave (#313).
+     */
+    const val STATUS_EXIT = "pc_bar_status_exit"
+
+    fun writeStatusExit(context: Context) {
+        Settings.System.putLongForUser(
+            context.contentResolver,
+            STATUS_EXIT,
+            android.os.SystemClock.uptimeMillis(),
+            UserHandle.USER_CURRENT,
+        )
+    }
+
     fun writeStatusWidthPx(context: Context, width: Int) {
         Settings.Secure.putIntForUser(
             context.contentResolver,

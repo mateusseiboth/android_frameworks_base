@@ -516,6 +516,15 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         };
         PcSingleBar.addTaskbarHiddenListener(onTaskbarHidden);
         mUnfollow.add(() -> PcSingleBar.removeTaskbarHiddenListener(onTaskbarHidden));
+        // This window covers the end of the taskbar: a pointer that leaves it upwards left the
+        // bar, and the launcher's auto hide, which never sees that exit, is told (#313).
+        mStatusBarWindowView.setHoverObserver(event -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT && event.getY() < 0
+                    && PcBarSettings.isTaskbarAutoHide(mContext)) {
+                PcBarSettings.writeStatusExit(mContext);
+            }
+        });
+        mUnfollow.add(() -> mStatusBarWindowView.setHoverObserver(null));
     }
 
     /** Ends {@link #followBar} and the window's pending moves: it is leaving the window manager. */

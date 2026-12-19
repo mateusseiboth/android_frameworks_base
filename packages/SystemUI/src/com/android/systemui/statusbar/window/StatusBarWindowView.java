@@ -23,6 +23,7 @@ import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.util.AttributeSet;
 import android.view.DisplayCutout;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
@@ -48,9 +49,25 @@ public class StatusBarWindowView extends FrameLayout {
 
     @Nullable private StatusBarConfigurationController mConfigurationController;
 
+    /** Sees every hover event of the window before its views: the single bar's auto hide. */
+    @Nullable private java.util.function.Consumer<MotionEvent> mHoverObserver;
+
     public StatusBarWindowView(Context context, AttributeSet attrs) {
         super(context, attrs);
         setClipChildren(false);
+    }
+
+    /** Sets the observer of the window's hover events, or removes it with {@code null}. */
+    public void setHoverObserver(@Nullable java.util.function.Consumer<MotionEvent> observer) {
+        mHoverObserver = observer;
+    }
+
+    @Override
+    public boolean dispatchHoverEvent(MotionEvent event) {
+        if (mHoverObserver != null) {
+            mHoverObserver.accept(event);
+        }
+        return super.dispatchHoverEvent(event);
     }
 
     @Override
