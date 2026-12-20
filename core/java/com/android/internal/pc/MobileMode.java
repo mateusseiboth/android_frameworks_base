@@ -74,7 +74,8 @@ public final class MobileMode {
                 return;
             }
             final String profileId = coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_ID);
-            install(MobileModePlan.create(new DeviceProfileProvider().find(profileId)));
+            install(MobileModePlan.create(new DeviceProfileProvider().find(profileId),
+                    isArmAbiTarget(packageName, coreSettings)));
         } catch (Throwable t) {
             Slog.e(TAG, "Mobile mode failed for " + packageName + "; the app keeps the real PC", t);
         }
@@ -114,6 +115,17 @@ public final class MobileMode {
             @Nullable String excludedPackages) {
         return !isSystemApp && !DEFAULT_PACKAGES.contains(packageName)
                 && !isListed(packageName, excludedPackages);
+    }
+
+    /**
+     * Whether a marked package also sees an ARM processor (ABI lists of {@code Build} and the
+     * {@code ro.*.cpu.abi*} properties of the Java API). The Play packages never do: they pick
+     * native code by the ABI list in their own process and serve every other app.
+     */
+    private static boolean isArmAbiTarget(@NonNull String packageName,
+            @NonNull Bundle coreSettings) {
+        return !DEFAULT_PACKAGES.contains(packageName) && isListed(packageName,
+                coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_ARM_ABI_PACKAGES));
     }
 
     private static boolean isListed(String packageName, @Nullable String packages) {

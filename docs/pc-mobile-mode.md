@@ -67,6 +67,7 @@ sistema nunca é afetado, mesmo que o usuário o coloque na lista. Qualquer exce
 | `pc_device_profile_all_apps` | 0/1 | Modo "Todos os apps" (modo celular do sistema): todo app **que não é de sistema** recebe o aparelho, menos os de `pc_device_profile_excluded` (exige `enabled`=1). Nesse modo os 3 fixos (Play Store, Play Services/microG, GSF) **nunca** recebem, nem os apps de sistema (desktop, Launcher3, SystemUI, Settings, nossos apps Pc*), e `pc_device_profile_packages` não é usada. 0 = "Apps escolhidos" (os 3 fixos + a lista) |
 | `pc_device_profile_excluded` | lista por vírgula | Só no "Todos os apps": pacotes que continuam vendo o PC, além dos de sistema e dos 3 fixos. Ao ligar o "Todos os apps", os launchers instalados pelo usuário entram nela |
 | `pc_device_profile_generation` | inteiro | Sobe a cada troca (invalida caches; o `MobileModeController` incrementa) |
+| `pc_device_profile_arm_abi_packages` | lista por vírgula | Pacotes que, além do aparelho, veem um processador ARM (#455). Só vale enquanto o pacote está marcado; os 3 fixos nunca recebem. Ver "Processador ARM" abaixo |
 
 O app lê as chaves **ao iniciar**. Trocar de perfil ou desligar vale depois de um force-stop do app alvo;
 o `MobileModeController` já faz isso para a lista inteira. Não precisa reiniciar o sistema.
@@ -265,6 +266,32 @@ Se mesmo assim a Play continuar com o catálogo antigo, o mínimo, sem apagar co
 Google Play Store > Armazenamento > Limpar cache (e, se não bastar, Limpar armazenamento da Play Store, que não mexe
 na conta Google nem nos apps instalados), depois abrir a Play. Não automatizei isso: o Settings não tem a permissão
 `DELETE_CACHE_FILES` e limpar os dados da Play desfaz as configurações dela.
+
+## Processador ARM (por app, #455)
+
+Para os pacotes de `pc_device_profile_arm_abi_packages` que estão marcados, o plano (`MobileModePlan.create(perfil,
+true)`) ganha `ro.product.cpu.abi=arm64-v8a`, `ro.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi`,
+`abilist64=arm64-v8a`, `abilist32=armeabi-v7a,armeabi` e as mesmas listas em `ro.<partição>.product.cpu.abilist*`
+(system, vendor, odm, product, system_ext) onde o build as define. O `BuildSpoofer` escreve com elas
+`Build.SUPPORTED_ABIS`, `SUPPORTED_64_BIT_ABIS`, `SUPPORTED_32_BIT_ABIS`, `CPU_ABI` e `CPU_ABI2` (pela bitness do
+processo, como o `Build` faz). Mesmo ponto (`ActivityThread.handleBindApplication` -> `MobileMode.bind`), mesmo
+mecanismo (`SystemProperties.setOverrides` + JNI), só no processo do app.
+
+Por que não quebra o carregamento de bibliotecas nativas:
+- o ABI do app (`ApplicationInfo.primaryCpuAbi`/`secondaryCpuAbi`) é decidido na instalação pelo
+  `PackageAbiHelperImpl.derivePackageAbi`, no system_server, com o `Build.SUPPORTED_ABIS` real dele;
+- o `ProcessList` escolhe o zygote e o `instructionSet` pelo `primaryCpuAbi`, e o zygote liga a native bridge
+  (`NeedsNativeBridge`, `com_android_internal_os_Zygote.cpp`) no fork, antes do `bindApplication`;
+- o `LoadedApk` monta o caminho das bibliotecas pelo `ApplicationInfo` e pelo ISA da VM, e o código Java do app que
+  lê `ro.dalvik.vm.isa.*` continua vendo o valor real (o plano não mexe nessas chaves);
+- o arquivo de propriedades do usuário (`MobileModeProps`, lado nativo, um só para todos os apps marcados) é montado
+  com `create(perfil)`, sem as listas ARM: o linker, o libnativebridge e o ndk_translation/houdini do app leem o real.
+
+Limites: código nativo que usa `__system_property_get`, `getauxval`, `uname` ou `/proc/cpuinfo` continua vendo x86;
+`System.getProperty("os.arch")` não é tocado: em app x86 fica `x86_64`/`i686`; em app ARM vale o que a native bridge
+informar no `getAppEnv` (o ndk_translation de 32 bits traz `armv7l`).
+App com bibliotecas x86 que escolhe sozinho qual `.so` extrair pelo `Build.SUPPORTED_ABIS` (SoLoader, ReLinker) pode
+tentar a ARM num processo sem native bridge e falhar: nesse caso, tirar o app da lista.
 
 ## Riscos
 

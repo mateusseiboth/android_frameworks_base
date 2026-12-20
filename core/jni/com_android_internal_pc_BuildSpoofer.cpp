@@ -46,6 +46,14 @@ static jboolean BuildSpoofer_setStaticString(JNIEnv* env, jclass, jclass owner, 
     return JNI_TRUE;
 }
 
+static jboolean BuildSpoofer_setStaticStringArray(JNIEnv* env, jclass, jclass owner, jstring name,
+                                                  jobjectArray value) {
+    jfieldID field;
+    if (!lookupStaticField(env, owner, name, "[Ljava/lang/String;", &field)) return JNI_FALSE;
+    env->SetStaticObjectField(owner, field, value);
+    return JNI_TRUE;
+}
+
 static jboolean BuildSpoofer_setStaticBoolean(JNIEnv* env, jclass, jclass owner, jstring name,
                                               jboolean value) {
     jfieldID field;
@@ -57,6 +65,8 @@ static jboolean BuildSpoofer_setStaticBoolean(JNIEnv* env, jclass, jclass owner,
 static const JNINativeMethod sMethods[] = {
         {"setStaticString", "(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Z",
          (void*)BuildSpoofer_setStaticString},
+        {"setStaticStringArray", "(Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/String;)Z",
+         (void*)BuildSpoofer_setStaticStringArray},
         {"setStaticBoolean", "(Ljava/lang/Class;Ljava/lang/String;Z)Z",
          (void*)BuildSpoofer_setStaticBoolean},
 };
