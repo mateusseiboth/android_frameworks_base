@@ -187,8 +187,9 @@ public final class DisplayTopology implements Parcelable {
 
     /**
      * Add a display to the topology.
-     * If this is the second display in the topology, it will be placed above the first display.
-     * Subsequent displays will be places to the left or right of the second display.
+     * Each new display is placed to the right of the rightmost display, aligned at the top, so a
+     * PC's displays sit side by side from left to right. A saved arrangement replaces this one
+     * when the coordinator restores it.
      * @param displayId The logical display ID
      * @param logicalWidth The new width
      * @param logicalHeight The new height
@@ -205,14 +206,9 @@ public final class DisplayTopology implements Parcelable {
                     displayId, logicalWidth, logicalHeight, logicalDensity, POSITION_LEFT,
                     /* offset= */ 0);
             mPrimaryDisplayId = displayId;
-        } else if (mRoot.mChildren.isEmpty()) {
-            // This is the 2nd display. Align the middles of the top and bottom edges.
-            float width = pxToDp(logicalWidth, logicalDensity);
-            float offset = mRoot.getWidth() / 2 - width / 2;
-            TreeNode display = new TreeNode(
-                    displayId, logicalWidth, logicalHeight, logicalDensity, POSITION_TOP, offset);
-            mRoot.mChildren.add(display);
         } else {
+            // PC: no display above the first one. The pointer and windows cross to the next
+            // display through its right edge, the way desktop monitors stand on a desk.
             TreeNode rightMostDisplay = findRightMostDisplay(mRoot, mRoot.getWidth()).first;
             TreeNode newDisplay = new TreeNode(
                     displayId, logicalWidth, logicalHeight, logicalDensity, POSITION_RIGHT,
