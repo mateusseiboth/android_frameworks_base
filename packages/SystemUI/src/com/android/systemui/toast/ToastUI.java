@@ -26,6 +26,7 @@ import android.annotation.Nullable;
 import android.app.INotificationManager;
 import android.app.ITransientNotificationCallback;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.hardware.display.DisplayManager;
 import android.os.IBinder;
@@ -33,6 +34,9 @@ import android.os.ServiceManager;
 import android.os.UserHandle;
 import android.util.Log;
 import android.view.Display;
+import android.view.Gravity;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.IAccessibilityManager;
 import android.widget.ToastPresenter;
@@ -69,6 +73,8 @@ public class ToastUI implements
     private final AccessibilityManager mAccessibilityManager;
     private final ToastFactory mToastFactory;
     private final ToastLogger mToastLogger;
+    /** The dock's height added to the current toast's y offset (getBarInset). */
+    private int mBarInset;
     @Nullable private ToastPresenter mPresenter;
     @Nullable private ITransientNotificationCallback mCallback;
     @VisibleForTesting ToastOutAnimatorListener mToastOutAnimatorListener;
@@ -148,9 +154,11 @@ public class ToastUI implements
             // Set as trusted overlay so touches can pass through toasts
             mPresenter.getLayoutParams().setTrustedOverlay();
             mToastLogger.logOnShowToast(uid, packageName, text.toString(), token.toString());
+            mBarInset = getBarInset(displayContext, mToast.getGravity());
             mPresenter.show(mToast.getView(), token, windowToken, duration, mToast.getGravity(),
-                    mToast.getXOffset(), mToast.getYOffset(), mToast.getHorizontalMargin(),
-                    mToast.getVerticalMargin(), mCallback, mToast.hasCustomAnimation());
+                    mToast.getXOffset(), mToast.getYOffset() + mBarInset,
+                    mToast.getHorizontalMargin(), mToast.getVerticalMargin(), mCallback,
+                    mToast.hasCustomAnimation());
         };
 
         if (mToastOutAnimatorListener != null) {
@@ -197,6 +205,23 @@ public class ToastUI implements
         mCallback = null;
     }
 
+    /**
+     * On a PC the dock is a window below the toasts' layer, so the window manager does not keep a
+     * toast out of it, and a toast at the bottom covered the dock. Such a toast rises by the height
+     * the dock takes from the apps' windows (none while the dock hides itself).
+     */
+    private static int getBarInset(Context displayContext, int gravity) {
+        if (!displayContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC)) {
+            return 0;
+        }
+        if ((gravity & Gravity.VERTICAL_GRAVITY_MASK) != Gravity.BOTTOM) {
+            return 0;
+        }
+        final WindowManager windowManager = displayContext.getSystemService(WindowManager.class);
+        return windowManager.getCurrentWindowMetrics().getWindowInsets()
+                .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom;
+    }
+
     @Override
     public void onConfigChanged(Configuration newConfig) {
         if (newConfig.orientation != mOrientation) {
@@ -207,7 +232,7 @@ public class ToastUI implements
                 mToast.onOrientationChange(mOrientation);
                 mPresenter.updateLayoutParams(
                         mToast.getXOffset(),
-                        mToast.getYOffset(),
+                        mToast.getYOffset() + mBarInset,
                         mToast.getHorizontalMargin(),
                         mToast.getVerticalMargin(),
                         mToast.getGravity());
