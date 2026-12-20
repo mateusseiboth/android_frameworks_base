@@ -28,6 +28,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.content.pm.ResolveInfo;
+import android.os.Build;
 import android.os.Environment;
 import android.permission.flags.Flags;
 import android.provider.Settings;
@@ -358,6 +359,11 @@ public class RoleServicePlatformHelperImpl implements RoleServicePlatformHelper 
             dataOutputStream.writeInt(Settings.Global.getInt(mContext.getContentResolver(),
                     Settings.Global.DEVICE_DEMO_MODE, 0));
             dataOutputStream.writeBoolean(Flags.walletRoleEnabled());
+            // Default role holders come from framework resources (config_systemSupervision,
+            // config_systemWellbeing...), which a system update can change through an overlay
+            // while every package keeps its path and enabled state. Without the build in the hash
+            // the new defaults are never granted to users that were already set up.
+            dataOutputStream.writeUTF(Build.FINGERPRINT);
             dataOutputStream.flush();
         } catch (IOException e) {
             // Never happens for MessageDigestOutputStream and DataOutputStream.
