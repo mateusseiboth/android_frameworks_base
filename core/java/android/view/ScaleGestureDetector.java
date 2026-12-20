@@ -287,8 +287,7 @@ public class ScaleGestureDetector {
         var spanX = event.getX(1) - event.getX(0);
         var spanY = 0;
         var span = spanX;
-        mClassifiedPinchScaleFactor =
-                event.getAxisValue(MotionEvent.AXIS_GESTURE_PINCH_SCALE_FACTOR, 0);
+        mClassifiedPinchScaleFactor = getClassifiedPinchScaleFactor(event);
         long eventTime = event.getEventTime();
 
         switch (action) {
@@ -299,6 +298,29 @@ public class ScaleGestureDetector {
         }
 
         return true;
+    }
+
+    /**
+     * Returns the scale since the previous event.
+     *
+     * <p>{@link MotionEvent#AXIS_GESTURE_PINCH_SCALE_FACTOR} is relative to the previous sample, so
+     * this multiplies the samples batched in the event. Reading only the latest one loses the
+     * others, and the latest is often a sample resampled at the frame time, which has no scale
+     * change of its own. A sample without the axis (0) counts as no change.
+     */
+    private static float getClassifiedPinchScaleFactor(MotionEvent event) {
+        final int historySize = event.getHistorySize();
+        float scaleFactor = 1f;
+        for (int h = 0; h <= historySize; h++) {
+            final float sample = h < historySize
+                    ? event.getHistoricalAxisValue(
+                            MotionEvent.AXIS_GESTURE_PINCH_SCALE_FACTOR, 0, h)
+                    : event.getAxisValue(MotionEvent.AXIS_GESTURE_PINCH_SCALE_FACTOR, 0);
+            if (sample > 0) {
+                scaleFactor *= sample;
+            }
+        }
+        return scaleFactor;
     }
 
     /**
