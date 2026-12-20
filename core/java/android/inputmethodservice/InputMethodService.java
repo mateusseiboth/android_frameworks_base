@@ -84,6 +84,7 @@ import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.content.res.XmlResourceParser;
 import android.database.ContentObserver;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Region;
 import android.internal.perfetto.protos.Inputmethodeditor.InputMethodServiceTraceProto;
@@ -1790,6 +1791,15 @@ public class InputMethodService extends AbstractInputMethodService {
         }
 
         initViews();
+        // On a PC the navigation bar is the taskbar or a dock floating above the screen's edge,
+        // and it draws its own background. An IME with nothing on screen (typing on a physical
+        // keyboard) left its theme's black navigation bar color there, a black band across the
+        // screen behind the dock (#444). After initViews: installing the decor reads the theme's
+        // contrast again. An IME that shows a keyboard still sets its own color.
+        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC)) {
+            mWindow.getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            mWindow.getWindow().setNavigationBarContrastEnforced(false);
+        }
         Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
 
         mInlineSuggestionSessionController = new InlineSuggestionSessionController(
