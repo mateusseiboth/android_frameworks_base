@@ -3761,8 +3761,17 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
         final DisplayContent dc = getDisplayContent();
 
         if (mAttrs.isModal() && dc != null) {
-            outRegion.set(dc.getBounds());
-            cropRegionToRootTaskBoundsIfNeeded(outRegion);
+            if (mActivityRecord != null) {
+                // The region input dispatch gives it (getSurfaceTouchableRegion): its task's
+                // bounds. In a desk, whose root task the shell creates, the display's bounds are
+                // not cropped, and a window above another app took the whole display from the
+                // gesture exclusion: the custom header of the app below (a browser's tabs) was
+                // never excluded and its caption took every click there (#351).
+                updateRegionForModalActivityWindow(outRegion);
+            } else {
+                outRegion.set(dc.getBounds());
+                cropRegionToRootTaskBoundsIfNeeded(outRegion);
+            }
             subtractTouchExcludeRegionIfNeeded(outRegion);
         } else {
             getTouchableRegion(outRegion);
