@@ -16,6 +16,7 @@
 
 package com.android.systemui.screenrecord.service
 
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -39,10 +40,18 @@ class ActivityStartingReceiver : BroadcastReceiver() {
         if (Log.isLoggable(TAG, Log.DEBUG)) {
             Log.d(TAG, "Received event in user=${context.userId}, action=${intent.action}")
         }
-        context.startActivity(
-            intent.getParcelableExtra(EXTRA_INTENT, Intent::class.java),
-            optionsBundle,
-        )
+        // An intent the system refuses (a missing app, a URI that cannot be granted) only fails
+        // this action: uncaught here, it took all of System UI down.
+        try {
+            context.startActivity(
+                intent.getParcelableExtra(EXTRA_INTENT, Intent::class.java),
+                optionsBundle,
+            )
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Cannot start the activity", e)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "No activity for the intent", e)
+        }
     }
 
     companion object {

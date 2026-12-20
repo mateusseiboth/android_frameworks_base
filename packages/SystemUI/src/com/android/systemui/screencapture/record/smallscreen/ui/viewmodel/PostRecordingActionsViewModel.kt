@@ -43,6 +43,8 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 
 private const val MIME_TYPE = "video/mp4"
+private const val GRANT_FLAGS =
+    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
 class PostRecordingActionsViewModel
 @AssistedInject
@@ -102,6 +104,10 @@ constructor(
                 shouldShowChooser = false,
                 mimeType = DocumentsContract.Document.MIME_TYPE_DIR,
                 uri = it,
+                // A folder of the external storage provider can only be granted by a holder of
+                // MANAGE_DOCUMENTS, which System UI is not: the grant threw and took System UI down.
+                // The file managers that open it hold that permission themselves.
+                grantFlags = 0,
             )
         }
     }
@@ -132,13 +138,13 @@ constructor(
         shouldShowChooser: Boolean,
         mimeType: String = MIME_TYPE,
         uri: Uri = videoUri,
+        grantFlags: Int = GRANT_FLAGS,
     ) {
         val intent =
             Intent(action)
                 .setDataAndType(uri, mimeType)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                .addFlags(grantFlags)
                 .putExtra(Intent.EXTRA_STREAM, videoUri)
                 .let { intent ->
                     if (shouldShowChooser) {
