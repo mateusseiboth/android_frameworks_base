@@ -177,7 +177,8 @@ private fun InternalSceneContainer(
 
     val state =
         rememberMutableSceneTransitionLayoutState(
-            initialScene = initialSceneKey,
+            // A scene asked for before this composition (an unlock at SystemUI start).
+            initialScene = dataSourceDelegator.pendingScene ?: initialSceneKey,
             canChangeScene = { toScene -> viewModel.canChangeScene(toScene) },
             canShowOverlay = { overlay -> viewModel.canShowOrReplaceOverlay(overlay) },
             canReplaceOverlay = { beingReplaced, newlyShown ->
