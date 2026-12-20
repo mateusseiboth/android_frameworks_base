@@ -85,6 +85,29 @@ public final class MobileModeController {
         return readPackages(Settings.Secure.PC_DEVICE_PROFILE_EXCLUDED);
     }
 
+    /**
+     * The packages that also see an ARM processor. Applies only while the package gets the
+     * device; the Play packages never get it.
+     */
+    @NonNull
+    public Set<String> getArmAbiPackages() {
+        return readPackages(Settings.Secure.PC_DEVICE_PROFILE_ARM_ABI_PACKAGES);
+    }
+
+    /**
+     * Whether the package gets the device with the current mode and lists, whether the switch is
+     * on or off.
+     */
+    public boolean isTarget(@NonNull String packageName, boolean isSystemApp) {
+        if (isAllApps()) {
+            return MobileMode.isAllAppsTarget(packageName, isSystemApp,
+                    Settings.Secure.getStringForUser(resolver(),
+                            Settings.Secure.PC_DEVICE_PROFILE_EXCLUDED, mUserId));
+        }
+        return MobileMode.isTarget(packageName, Settings.Secure.getStringForUser(resolver(),
+                Settings.Secure.PC_DEVICE_PROFILE_PACKAGES, mUserId));
+    }
+
     @NonNull
     private Set<String> readPackages(String key) {
         final Set<String> out = new LinkedHashSet<>();
@@ -148,12 +171,30 @@ public final class MobileModeController {
      * the list are restarted.
      */
     public void setExcludedPackages(@NonNull Set<String> packages) {
-        final Set<String> previous = getExcludedPackages();
-        final Set<String> changed = new LinkedHashSet<>(previous);
-        changed.addAll(packages);
-        changed.removeIf(pkg -> previous.contains(pkg) && packages.contains(pkg));
+        final Set<String> changed = changedBetween(getExcludedPackages(), packages);
         putPackages(Settings.Secure.PC_DEVICE_PROFILE_EXCLUDED, packages);
         applyChange(changed);
+    }
+
+    /**
+     * Replaces the packages that also see an ARM processor. Only the packages that moved in or
+     * out of the list are restarted.
+     */
+    public void setArmAbiPackages(@NonNull Set<String> packages) {
+        final Set<String> changed = changedBetween(getArmAbiPackages(), packages);
+        putPackages(Settings.Secure.PC_DEVICE_PROFILE_ARM_ABI_PACKAGES, packages);
+        putInt(Settings.Secure.PC_DEVICE_PROFILE_GENERATION, readGeneration() + 1);
+        for (String pkg : changed) {
+            forceStop(pkg);
+        }
+    }
+
+    // The packages in one list and not in the other.
+    private static Set<String> changedBetween(Set<String> previous, Set<String> next) {
+        final Set<String> changed = new LinkedHashSet<>(previous);
+        changed.addAll(next);
+        changed.removeIf(pkg -> previous.contains(pkg) && next.contains(pkg));
+        return changed;
     }
 
     // The generation moves on every change, so caches and observers see a new value even when

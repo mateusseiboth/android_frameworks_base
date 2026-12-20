@@ -90,6 +90,25 @@ public final class MobileModePlan {
         "ro.system_ext.build.fingerprint", "ro.bootimage.build.fingerprint",
     };
 
+    /**
+     * The ABI lists of an ARM phone, for the apps on the ARM list. Same order as a real arm64
+     * phone that still runs 32-bit apps.
+     */
+    private static final String ARM_ABI = "arm64-v8a";
+    private static final String ARM_ABI_LIST_64 = "arm64-v8a";
+    private static final String ARM_ABI_LIST_32 = "armeabi-v7a,armeabi";
+
+    /** {@code ro.product.cpu.<suffix>} to its ARM value. */
+    private static final String[][] ARM_ABI_LISTS = {
+        {"abilist", ARM_ABI_LIST_64 + "," + ARM_ABI_LIST_32},
+        {"abilist32", ARM_ABI_LIST_32},
+        {"abilist64", ARM_ABI_LIST_64},
+    };
+
+    /** Partitions that may carry their own {@code ro.<partition>.product.cpu.abilist*}. */
+    private static final String[] ABI_PARTITIONS =
+            {"system", "vendor", "odm", "product", "system_ext"};
+
     private final Map<String, String> mProps;
     private final Set<String> mHiddenFeatures;
     private final List<String> mAddedFeatures;
@@ -103,6 +122,17 @@ public final class MobileModePlan {
     /** Builds the plan for a marked app. {@code profile} may be null: only the safe parts apply. */
     @NonNull
     public static MobileModePlan create(@Nullable DeviceProfile profile) {
+        return create(profile, false);
+    }
+
+    /**
+     * Builds the plan for a marked app. With {@code armAbi} the app also reads the ABI lists of an
+     * ARM phone. That part is for the Java side of one app process only: the property file of the
+     * user (native side, shared by every marked app) is built without it, so the dynamic linker
+     * and the native bridge of the app keep the real list.
+     */
+    @NonNull
+    public static MobileModePlan create(@Nullable DeviceProfile profile, boolean armAbi) {
         final Map<String, String> props = new HashMap<>();
         for (String[] entry : SAFE_BOOT_STATE) {
             props.put(entry[0], entry[1]);
@@ -110,6 +140,9 @@ public final class MobileModePlan {
         putSanitizedBuildLabels(props);
         if (profile != null) {
             putProfileProps(props, profile);
+        }
+        if (armAbi) {
+            putArmAbi(props);
         }
         // Only a phone profile hides the PC features. "This PC" (no profile) and a desktop profile
         // (a Googlebook) leave them, so the Play Store offers the desktop apps again.
@@ -159,6 +192,21 @@ public final class MobileModePlan {
                 .replace(":eng/", ":user/")
                 .replace("-userdebug ", "-user ")
                 .replace("-eng ", "-user ");
+    }
+
+    // The partition lists are replaced only where this build sets them, so the app finds the same
+    // property names as before, with ARM values.
+    private static void putArmAbi(Map<String, String> props) {
+        props.put("ro.product.cpu.abi", ARM_ABI);
+        for (String[] list : ARM_ABI_LISTS) {
+            props.put("ro.product.cpu." + list[0], list[1]);
+            for (String partition : ABI_PARTITIONS) {
+                final String key = "ro." + partition + ".product.cpu." + list[0];
+                if (!SystemProperties.get(key).isEmpty()) {
+                    props.put(key, list[1]);
+                }
+            }
+        }
     }
 
     private static void putProfileProps(Map<String, String> props, DeviceProfile profile) {

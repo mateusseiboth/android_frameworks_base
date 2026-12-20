@@ -114,6 +114,8 @@ class CoreSettingsObserver extends ContentObserver {
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_GENERATION, int.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, int.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_EXCLUDED, String.class);
+        sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ARM_ABI_PACKAGES,
+                String.class);
         // add other secure settings here...
 
         sSystemSettingToTypeMap.put(Settings.System.TIME_12_24, String.class);

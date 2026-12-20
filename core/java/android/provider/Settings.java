@@ -8614,6 +8614,16 @@ public final class Settings {
         public static final String PC_DEVICE_PROFILE_GENERATION = "pc_device_profile_generation";
 
         /**
+         * Mobile mode: packages that also see an ARM processor, comma separated: the ABI list of
+         * {@code android.os.Build} and the {@code ro.*.cpu.abi*} properties read through the Java
+         * API. Only in the app's own process and only while the package gets the device. The
+         * Play packages never get it.
+         * @hide
+         */
+        public static final String PC_DEVICE_PROFILE_ARM_ABI_PACKAGES =
+                "pc_device_profile_arm_abi_packages";
+
+        /**
          * Indicates whether the device is under restricted secure FRP mode.
          * Secure FRP mode is enabled when the device is under FRP. On solving of FRP challenge,
          * device is removed from this mode.

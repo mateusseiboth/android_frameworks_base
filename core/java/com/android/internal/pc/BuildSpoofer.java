@@ -18,6 +18,7 @@ package com.android.internal.pc;
 
 import android.annotation.NonNull;
 import android.os.Build;
+import android.os.Process;
 import android.util.Slog;
 
 import java.util.Map;
@@ -51,6 +52,13 @@ final class BuildSpoofer {
         {"TAGS", "ro.build.tags"},
     };
 
+    /** Build ABI list to the property that feeds it, as in {@code Build}. */
+    private static final String[][] ABI_FIELDS = {
+        {"SUPPORTED_ABIS", "ro.product.cpu.abilist"},
+        {"SUPPORTED_32_BIT_ABIS", "ro.product.cpu.abilist32"},
+        {"SUPPORTED_64_BIT_ABIS", "ro.product.cpu.abilist64"},
+    };
+
     static void apply(@NonNull Map<String, String> props) {
         for (String[] field : FIELDS) {
             final String value = props.get(field[1]);
@@ -63,6 +71,30 @@ final class BuildSpoofer {
         setBoolean("IS_USER", "user".equals(type));
         setBoolean("IS_USERDEBUG", "userdebug".equals(type));
         setBoolean("IS_ENG", "eng".equals(type));
+        applyAbis(props);
+    }
+
+    /**
+     * The ABI lists, only when the plan carries them (the ARM option). CPU_ABI and CPU_ABI2 come
+     * from the list of this process' bitness, as {@code Build} computes them. Nothing that loads
+     * native code reads these fields in the app process: the package manager chose the app's ABI
+     * at install, and the zygote set up the native bridge from it before this runs.
+     */
+    private static void applyAbis(Map<String, String> props) {
+        for (String[] field : ABI_FIELDS) {
+            final String value = props.get(field[1]);
+            if (value != null && !setStaticStringArray(Build.class, field[0], value.split(","))) {
+                Slog.w(TAG, "Cannot set Build." + field[0]);
+            }
+        }
+        final String list = props.get(Process.is64Bit()
+                ? "ro.product.cpu.abilist64" : "ro.product.cpu.abilist32");
+        if (list == null) {
+            return;
+        }
+        final String[] abis = list.split(",");
+        set(Build.class, "CPU_ABI", abis[0]);
+        set(Build.class, "CPU_ABI2", abis.length > 1 ? abis[1] : "");
     }
 
     /**
@@ -86,6 +118,9 @@ final class BuildSpoofer {
     }
 
     private static native boolean setStaticString(Class<?> owner, String name, String value);
+
+    private static native boolean setStaticStringArray(Class<?> owner, String name,
+            String[] value);
 
     private static native boolean setStaticBoolean(Class<?> owner, String name, boolean value);
 }
