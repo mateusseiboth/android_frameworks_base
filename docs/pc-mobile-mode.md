@@ -112,20 +112,13 @@ crédito em comentário; não copiamos os arquivos, os `Features` próprios dela
 - A Aurora confirmou `Build.HARDWARE` do `pixel_9a` (tegu) e do `pixel_tablet` (tangorpro), já aplicados, e o
   S25 Ultra (`sm_s25u`, SM-S938B, pa3q). O S25 comum (SM-S931B) continua sem fingerprint confirmado.
 
-**Googlebook** (3 perfis, `Desktop=true`): `googlebook_acer_14`, `googlebook_asus_14`, `googlebook_lenovo_15`.
-Marca, modelo, fingerprint e id vêm dos perfis "Googlebook OS Official Profile" da Aurora
-(`acer_googlebook_14_moonstone`, `asus_googlebook_14_lapis`, `lenovo_googlebook_15_ruby`, gplayapi, mesmo commit).
-Só entram Googlebooks x86_64 (o `Platforms` da Aurora começa por `x86_64`). O HP Googlebook 14 (`quartz`) e o Dell XPS
-Googlebook (`mica`) são ARM (`Platforms=arm64-v8a,...`) e saíram (#450): com a identidade deles a Play entregou a
-build arm64 do Google Play services (26.49.34, variante `100400`, contra `100800` nos PCs sem esse perfil), o
-PackageManager aceita porque a `abilist` traz `arm64-v8a` (native bridge) e o GMS inteiro passa a rodar traduzido.
-Ele carrega os módulos Chimera x86_64 (`dl-TfliteDynamiteDynamite...100800`), o `libtflite_gmscore_jni.so` x86_64
-sobe no host (berberis: "library was loaded for the host platform"), o `libsemanticlocation_inference_jni.so` arm64
-chama esse código como guest e o ndk_translation mata o processo em `berberis_HandleNoExec` a cada ~2,5 s. Perfil de
-desktop novo só com `Platforms` x86_64. Quem tinha um dos dois escolhido volta para "Este PC" (o arquivo some, o
-`find` devolve null e o Settings mostra "Este PC"). A imagem original do Googlebook (`/mnt/dados/gbos`,
-`system_a.img`, build `CL3B.260622.271.R1` / 16452207, Android 17, patch 2026-09-01, `release-keys`) confirma o build
-do fingerprint de Acer, ASUS e Lenovo e traz a lista de recursos (`system/etc/permissions/features.xml`). Entram em `Features.Add` os de desktop:
+**Googlebook** (5 perfis, `Desktop=true`): `googlebook_acer_14`, `googlebook_asus_14`, `googlebook_dell_xps`,
+`googlebook_hp_14`, `googlebook_lenovo_15`. Marca, modelo, fingerprint e id vêm dos perfis "Googlebook OS Official
+Profile" da Aurora (`acer_googlebook_14_moonstone`, `asus_googlebook_14_lapis`, `dell_xps_googlebook_mica`,
+`hp_googlebook_14_quartz`, `lenovo_googlebook_15_ruby`, gplayapi, mesmo commit). A imagem original do Googlebook
+(`/mnt/dados/gbos`, `system_a.img`, build `CL3B.260622.271.R1` / 16452207, Android 17, patch 2026-09-01,
+`release-keys`) confirma o build do fingerprint de Acer, ASUS e Lenovo (HP e Dell usam `273.R1`/16560795) e traz a
+lista de recursos (`system/etc/permissions/features.xml`). Entram em `Features.Add` os de desktop:
 `com.google.desktop.gms` (o que faz a Play oferecer o Chrome de desktop), `com.google.desktop.AICORE_CROS_GPU`,
 `com.google.android.desktop.recorder`, `com.google.android.gaming.game_controls` e
 `com.google.android.feature.contextual_cursor`. Ficaram de fora os `PIXEL_*_EXPERIENCE`, `CONTEXTUAL_SEARCH` e
