@@ -2014,6 +2014,17 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
         pw.println(innerPrefix + "mEventReceiversByDisplay=" + mEventReceiversByDisplay);
         pw.println(innerPrefix + "mGestureExclusionTracker="
                 + mGestureExclusionTracker);
+        // The task info each decoration drew its header from: a caption whose buttons do not follow
+        // the app's caption bar appearance shows here whether the Shell kept an old one (#417).
+        for (int i = 0; i < mWindowDecorByTaskId.size(); i++) {
+            final RunningTaskInfo info = mWindowDecorByTaskId.valueAt(i).getTaskInfo();
+            final int appearance = info.taskDescription != null
+                    ? info.taskDescription.getTopOpaqueSystemBarsAppearance() : -1;
+            pw.println(innerPrefix + "decoration task=" + info.taskId
+                    + " topOpaqueSystemBarsAppearance=0x" + Integer.toHexString(appearance)
+                    + " focused=" + mWindowDecorByTaskId.valueAt(i).getHasGlobalFocus()
+                    + " top=" + info.topActivity);
+        }
     }
 
     private class DesktopModeOnTaskRepositionAnimationListener
