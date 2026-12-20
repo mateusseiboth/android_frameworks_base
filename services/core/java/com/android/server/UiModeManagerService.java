@@ -427,7 +427,7 @@ final class UiModeManagerService extends SystemService {
                     // update night mode
                     Context context = getContext();
                     updateNightModeFromSettingsLocked(context, context.getResources(),
-                            UserHandle.getCallingUserId());
+                            mCurrentUser);
                     updateLocked(0, 0);
                 }
             }
@@ -725,9 +725,13 @@ final class UiModeManagerService extends SystemService {
     }
 
     // Records whether setup wizard has happened or not and adds an observer for this user if not.
+    // The current user, not the calling one: this runs on system_server's own thread (start, user
+    // switch), where the caller is always the system user. With a headless system user (a PC) the
+    // person is another user, and the setup that finished was theirs: the night mode they chose in
+    // it was replaced by the system user's default as soon as their setup completed.
     private void verifySetupWizardCompleted() {
         final Context context = getContext();
-        final int userId = UserHandle.getCallingUserId();
+        final int userId = mCurrentUser;
         if (!setupWizardCompleteForCurrentUser()) {
             mSetupWizardComplete = false;
             context.getContentResolver().registerContentObserver(
@@ -740,7 +744,7 @@ final class UiModeManagerService extends SystemService {
 
     private boolean setupWizardCompleteForCurrentUser() {
         return Secure.getIntForUser(getContext().getContentResolver(),
-                Secure.USER_SETUP_COMPLETE, 0, UserHandle.getCallingUserId()) == 1;
+                Secure.USER_SETUP_COMPLETE, 0, mCurrentUser) == 1;
     }
 
     private void updateCustomTimeLocked() {
