@@ -42,6 +42,7 @@ import com.android.systemui.screencapture.domain.interactor.ScreenCaptureKeyboar
 import com.android.systemui.shade.display.domain.interactor.ShadeExpansionTargetDisplayInteractor
 import com.android.systemui.statusbar.CommandQueue
 import com.android.systemui.statusbar.pipeline.shared.ui.composable.ClipboardHistoryShortcut
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.wm.shell.shared.desktopmode.DesktopState
 import java.util.concurrent.Executor
 import javax.inject.Inject
@@ -62,6 +63,7 @@ constructor(
     private val shadeExpansionTargetDisplayInteractor: ShadeExpansionTargetDisplayInteractor,
     private val screenCaptureKeyboardShortcutInteractor: ScreenCaptureKeyboardShortcutInteractor,
     private val launcherProxyService: LauncherProxyService,
+    private val keyguardStateController: KeyguardStateController,
 ) : CoreStartable {
     override fun start() {
         registerKeyGestureEventHandlers()
@@ -91,6 +93,11 @@ constructor(
             return
         }
         inputManager.registerKeyGestureEventHandler(supportedGestures) { event, _ ->
+            // The panels show what is behind the lock (notifications, quick settings, copied
+            // text): their shortcuts do nothing while the keyguard shows.
+            if (event.keyGestureType in PANEL_GESTURES && keyguardStateController.isShowing) {
+                return@registerKeyGestureEventHandler
+            }
             when (event.keyGestureType) {
                 KEY_GESTURE_TYPE_TAKE_PARTIAL_SCREENSHOT -> {
                     screenCaptureKeyboardShortcutInteractor.attemptPartialRegionScreenshot()
@@ -150,5 +157,11 @@ constructor(
 
     private companion object {
         const val TAG = "KeyGestureEventInitializer"
+        val PANEL_GESTURES =
+            setOf(
+                KEY_GESTURE_TYPE_TOGGLE_NOTIFICATION_PANEL,
+                KEY_GESTURE_TYPE_TOGGLE_QUICK_SETTINGS_PANEL,
+                KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY,
+            )
     }
 }

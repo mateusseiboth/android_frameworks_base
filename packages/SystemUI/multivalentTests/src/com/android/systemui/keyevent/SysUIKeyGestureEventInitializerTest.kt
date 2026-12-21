@@ -52,6 +52,7 @@ import org.mockito.Captor
 import org.mockito.Mock
 import org.mockito.junit.MockitoJUnit
 import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -96,6 +97,7 @@ class SysUIKeyGestureEventInitializerTest : SysuiTestCase() {
                 shadeExpansionTargetDisplayInteractor,
                 screenCaptureKeyboardShortcutInteractor,
                 launcherProxyService,
+                mock(),
             )
     }
 

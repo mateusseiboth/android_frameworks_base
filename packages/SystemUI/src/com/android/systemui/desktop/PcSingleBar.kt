@@ -156,6 +156,7 @@ object PcSingleBar {
     private val windowHiddenDisplays = HashSet<Int>()
     private val autoHiddenDisplays = HashSet<Int>()
     private val hiddenDisplays = HashSet<Int>()
+    private var isKeyguardShowing = false
 
     /** Whether the taskbar of [displayId] is hidden: by the window manager, or by its auto hide. */
     @JvmStatic fun isTaskbarHidden(displayId: Int): Boolean = displayId in hiddenDisplays
@@ -169,6 +170,8 @@ object PcSingleBar {
     @JvmStatic
     fun addTaskbarHiddenListener(displayId: Int, listener: (Boolean) -> Unit) {
         taskbarHiddenListeners.getOrPut(displayId) { mutableListOf() } += listener
+        // A display added while the keyguard shows starts hidden.
+        publishTaskbarHidden(displayId)
         listener(isTaskbarHidden(displayId))
     }
 
@@ -195,8 +198,22 @@ object PcSingleBar {
         publishTaskbarHidden(displayId)
     }
 
+    /**
+     * The keyguard covers every display, and the taskbar's window stays shown under it: each
+     * status window hides while it shows, or its buttons (notifications, quick settings, the
+     * clipboard history) opened their panels on a locked device. Also with the bouncer up, and
+     * while an app shows over the lock screen.
+     */
+    @JvmStatic
+    fun reportKeyguardShowing(showing: Boolean) {
+        if (showing == isKeyguardShowing) return
+        isKeyguardShowing = showing
+        (taskbarHiddenListeners.keys + hiddenDisplays).toList().forEach(::publishTaskbarHidden)
+    }
+
     private fun publishTaskbarHidden(displayId: Int) {
-        val hidden = displayId in windowHiddenDisplays || displayId in autoHiddenDisplays
+        val hidden =
+            isKeyguardShowing || displayId in windowHiddenDisplays || displayId in autoHiddenDisplays
         if (hidden == isTaskbarHidden(displayId)) return
         hiddenDisplays.setContains(displayId, hidden)
         taskbarHiddenListeners[displayId]?.toList()?.forEach { it(hidden) }

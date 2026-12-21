@@ -22,6 +22,7 @@ import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.statusbar.CommandQueue
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import javax.inject.Inject
 
 /**
@@ -31,7 +32,8 @@ import javax.inject.Inject
  * while the bars show for a moment over a fullscreen app. Launcher3's own stash state is not it: a
  * desktop window going fullscreen never stashes the taskbar. The taskbar's auto hide is followed by
  * each status window for its own display (StatusBarWindowControllerImpl): each display has its own
- * auto hide, and the hide button turns it on and off without a restart (#298).
+ * auto hide, and the hide button turns it on and off without a restart (#298). The keyguard hides
+ * every status window: the taskbar only hides its icons under it, and its window stays shown.
  */
 @SysUISingleton
 class PcSingleBarTaskbarStartable
@@ -39,11 +41,18 @@ class PcSingleBarTaskbarStartable
 constructor(
     @Application private val context: Context,
     private val commandQueue: CommandQueue,
-) : CoreStartable, CommandQueue.Callbacks {
+    private val keyguardStateController: KeyguardStateController,
+) : CoreStartable, CommandQueue.Callbacks, KeyguardStateController.Callback {
 
     override fun start() {
         if (!PcSingleBar.isEnabled(context)) return
         commandQueue.addCallback(this)
+        keyguardStateController.addCallback(this)
+        onKeyguardShowingChanged()
+    }
+
+    override fun onKeyguardShowingChanged() {
+        PcSingleBar.reportKeyguardShowing(keyguardStateController.isShowing)
     }
 
     override fun setWindowState(displayId: Int, window: Int, state: Int) {
