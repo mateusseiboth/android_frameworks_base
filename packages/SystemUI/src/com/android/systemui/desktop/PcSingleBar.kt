@@ -151,25 +151,25 @@ object PcSingleBar {
         return Rect().apply { openPanelBounds.values.forEach { union(it) } }
     }
 
-    private val taskbarHiddenListeners = mutableListOf<(Boolean) -> Unit>()
+    // Each display's taskbar hides on its own (#486): its status window follows that display's.
+    private val taskbarHiddenListeners = HashMap<Int, MutableList<(Boolean) -> Unit>>()
+    private val windowHiddenDisplays = HashSet<Int>()
+    private val autoHiddenDisplays = HashSet<Int>()
+    private val hiddenDisplays = HashSet<Int>()
 
-    private var isWindowHidden = false
-    private var isAutoHidden = false
-
-    /** Whether the taskbar is hidden: by the window manager, or by the bar's auto hide. */
-    var isTaskbarHidden = false
-        private set
+    /** Whether the taskbar of [displayId] is hidden: by the window manager, or by its auto hide. */
+    @JvmStatic fun isTaskbarHidden(displayId: Int): Boolean = displayId in hiddenDisplays
 
     /**
      * The status bar window of the single bar sits on the taskbar's right end. Its own inset is
      * empty, so hiding the bars moves the taskbar away and left this window over the fullscreen app
-     * (device #54): it follows the state reported here ([PcSingleBarTaskbarStartable]). Main thread
-     * only.
+     * (device #54): it follows the state reported here for its display
+     * ([PcSingleBarTaskbarStartable], StatusBarWindowControllerImpl). Main thread only.
      */
     @JvmStatic
-    fun addTaskbarHiddenListener(listener: (Boolean) -> Unit) {
-        taskbarHiddenListeners += listener
-        listener(isTaskbarHidden)
+    fun addTaskbarHiddenListener(displayId: Int, listener: (Boolean) -> Unit) {
+        taskbarHiddenListeners.getOrPut(displayId) { mutableListOf() } += listener
+        listener(isTaskbarHidden(displayId))
     }
 
     /**
@@ -177,29 +177,33 @@ object PcSingleBar {
      * and an update of its layout after that throws (#337). Main thread only.
      */
     @JvmStatic
-    fun removeTaskbarHiddenListener(listener: (Boolean) -> Unit) {
-        taskbarHiddenListeners -= listener
+    fun removeTaskbarHiddenListener(displayId: Int, listener: (Boolean) -> Unit) {
+        taskbarHiddenListeners[displayId]?.remove(listener)
     }
 
-    /** The window manager's state of the taskbar's window. */
+    /** The window manager's state of the taskbar's window on [displayId]. */
     @JvmStatic
-    fun reportTaskbarHidden(hidden: Boolean) {
-        isWindowHidden = hidden
-        publishTaskbarHidden()
+    fun reportTaskbarHidden(displayId: Int, hidden: Boolean) {
+        windowHiddenDisplays.setContains(displayId, hidden)
+        publishTaskbarHidden(displayId)
     }
 
-    /** The auto hide of the bar: hidden until the pointer reaches the screen edge. */
+    /** The auto hide of the bar of [displayId]: hidden until the pointer reaches the edge. */
     @JvmStatic
-    fun reportAutoHidden(hidden: Boolean) {
-        isAutoHidden = hidden
-        publishTaskbarHidden()
+    fun reportAutoHidden(displayId: Int, hidden: Boolean) {
+        autoHiddenDisplays.setContains(displayId, hidden)
+        publishTaskbarHidden(displayId)
     }
 
-    private fun publishTaskbarHidden() {
-        val hidden = isWindowHidden || isAutoHidden
-        if (hidden == isTaskbarHidden) return
-        isTaskbarHidden = hidden
-        taskbarHiddenListeners.forEach { it(hidden) }
+    private fun publishTaskbarHidden(displayId: Int) {
+        val hidden = displayId in windowHiddenDisplays || displayId in autoHiddenDisplays
+        if (hidden == isTaskbarHidden(displayId)) return
+        hiddenDisplays.setContains(displayId, hidden)
+        taskbarHiddenListeners[displayId]?.toList()?.forEach { it(hidden) }
+    }
+
+    private fun MutableSet<Int>.setContains(displayId: Int, contains: Boolean) {
+        if (contains) add(displayId) else remove(displayId)
     }
 
     /**

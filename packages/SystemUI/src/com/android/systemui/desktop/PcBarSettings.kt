@@ -19,6 +19,7 @@ package com.android.systemui.desktop
 import android.app.ActivityManager
 import android.content.Context
 import android.database.ContentObserver
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +28,7 @@ import android.os.UserHandle
 import android.provider.Settings
 import android.view.CrossWindowBlurListeners
 import android.view.Display
+import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.function.Consumer
 import kotlinx.coroutines.channels.awaitClose
@@ -115,15 +117,60 @@ object PcBarSettings {
      */
     const val ATTACHED = "pc_bar_attached"
 
-    /** The built-in display keeps the plain key; any other display's key ends with its id. */
+    @JvmStatic fun attachedKey(displayId: Int): String = keyOfDisplay(ATTACHED, displayId)
+
+    /**
+     * The built-in display keeps the plain key; any other display's key ends with its id. For what
+     * the bars report while they run, which follows the display while it is connected. Launcher3's
+     * PcBar builds the same keys.
+     */
+    private fun keyOfDisplay(name: String, displayId: Int): String =
+        if (displayId == Display.DEFAULT_DISPLAY) name else "${name}_$displayId"
+
+    private val NOT_IN_KEY = Regex("[^a-z0-9_]")
+
+    /**
+     * The Settings.Secure name of the taskbar's option [name] for [displayId] (#486): the auto
+     * hide ([TASKBAR_AUTO_HIDE]) and the size ([TASKBAR_SIZE]) are each display's own. The
+     * built-in display keeps the plain name, so what was set before stays; any other display adds
+     * its uniqueId, which stays the same across boots and plugs, unlike its displayId. A display
+     * with no value of its own takes the plain one ([readDisplayOption]). Launcher3's
+     * PcDisplaySettings, the shell's DisplayLayout and Settings' PcTaskbarDisplays build the same
+     * names.
+     */
     @JvmStatic
-    fun attachedKey(displayId: Int): String =
-        if (displayId == Display.DEFAULT_DISPLAY) ATTACHED else "${ATTACHED}_$displayId"
+    fun displayOptionKey(context: Context, name: String, displayId: Int): String {
+        if (displayId == Display.DEFAULT_DISPLAY) return name
+        val uniqueId =
+            context.getSystemService(DisplayManager::class.java)?.getDisplay(displayId)?.uniqueId
+                ?: return name
+        return "${name}_${uniqueId.lowercase(Locale.ROOT).replace(NOT_IN_KEY, "_")}"
+    }
+
+    /** The option [name] of [displayId]: its own value, else the plain one, else [default]. */
+    private fun readDisplayOption(
+        context: Context,
+        name: String,
+        displayId: Int,
+        default: Int,
+    ): Int {
+        val resolver = context.contentResolver
+        val key = displayOptionKey(context, name, displayId)
+        val own = Settings.Secure.getStringForUser(resolver, key, UserHandle.USER_CURRENT)
+        return own?.toIntOrNull()
+            ?: Settings.Secure.getIntForUser(resolver, name, default, UserHandle.USER_CURRENT)
+    }
+
+    /** Whether the Settings.Secure name [key] is the option [name] of some display. */
+    @JvmStatic
+    fun isDisplayOptionKey(key: String?, name: String): Boolean =
+        key != null && (key == name || key.startsWith("${name}_"))
 
     /**
      * Size of the taskbar (Settings > System > Taskbar): 0 normal, 1 large (1.25x), 2 larger
-     * (1.5x). The bar, its buttons and icons grow by [taskbarScale]. Launcher3's PcBarSize and the
-     * shell's DisplayLayout keep the same table: change them together. Normal when unset.
+     * (1.5x). The bar, its buttons and icons grow by [taskbarScale]. Each display keeps its own
+     * ([displayOptionKey]). Launcher3's PcBarSize and the shell's DisplayLayout keep the same
+     * table: change them together. Normal when unset.
      */
     const val TASKBAR_SIZE = "pc_taskbar_size"
 
@@ -134,8 +181,15 @@ object PcBarSettings {
     fun readTaskbarSize(context: Context, user: Int = UserHandle.USER_CURRENT): Int =
         Settings.Secure.getIntForUser(context.contentResolver, TASKBAR_SIZE, 0, user)
 
+    /** The size of the taskbar of [displayId], which each display keeps ([displayOptionKey]). */
     @JvmStatic
-    fun taskbarScale(context: Context): Float = TASKBAR_SCALES[readTaskbarSize(context)] ?: 1f
+    fun readDisplayTaskbarSize(context: Context, displayId: Int): Int =
+        readDisplayOption(context, TASKBAR_SIZE, displayId, 0)
+
+    /** The factor of the taskbar's size on the display of [context]. */
+    @JvmStatic
+    fun taskbarScale(context: Context): Float =
+        TASKBAR_SCALES[readDisplayTaskbarSize(context, context.displayId)] ?: 1f
 
     /**
      * Settings.System, written by the launcher's taskbar in the single bar's dock: distance in
@@ -156,8 +210,9 @@ object PcBarSettings {
     /**
      * Auto hide of the taskbar: it hides until the pointer reaches the screen's bottom edge, and
      * reserves no space while hidden. In the single bar and its classic layout it hides the whole
-     * bar, SystemUI's status window with it. Off when unset. Launcher3, the shell's DisplayLayout
-     * and the crash guard (PcBarCrashGuard) read the same name: change them together.
+     * bar, SystemUI's status window with it. Each display keeps its own ([displayOptionKey]). Off
+     * when unset. Launcher3, the shell's DisplayLayout and the crash guard (PcBarCrashGuard) read
+     * the same name: change them together.
      */
     const val TASKBAR_AUTO_HIDE = "pc_taskbar_autohide"
 
@@ -174,8 +229,8 @@ object PcBarSettings {
 
     /**
      * Settings.System, written by the launcher's taskbar while its auto hide is on: 1 while the
-     * taskbar is shown over the apps, 0 while it is hidden. The status window of the single bar
-     * follows it.
+     * taskbar is shown over the apps, 0 while it is hidden. The status window of the single bar on
+     * the same display follows it ([barRevealedKey]).
      */
     const val BAR_REVEALED = "pc_bar_revealed"
 
@@ -204,11 +259,14 @@ object PcBarSettings {
     const val PHONE_BADGE_AWAY = -2
     const val PHONE_BADGE_CONNECTED = -3
 
+    /** The 3 buttons are another width at each display's density: one key per display (#486). */
+    @JvmStatic fun navWidthKey(displayId: Int): String = keyOfDisplay(NAV_WIDTH_PX, displayId)
+
     @JvmStatic
-    fun readNavWidthPx(context: Context): Int =
+    fun readNavWidthPx(context: Context, displayId: Int): Int =
         Settings.System.getIntForUser(
             context.contentResolver,
-            NAV_WIDTH_PX,
+            navWidthKey(displayId),
             0,
             UserHandle.USER_CURRENT,
         )
@@ -221,21 +279,23 @@ object PcBarSettings {
      */
     const val STATUS_EXIT = "pc_bar_status_exit"
 
+    /** Each display's taskbar hides on its own: the exit goes to that display's (#486). */
     @JvmStatic
-    fun writeStatusExit(context: Context) {
+    fun writeStatusExit(context: Context, displayId: Int) {
         Settings.System.putLongForUser(
             context.contentResolver,
-            STATUS_EXIT,
+            keyOfDisplay(STATUS_EXIT, displayId),
             android.os.SystemClock.uptimeMillis(),
             UserHandle.USER_CURRENT,
         )
     }
 
+    /** The status area is another width at each display's density: one key per display (#486). */
     @JvmStatic
-    fun writeStatusWidthPx(context: Context, width: Int) {
+    fun writeStatusWidthPx(context: Context, displayId: Int, width: Int) {
         Settings.Secure.putIntForUser(
             context.contentResolver,
-            STATUS_WIDTH_PX,
+            keyOfDisplay(STATUS_WIDTH_PX, displayId),
             width,
             UserHandle.USER_CURRENT,
         )
@@ -264,6 +324,11 @@ object PcBarSettings {
     @JvmOverloads
     fun isTaskbarAutoHide(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
         read(context, TASKBAR_AUTO_HIDE, 0, user)
+
+    /** The auto hide of the taskbar of [displayId], each display's own ([displayOptionKey]). */
+    @JvmStatic
+    fun isTaskbarAutoHideOnDisplay(context: Context, displayId: Int): Boolean =
+        readDisplayOption(context, TASKBAR_AUTO_HIDE, displayId, 0) != 0
 
     /** The top bar's auto hide, where the layout has a top bar: not the single bar. */
     @JvmStatic
@@ -342,15 +407,11 @@ object PcBarSettings {
 
     /** The dock is centered, so its status end is another distance on each display (#283). */
     @JvmStatic
-    fun dockStatusEndKey(displayId: Int): String =
-        if (displayId == Display.DEFAULT_DISPLAY) DOCK_STATUS_END_PX
-        else "${DOCK_STATUS_END_PX}_$displayId"
+    fun dockStatusEndKey(displayId: Int): String = keyOfDisplay(DOCK_STATUS_END_PX, displayId)
 
-    /** The built-in display keeps the plain key; any other display's key ends with its id. */
     @JvmStatic
     fun singleBarAppsRightKey(displayId: Int): String =
-        if (displayId == Display.DEFAULT_DISPLAY) SINGLE_BAR_APPS_RIGHT_PX
-        else "${SINGLE_BAR_APPS_RIGHT_PX}_$displayId"
+        keyOfDisplay(SINGLE_BAR_APPS_RIGHT_PX, displayId)
 
     /**
      * [SINGLE_BAR_APPS_RIGHT_PX] of the display, again on every change of it; 0 while the launcher
@@ -423,11 +484,14 @@ object PcBarSettings {
      */
     const val SINGLE_BAR_STATUS_END_DP = 18
 
+    /** Each display's taskbar reports its own ([BAR_REVEALED], #486). */
+    @JvmStatic fun barRevealedKey(displayId: Int): String = keyOfDisplay(BAR_REVEALED, displayId)
+
     @JvmStatic
-    fun isBarRevealed(context: Context): Boolean =
+    fun isBarRevealed(context: Context, displayId: Int): Boolean =
         Settings.System.getIntForUser(
             context.contentResolver,
-            BAR_REVEALED,
+            barRevealedKey(displayId),
             0,
             UserHandle.USER_CURRENT,
         ) != 0

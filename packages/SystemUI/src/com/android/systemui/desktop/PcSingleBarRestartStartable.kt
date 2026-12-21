@@ -21,6 +21,8 @@ import android.app.WindowConfiguration
 import android.content.Context
 import android.database.ContentObserver
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.net.Uri
 import android.os.Handler
 import android.os.Process
 import android.os.UserHandle
@@ -104,6 +106,7 @@ constructor(
                     UserHandle.USER_ALL,
                 )
             }
+        observeDisplayTaskbarSizes()
         val fontStartedWith = systemFont()
         context.contentResolver.registerContentObserver(
             Settings.Global.getUriFor(SYSTEM_FONT),
@@ -138,6 +141,43 @@ constructor(
                 }
             }
         userTracker.addCallback(userCallback!!, mainExecutor)
+    }
+
+    /**
+     * A display's own taskbar size ([PcBarSettings.displayOptionKey]) shapes that display's status
+     * window and the shell's maximize bounds there, which read it when they are made: a change for
+     * a display connected now restarts too (#486). The built-in display's is the plain setting, in
+     * [layout].
+     */
+    private fun observeDisplayTaskbarSizes() {
+        val observer =
+            object : ContentObserver(handler) {
+                override fun onChange(
+                    selfChange: Boolean,
+                    uris: Collection<Uri>,
+                    flags: Int,
+                    user: UserHandle,
+                ) {
+                    if (user.identifier != userTracker.userId) return
+                    if (uris.none(::isConnectedDisplaySize)) return
+                    restartForSetting()
+                }
+            }
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.CONTENT_URI,
+            true,
+            observer,
+            UserHandle.USER_ALL,
+        )
+    }
+
+    private fun isConnectedDisplaySize(uri: Uri): Boolean {
+        val key = uri.lastPathSegment ?: return false
+        val name = PcBarSettings.TASKBAR_SIZE
+        if (key == name || !PcBarSettings.isDisplayOptionKey(key, name)) return false
+        val displays =
+            context.getSystemService(DisplayManager::class.java)?.displays ?: return false
+        return displays.any { PcBarSettings.displayOptionKey(context, name, it.displayId) == key }
     }
 
     /**
