@@ -4947,6 +4947,11 @@ final class InstallPackageHelper {
                 if (!verifyPackageUpdateLPr(originalPs, pkg)) {
                     // the new package is incompatible with the original
                     continue;
+                } else if (!isSigningCompatibleWithOriginal(originalPs, pkg)) {
+                    // A different signer must not take over the original's name, app id and data.
+                    Slog.w(TAG, "Unable to migrate data from " + originalPs.getPackageName()
+                            + " to " + pkg.getPackageName() + ": signatures differ");
+                    continue;
                 } else if (mPm.mSettings.getSharedUserSettingLPr(originalPs) != null) {
                     final String sharedUserSettingsName =
                             mPm.mSettings.getSharedUserSettingLPr(originalPs).name;
@@ -4970,6 +4975,29 @@ final class InstallPackageHelper {
             }
         }
         return null;
+    }
+
+    /**
+     * Returns whether the new package is signed compatibly with the original package whose name
+     * it would take over. When the certificates of either side are not known, there is nothing to
+     * compare and the original is accepted: the boot scan looks the original package up once before
+     * it collects the new package's certificates, and again, with them, when it scans the package.
+     */
+    private static boolean isSigningCompatibleWithOriginal(@NonNull PackageSetting originalPs,
+            @NonNull AndroidPackage pkg) {
+        final SigningDetails newSigningDetails = pkg.getSigningDetails();
+        final SigningDetails originalSigningDetails = originalPs.getSigningDetails();
+        if (!hasSignatures(newSigningDetails) || !hasSignatures(originalSigningDetails)) {
+            return true;
+        }
+        return newSigningDetails.checkCapability(originalSigningDetails,
+                SigningDetails.CertCapabilities.INSTALLED_DATA)
+                || originalSigningDetails.checkCapability(newSigningDetails,
+                        SigningDetails.CertCapabilities.ROLLBACK);
+    }
+
+    private static boolean hasSignatures(@Nullable SigningDetails signingDetails) {
+        return signingDetails != null && !ArrayUtils.isEmpty(signingDetails.getSignatures());
     }
 
     @GuardedBy("mPm.mLock")
