@@ -269,6 +269,11 @@ final class KeyGestureController {
 
     private final ArrayDeque<KeyGestureEvent> mLastHandledEvents = new ArrayDeque<>();
 
+    // PC (#480): the key of the Linux app shortcut held now (KEYCODE_UNKNOWN when none), and the
+    // trigger's modifiers, so its release reports the same gesture. Input dispatcher thread only.
+    private int mHeldLinuxShortcutKey = KeyEvent.KEYCODE_UNKNOWN;
+    private int mHeldLinuxShortcutModifiers;
+
     private final UserManagerInternal mUserManagerInternal;
     private WindowManagerInternal mWindowManagerInternal;
 
@@ -1105,6 +1110,11 @@ final class KeyGestureController {
         final int deviceId = event.getDeviceId();
         final boolean firstDown = down && repeatCount == 0;
 
+        // PC (#480): the repeats and the release of a held Linux app shortcut stay with it.
+        if (interceptHeldLinuxShortcut(event, focusedToken)) {
+            return true;
+        }
+
         // Handle App launch shortcuts
         AppLaunchShortcutManager.InterceptKeyResult result = mAppLaunchShortcutManager.interceptKey(
                 event);
@@ -1145,6 +1155,19 @@ final class KeyGestureController {
         if (customGesture != null && InputGestureManager.isDisabledDefault(customGesture)) {
             // PC (#376): the user turned off the default on these keys, the app gets them.
             return false;
+        }
+        if (customGesture != null && customGesture.getAction().keyGestureType()
+                == KeyGestureEvent.KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT) {
+            // PC (#480): pressed now, released with its key (interceptHeldLinuxShortcut).
+            if (firstDown) {
+                mHeldLinuxShortcutKey = keyCode;
+                mHeldLinuxShortcutModifiers = metaState;
+                handleKeyGesture(deviceId, new int[]{keyCode}, metaState,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT,
+                        KeyGestureEvent.ACTION_GESTURE_START, displayId, focusedToken,
+                        /* flags = */0, /* appLaunchData = */null);
+            }
+            return true;
         }
         if (firstDown && customGesture != null) {
             handleCustomKeyGesture(customGesture, deviceId, keyCode, metaState, displayId,
@@ -1426,6 +1449,26 @@ final class KeyGestureController {
      * the user chose, and the previous-language gesture reaches the handlers as a language switch
      * with Shift, like Ctrl+Shift+Space.
      */
+    // PC (#480): the held shortcut's key ends it on release, whatever the modifiers are by then;
+    // its repeats are dropped. Its press was never sent to the focused window, so neither is this.
+    private boolean interceptHeldLinuxShortcut(@NonNull KeyEvent event,
+            @Nullable IBinder focusedToken) {
+        final int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_UNKNOWN || keyCode != mHeldLinuxShortcutKey) {
+            return false;
+        }
+        if (event.getAction() != KeyEvent.ACTION_UP) {
+            return true;
+        }
+        mHeldLinuxShortcutKey = KeyEvent.KEYCODE_UNKNOWN;
+        final int flags = event.isCanceled() ? KeyGestureEvent.FLAG_CANCELLED : 0;
+        handleKeyGesture(event.getDeviceId(), new int[]{keyCode}, mHeldLinuxShortcutModifiers,
+                KeyGestureEvent.KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT,
+                KeyGestureEvent.ACTION_GESTURE_COMPLETE, event.getDisplayId(), focusedToken,
+                flags, /* appLaunchData = */null);
+        return true;
+    }
+
     private void handleCustomKeyGesture(InputGestureData customGesture, int deviceId, int keyCode,
             int metaState, int displayId, @Nullable IBinder focusedToken) {
         final int type = customGesture.getAction().keyGestureType();

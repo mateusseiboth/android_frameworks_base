@@ -24,6 +24,7 @@ import android.hardware.input.InputManager.CUSTOM_INPUT_GESTURE_RESULT_ERROR_ALR
 import android.hardware.input.InputManager.CUSTOM_INPUT_GESTURE_RESULT_ERROR_RESERVED_GESTURE
 import android.hardware.input.InputManager.CUSTOM_INPUT_GESTURE_RESULT_SUCCESS
 import android.hardware.input.InputSettings
+import android.hardware.input.KeyGestureEvent
 import android.util.Log
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
@@ -68,7 +69,11 @@ constructor(
 
     fun retrieveCustomInputGestures(): List<InputGestureData> {
         return if (InputSettings.isCustomizableInputGesturesFeatureFlagEnabled()) {
-            inputManager.getCustomInputGestures(/* filter= */ InputGestureData.Filter.KEY)
+            inputManager.getCustomInputGestures(/* filter= */ InputGestureData.Filter.KEY).filter {
+                // A Linux app's global shortcut lives only while the app runs and is not a
+                // shortcut the person set (#480): the shortcuts helper does not list it.
+                it.action.keyGestureType() != KeyGestureEvent.KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT
+            }
         } else emptyList()
     }
 
