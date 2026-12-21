@@ -158,6 +158,10 @@ public final class KeyGestureEvent {
     public static final int KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS = 1003;
     // PC: keep the focused desktop window above the other windows of its desk, or stop it.
     public static final int KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW = 1004;
+    // PC (#480): a global shortcut a Linux app bound through the portal (PcWayland registers it
+    // while the app holds it). Sent as ACTION_GESTURE_START on the press of its key and
+    // ACTION_GESTURE_COMPLETE on the release of that key; the focused window gets neither.
+    public static final int KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT = 1005;
 
     public static final int FLAG_CANCELLED = 1 << 0;
     public static final int FLAG_LONG_PRESS = 1 << 1;
@@ -268,6 +272,7 @@ public final class KeyGestureEvent {
             KEY_GESTURE_TYPE_PC_DISABLED,
             KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS,
             KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW,
+            KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface KeyGestureType {
@@ -902,6 +907,8 @@ public final class KeyGestureEvent {
                 return "KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS";
             case KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW:
                 return "KEY_GESTURE_TYPE_TOGGLE_ALWAYS_ON_TOP_FREEFORM_WINDOW";
+            case KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT:
+                return "KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT";
             default:
                 return Integer.toHexString(value);
         }
