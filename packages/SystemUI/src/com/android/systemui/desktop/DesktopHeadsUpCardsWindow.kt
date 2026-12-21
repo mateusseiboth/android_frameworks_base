@@ -66,8 +66,10 @@ import kotlin.math.abs
  * Draws the heads-up cards of a PC (config_desktopHeadsUpCards) in a window of their own at the top
  * end of the display the user works on, above the apps, the status bar and the shade: with the
  * shade closed the scene container does not lay the notification stack out, so the stack cannot
- * draw them. Each card is the notification's own heads-up view (its app's template, with its
- * actions), on the notifications' card background.
+ * draw them. With the single bar they follow the bar to the bottom end, above it, where its panels
+ * open (Settings.Secure pc_heads_up_follow_bar, [PcBarSettings.isHeadsUpAtBottom], #478). Each card
+ * is the notification's own heads-up view (its app's template, with its actions), on the
+ * notifications' card background.
  *
  * [HeadsUpManager] still decides when a card comes and goes (20 s, restarted once by the pointer
  * or by expanding it, at most four). A click opens the notification; its actions work; its expand
@@ -89,8 +91,16 @@ constructor(
     private val notifCollection: CommonNotifCollection,
 ) : CoreStartable, OnHeadsUpChangedListener {
 
-    /** The window with the stack of cards, on one display. */
-    private class Host(val displayId: Int, val windowManager: WindowManager, val stack: LinearLayout)
+    /**
+     * The window with the stack of cards, on one display: at the top end, or at the bottom end
+     * above the single bar ([isAtBottom], #478).
+     */
+    private class Host(
+        val displayId: Int,
+        val windowManager: WindowManager,
+        val stack: LinearLayout,
+        val isAtBottom: Boolean,
+    )
 
     private var host: Host? = null
     private val cards = LinkedHashMap<String, CardView>()
@@ -156,7 +166,10 @@ constructor(
         restartedKeys.remove(entry.key)
         handler.removeCallbacks(checkCards)
         handler.postDelayed(checkCards, CHECK_INTERVAL_MS)
-        host.stack.addView(card, 0, buildCardLayoutParams(host.stack.context))
+        // The newest card sits next to the bar it comes from: first under the top bar, last above
+        // the single bar at the bottom (#478).
+        val index = if (host.isAtBottom) host.stack.childCount else 0
+        host.stack.addView(card, index, buildCardLayoutParams(host.stack.context, host.isAtBottom))
         val slide = resources.displayMetrics.density * SLIDE_DP
         card.alpha = 0f
         card.translationX = slide
@@ -206,8 +219,10 @@ constructor(
         val themed = android.view.ContextThemeWrapper(windowContext, R.style.Theme_SystemUI)
         val stack = LinearLayout(themed).apply { orientation = LinearLayout.VERTICAL }
         val windowManager = requireNotNull(windowContext.getSystemService(WindowManager::class.java))
-        windowManager.addView(stack, buildWindowLayoutParams(themed))
-        return Host(displayId, windowManager, stack)
+        // Read each time the window opens: a change of the setting applies to the next cards.
+        val isAtBottom = PcBarSettings.isHeadsUpAtBottom(themed)
+        windowManager.addView(stack, buildWindowLayoutParams(themed, isAtBottom))
+        return Host(displayId, windowManager, stack, isAtBottom)
     }
 
     private fun removeHostIfEmpty() {
@@ -219,7 +234,10 @@ constructor(
         if (host === old) host = null
     }
 
-    private fun buildWindowLayoutParams(context: Context): WindowManager.LayoutParams {
+    private fun buildWindowLayoutParams(
+        context: Context,
+        isAtBottom: Boolean,
+    ): WindowManager.LayoutParams {
         val res = context.resources
         return WindowManager.LayoutParams(
                 res.getDimensionPixelSize(R.dimen.shade_panel_width),
@@ -231,10 +249,9 @@ constructor(
                 PixelFormat.TRANSLUCENT,
             )
             .apply {
-                gravity = Gravity.TOP or Gravity.END
+                gravity = (if (isAtBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.END
                 x = findEdgeMargin(res)
-                y = SystemBarUtils.getStatusBarHeight(context) +
-                    res.getDimensionPixelSize(R.dimen.desktop_heads_up_card_margin_top)
+                y = if (isAtBottom) findBarClearance(context) else findStatusBarClearance(context)
                 title = TAG
                 privateFlags =
                     privateFlags or WindowManager.LayoutParams.SYSTEM_FLAG_SHOW_FOR_ALL_USERS
@@ -242,17 +259,40 @@ constructor(
             }
     }
 
+    /** Under the top bar, with the cards' margin. */
+    private fun findStatusBarClearance(context: Context): Int =
+        SystemBarUtils.getStatusBarHeight(context) +
+            context.resources.getDimensionPixelSize(R.dimen.desktop_heads_up_card_margin_top)
+
+    /**
+     * Above the single bar, with the same margin as under the top bar (#478): the bar's height at
+     * its size and the gap it floats above the screen's edge, as the launcher draws it. The room
+     * stays while the bar auto hides, so a card does not cover the bar when it comes back.
+     */
+    private fun findBarClearance(context: Context): Int {
+        val res = context.resources
+        val gap = Math.round(PcBarSettings.bottomGapDp(context) * res.displayMetrics.density)
+        return PcBarSettings.barHeightPx(context) + gap +
+            res.getDimensionPixelSize(R.dimen.desktop_heads_up_card_margin_top)
+    }
+
     private fun findEdgeMargin(res: Resources): Int =
         res.getDimensionPixelSize(R.dimen.shade_panel_margin_horizontal)
             .coerceAtLeast(res.getDimensionPixelSize(R.dimen.desktop_heads_up_card_margin_top))
 
-    private fun buildCardLayoutParams(context: Context): LinearLayout.LayoutParams =
+    /** The gap is on the side away from the bar: the card next to the bar keeps the margin. */
+    private fun buildCardLayoutParams(
+        context: Context,
+        isAtBottom: Boolean,
+    ): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
             .apply {
-                bottomMargin = context.resources.getDimensionPixelSize(R.dimen.desktop_heads_up_card_gap)
+                val gap = context.resources.getDimensionPixelSize(R.dimen.desktop_heads_up_card_gap)
+                topMargin = if (isAtBottom) gap else 0
+                bottomMargin = if (isAtBottom) 0 else gap
             }
 
     private fun buildCard(themed: Context, entry: NotificationEntry): CardView {

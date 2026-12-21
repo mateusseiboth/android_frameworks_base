@@ -72,6 +72,15 @@ object PcBarSettings {
     const val SEPARATE_SHADE = "pc_separate_shade"
 
     /**
+     * Heads-up notifications (DesktopHeadsUpCardsWindow) follow the single bar (and its classic
+     * layout and dock) to the bottom: they appear above the bar at the right end, where its panels
+     * open, instead of at the top right of the screen (#478). The two bars layout keeps them at the
+     * top, under its top bar. Settings' PcHeadsUpFollowBarPreferenceController keeps the same name.
+     * Read each time the cards' window opens, so a change applies to the next card. On when unset.
+     */
+    const val HEADS_UP_FOLLOW_BAR = "pc_heads_up_follow_bar"
+
+    /**
      * Dock mode of the bar: the taskbar floats above the screen edge, centered and as wide as what
      * it holds (in the single bar, SystemUI's status too). The classic layout ignores it. Off when
      * unset.
@@ -267,6 +276,12 @@ object PcBarSettings {
     @JvmOverloads
     fun isSeparateShade(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
         PcSingleBar.isEnabled(context, user) && read(context, SEPARATE_SHADE, 0, user)
+
+    /** Whether heads-up notifications sit above the bar at the bottom: [HEADS_UP_FOLLOW_BAR]. */
+    @JvmStatic
+    @JvmOverloads
+    fun isHeadsUpAtBottom(context: Context, user: Int = UserHandle.USER_CURRENT): Boolean =
+        PcSingleBar.isEnabled(context, user) && read(context, HEADS_UP_FOLLOW_BAR, 1, user)
 
     /** Whether the bar floats where the layout allows it ([FLOATING], on when unset). */
     @JvmStatic
