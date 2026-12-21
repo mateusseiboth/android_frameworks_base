@@ -301,6 +301,16 @@ object PcBarSettings {
         )
     }
 
+    /**
+     * Settings.System, written by the launcher's taskbar of another display when it adds its
+     * window: the time it did. There the taskbar is a navigation bar panel, in the layer of the
+     * single bar's status window, and of two windows in a layer the one added last is on top: the
+     * status window goes back on top on each change (#486). Launcher3's PcBar keeps the same name.
+     */
+    const val TASKBAR_ADDED = "pc_taskbar_added"
+
+    @JvmStatic fun taskbarAddedKey(displayId: Int): String = keyOfDisplay(TASKBAR_ADDED, displayId)
+
     private fun read(
         context: Context,
         name: String,

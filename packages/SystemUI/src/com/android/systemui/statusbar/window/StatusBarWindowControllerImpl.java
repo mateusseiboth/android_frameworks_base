@@ -526,6 +526,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             }
         });
         mUnfollow.add(() -> mStatusBarWindowView.setHoverObserver(null));
+        observeTaskbarAdded();
     }
 
     /**
@@ -548,6 +549,45 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             observeSecureSetting(displayKey, report);
         }
         mUnfollow.add(() -> PcSingleBar.reportAutoHidden(mDisplayId, false));
+    }
+
+    /**
+     * On another display the taskbar is a navigation bar panel too (Launcher3's
+     * TaskbarManagerImpl), in this window's layer, and of two windows in a layer the one added last
+     * is on top. A taskbar added after this window covered it: the window had a surface, its
+     * contents laid out, and nothing of it showed, until SystemUI restarted and added it again
+     * (#486). The taskbar says when it adds its window (PcBarSettings.taskbarAddedKey), and this
+     * window is added again, on top of it.
+     */
+    private void observeTaskbarAdded() {
+        if (mDisplayId == Display.DEFAULT_DISPLAY) {
+            return;
+        }
+        observeSystemSetting(PcBarSettings.taskbarAddedKey(mDisplayId), this::raiseAboveTaskbar);
+    }
+
+    private void raiseAboveTaskbar() {
+        if (!mIsAttached) {
+            return;
+        }
+        mIsAttached = false;
+        try {
+            mWindowManager.removeViewImmediate(mStatusBarWindowView);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "Status window of display " + mDisplayId + " was not attached", e);
+            return;
+        }
+        // A new token: the old one can still hold the leaving window for a moment, and a window
+        // added to it would go back to the old place.
+        mLp.token = new Binder();
+        try {
+            mWindowManager.addView(mStatusBarWindowView, mLp);
+        } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException e) {
+            Log.w(TAG, "Status window of display " + mDisplayId + " not added again", e);
+            return;
+        }
+        mIsAttached = true;
+        apply(mCurrentState);
     }
 
     /** Ends {@link #followBar} and the window's pending moves: it is leaving the window manager. */
