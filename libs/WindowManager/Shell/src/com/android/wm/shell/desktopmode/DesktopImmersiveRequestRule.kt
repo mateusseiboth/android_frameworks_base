@@ -18,12 +18,36 @@ package com.android.wm.shell.desktopmode
 import android.content.ComponentName
 
 /**
- * Every request to hide the bars makes a desk window fill the screen, taskbar included (#78).
- * Games used to be left out (#240: a game filled the screen with no way out). The way out is now
- * always there instead: F11, the Immersive option of the header, and the pointer at the top or
+ * A request to hide the bars makes a desk window fill the screen, taskbar included (#78), games
+ * too. Games used to be left out (#240: a game filled the screen with no way out). The way out is
+ * now always there instead: F11, the Immersive option of the header, and the pointer at the top or
  * bottom edge, which brings back the bars and the header.
  */
 object DesktopImmersiveRequestRule {
+
+    /**
+     * How long after an activity comes on top its first request to hide the bars still counts as
+     * part of its opening: long enough for the first frame of a slow PC.
+     */
+    const val OPENING_REQUEST_MS = 10_000L
+
+    /**
+     * Whether a window keeps its bounds and header when its app asks to hide the bars. An app that
+     * asks as it opens (a reader, #486) took the header with it, and with it the close and resize
+     * buttons, before the person did anything. Only the first request of the top activity in its
+     * first [OPENING_REQUEST_MS] is left out; a later request, as a video's fullscreen button,
+     * fills the screen, and so does a game at any time.
+     *
+     * @param isGame whether the task's app is of the game category.
+     * @param isFirstRequest whether this is the first request of the task's top activity.
+     * @param onTopForMs how long the top activity has been on top.
+     */
+    @JvmStatic
+    fun shouldKeepWindowAtOpening(
+        isGame: Boolean,
+        isFirstRequest: Boolean,
+        onTopForMs: Long,
+    ): Boolean = !isGame && isFirstRequest && onTopForMs < OPENING_REQUEST_MS
 
     /**
      * Whether a window that filled the screen at its app's request stays that way when the app

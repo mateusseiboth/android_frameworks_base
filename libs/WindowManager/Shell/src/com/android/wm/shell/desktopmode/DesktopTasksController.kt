@@ -51,6 +51,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.RemoteException
+import android.os.SystemClock
 import android.os.Trace
 import android.os.UserHandle
 import android.os.UserManager
@@ -197,6 +198,7 @@ import com.android.wm.shell.windowdecor.MoveToDesktopAnimator
 import com.android.wm.shell.windowdecor.OnTaskRepositionAnimationListener
 import com.android.wm.shell.windowdecor.OnTaskResizeAnimationListener
 import com.android.wm.shell.windowdecor.extension.isAlwaysOnTop
+import com.android.wm.shell.windowdecor.extension.isCategoryGame
 import com.android.wm.shell.windowdecor.extension.isFullscreen
 import com.android.wm.shell.windowdecor.extension.isMultiWindow
 import com.android.wm.shell.windowdecor.extension.requestingImmersive
@@ -7069,6 +7071,14 @@ class DesktopTasksController(
     /** The top activity of each desk task when its request to hide the bars filled the screen. */
     private val screenFilledBy = mutableMapOf<Int, ComponentName>()
 
+    /** Each desk task's top activity and since when it is on top. */
+    private val topActivitySince = mutableMapOf<Int, TopActivitySince>()
+
+    private data class TopActivitySince(val topActivity: ComponentName?, val sinceUptimeMs: Long)
+
+    /** The top activity of each desk task whose first request to hide the bars was already seen. */
+    private val firstRequestSeen = mutableMapOf<Int, ComponentName?>()
+
     /** Called when a task's info changes. */
     fun onTaskInfoChanged(taskInfo: RunningTaskInfo) {
         val repository = userRepositories.getProfile(taskInfo.userId)
@@ -7142,16 +7152,47 @@ class DesktopTasksController(
         inImmersive: Boolean,
         requestingImmersive: Boolean,
     ) {
+        val now = SystemClock.uptimeMillis()
+        val onTopForMs = now - saveTopActivitySince(taskInfo, now)
         if (!requestingImmersive) {
             tasksRequestingImmersive.remove(taskInfo.taskId)
             return
         }
         if (!tasksRequestingImmersive.add(taskInfo.taskId)) return
+        val isFirstRequest =
+            !firstRequestSeen.containsKey(taskInfo.taskId) ||
+                firstRequestSeen[taskInfo.taskId] != taskInfo.topActivity
+        firstRequestSeen[taskInfo.taskId] = taskInfo.topActivity
         if (inImmersive || !taskInfo.isFreeform || !taskInfo.isVisible) return
         if (RecentsTransitionStateListener.isRunning(recentsTransitionState)) return
+        if (
+            DesktopImmersiveRequestRule.shouldKeepWindowAtOpening(
+                isGame = taskInfo.isCategoryGame,
+                isFirstRequest = isFirstRequest,
+                onTopForMs = onTopForMs,
+            )
+        ) {
+            logV(
+                "onTaskInfoChanged taskId=%d requested immersive as it opened (%d ms)," +
+                    " keeps its window and header",
+                taskInfo.taskId,
+                onTopForMs,
+            )
+            return
+        }
         logV("onTaskInfoChanged taskId=%d requested immersive, entering it", taskInfo.taskId)
         taskInfo.topActivity?.let { screenFilledBy[taskInfo.taskId] = it }
         desktopImmersiveController.moveTaskToImmersive(taskInfo)
+    }
+
+    /** Since when the task's top activity is on top, starting again when another one is. */
+    private fun saveTopActivitySince(taskInfo: RunningTaskInfo, now: Long): Long {
+        val current = topActivitySince[taskInfo.taskId]
+        if (current != null && current.topActivity == taskInfo.topActivity) {
+            return current.sinceUptimeMs
+        }
+        topActivitySince[taskInfo.taskId] = TopActivitySince(taskInfo.topActivity, now)
+        return now
     }
 
     private fun dump(pw: PrintWriter, prefix: String) {
