@@ -7150,8 +7150,29 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     }
 
     private void goToSleepFromLid() {
+        pauseMediaForLid();
         goToSleep(mInjector.getUptimeMillis(), PowerManager.GO_TO_SLEEP_REASON_LID_SWITCH,
                 PowerManager.GO_TO_SLEEP_FLAG_NO_DOZE);
+    }
+
+    // Media that keeps playing holds the audio wake lock, so a laptop closed while a video or
+    // music plays never suspends. Closing the lid pauses it first, like a media pause key, and
+    // only when something is playing, so no media app is started by the key.
+    private void pauseMediaForLid() {
+        if (!mActivityManagerInternal.isSystemReady()) {
+            return;
+        }
+        final AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+        if (audioManager == null || !audioManager.isMusicActive()) {
+            return;
+        }
+        final long now = mInjector.getUptimeMillis();
+        final MediaSessionLegacyHelper helper = MediaSessionLegacyHelper.getHelper(mContext);
+        helper.sendMediaButtonEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN,
+                KeyEvent.KEYCODE_MEDIA_PAUSE, 0), false);
+        helper.sendMediaButtonEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP,
+                KeyEvent.KEYCODE_MEDIA_PAUSE, 0), false);
+        Slog.i(TAG, "Lid closed while media played: paused it before sleeping");
     }
 
     // Whether a monitor is connected, kept here for the input path, which must not call into
