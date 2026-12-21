@@ -191,6 +191,16 @@ constructor(
         setWmLockscreenState(aodVisible = aodVisible, reason = "setAodVisible($aodVisible)")
     }
 
+    /**
+     * Tells WM the lockscreen is not showing, also when nothing seems to change here: a SystemUI
+     * that starts unlocked has [isLockscreenShowing] null or false while the system server set the
+     * lockscreen shown on every display when the SystemUI before it died (#469).
+     */
+    fun setLockscreenHiddenAtStart(reason: String) {
+        isLockscreenShowing = null
+        setWmLockscreenState(lockscreenShowing = false, aodVisible = false, reason = reason)
+    }
+
     /** Sets the visibility of the lockscreen. */
     fun setLockscreenShowing(
         lockscreenShowing: Boolean,

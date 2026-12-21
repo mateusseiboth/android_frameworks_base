@@ -1916,11 +1916,13 @@ public class KeyguardViewMediator implements CoreStartable,
                 // SystemUI started again during or right after a switch from the login screen (a
                 // bar layout restart): the login screen checked this user's credential just now.
                 Log.d(TAG, "Skipping keyguard at start: the login screen checked the credential");
+                notifyWmUnlockedAtStart("loginVerified");
             } else if (mLockPatternUtils.isSecure(userId)
                     && mLockPatternUtils.consumeSystemUiRestart(userId)) {
                 // The SystemUI before this one ended itself for a bar layout or font change while
                 // this user's session was unlocked; the lock settings service checked that.
                 Log.d(TAG, "Skipping keyguard at start: SystemUI restarted unlocked");
+                notifyWmUnlockedAtStart("restartedUnlocked");
             } else {
                 doKeyguardLocked(null);
             }
@@ -3223,6 +3225,20 @@ public class KeyguardViewMediator implements CoreStartable,
 
     private void playTrustedSound() {
         playSound(mTrustedSoundId);
+    }
+
+    /**
+     * Tells the window manager the lockscreen is not showing when this SystemUI starts unlocked
+     * without showing the keyguard. When the SystemUI before it died, the system server set the
+     * lockscreen shown on every display, and nothing here took that back: a secondary display
+     * stayed asleep under its keyguard sleep token (#469).
+     */
+    private void notifyWmUnlockedAtStart(String reason) {
+        if (SceneContainerFlag.isEnabled()) {
+            mWmLockscreenVisibilityManager.get().setLockscreenHiddenAtStart(reason);
+        } else {
+            updateActivityLockScreenState(false, false, reason);
+        }
     }
 
     private void updateActivityLockScreenState(boolean showing, boolean aodShowing, String reason) {

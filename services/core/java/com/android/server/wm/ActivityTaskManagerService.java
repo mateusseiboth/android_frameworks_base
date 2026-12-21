@@ -3403,10 +3403,7 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
         }
         try {
             Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "setLockScreenShown");
-            mRootWindowContainer.forAllDisplays(displayContent -> {
-                mKeyguardController.setKeyguardShown(displayContent.getDisplayId(),
-                        keyguardShowing, aodShowing);
-            });
+            mKeyguardController.setKeyguardShownOnAllDisplays(keyguardShowing, aodShowing);
             maybeHideLockedProfileActivityLocked();
         } finally {
             Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
