@@ -71,6 +71,18 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     // with a switch that has not moved since is kept.
     private static final String SETTING_LAST_SWITCH = "pc_tablet_mode_switch";
 
+    // System settings, per user: the mode Auto-rotate was last set for (1 tablet, 0 laptop, unset
+    // before the first time), and the Auto-rotate each mode had when it was left. The user's own
+    // choice in a mode is what that mode gets back the next time.
+    private static final String SETTING_AUTO_ROTATE_MODE = "pc_auto_rotate_mode";
+    private static final String SETTING_AUTO_ROTATE_TABLET = "pc_auto_rotate_tablet";
+    private static final String SETTING_AUTO_ROTATE_LAPTOP = "pc_auto_rotate_laptop";
+
+    // How long the tablet mode switch and the mode itself must stay put before they count. A
+    // detachable keyboard that drops off the bus for a moment (the Folio keyboard of a Huawei
+    // MateBook E) and a touchscreen that comes back late on resume flip both and flip them back.
+    private static final long SETTLE_MS = 1500;
+
     // Secure setting the key mapper writes (WRITE_SECURE_SETTINGS) while it hides the keyboard and
     // mouse from the game in front: the game's uid, or 0 for none. The devices stay enabled so the
     // mapper keeps receiving their events; apps are told there is no keyboard or mouse, and the
@@ -108,6 +120,10 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     private boolean mSystemReady;
     private volatile boolean mOn;
     private volatile int mKeyMapperUid;
+    // The switch state waiting for SETTLE_MS before it is followed.
+    private boolean mPendingSwitchState;
+    private final Runnable mFollowSettledSwitch = this::followSettledSwitch;
+    private final Runnable mSettleAutoRotate = this::settleAutoRotate;
 
     PcTabletModeController(@NonNull Context context, @NonNull Looper looper,
             @NonNull NativeInputManagerService nativeService,
@@ -145,6 +161,9 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
 
         followSwitchOf(-1);
         update();
+        // The PC may have been folded or unfolded while it was off: the mode it starts in does
+        // not change mOn, but it may not be the mode Auto-rotate was last set for.
+        scheduleAutoRotate();
     }
 
     /**
@@ -163,11 +182,26 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         }
     }
 
-    /** Called on the handler when the kernel reports the tablet mode switch. */
+    /**
+     * Called on the handler when the kernel reports the tablet mode switch. The state is followed
+     * once it has held for SETTLE_MS; a switch that flips back before then changes nothing.
+     */
     void onTabletModeSwitchChanged(boolean inTabletMode) {
         if (!mSystemReady) {
             return;
         }
+        mHandler.removeCallbacks(mFollowSettledSwitch);
+        mPendingSwitchState = inTabletMode;
+        final int state = inTabletMode ? 1 : 0;
+        if (Settings.Global.getInt(mContext.getContentResolver(), SETTING_LAST_SWITCH, 0)
+                == state) {
+            return;
+        }
+        mHandler.postDelayed(mFollowSettledSwitch, SETTLE_MS);
+    }
+
+    private void followSettledSwitch() {
+        final boolean inTabletMode = mPendingSwitchState;
         final ContentResolver resolver = mContext.getContentResolver();
         final int state = inTabletMode ? 1 : 0;
         if (Settings.Global.getInt(resolver, SETTING_LAST_SWITCH, 0) == state) {
@@ -316,7 +350,7 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         final boolean changed = on != mOn;
         mOn = on;
         if (changed) {
-            applyAutoRotate(on);
+            scheduleAutoRotate();
         }
         for (int deviceId : mInputManager.getInputDeviceIds()) {
             final InputDevice device = mInputManager.getInputDevice(deviceId);
@@ -329,26 +363,62 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
         updateKeyMapperHidden();
     }
 
+    /** Sets Auto-rotate for the mode once the mode has held for SETTLE_MS. */
+    private void scheduleAutoRotate() {
+        mHandler.removeCallbacks(mSettleAutoRotate);
+        mHandler.postDelayed(mSettleAutoRotate, SETTLE_MS);
+    }
+
     /**
-     * Tablet mode turns Auto-rotate on, so the screen follows the device when it is turned around,
-     * and laptop mode puts the screen back upright and locked, as a laptop's is. The default of
-     * Auto-rotate is off, which kept a convertible's screen still in tablet mode. A PC without an
+     * Each mode keeps its own Auto-rotate. Leaving a mode saves the Auto-rotate it had, so a
+     * choice the user made there comes back with it; entering a mode puts back what it had, on the
+     * first time on in tablet mode, so the screen follows the device when it is turned around,
+     * and off in laptop mode, with the screen upright, as a laptop's is. A mode that ends where it
+     * started (a keyboard that dropped off and came back) writes nothing. A PC without an
      * accelerometer keeps what the user chose.
      */
-    private void applyAutoRotate(boolean tabletMode) {
+    private void settleAutoRotate() {
+        final boolean tabletMode = mOn;
+        final int mode = tabletMode ? 1 : 0;
+        final ContentResolver resolver = mContext.getContentResolver();
+        final int user = ActivityManager.getCurrentUser();
+        final int lastMode = Settings.System.getIntForUser(resolver, SETTING_AUTO_ROTATE_MODE, -1,
+                user);
+        if (lastMode == mode) {
+            return;
+        }
         final SensorManager sensors = mContext.getSystemService(SensorManager.class);
         if (sensors == null || sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) == null) {
             Slog.i(TAG, "No accelerometer: Auto-rotate stays as the user left it");
             return;
         }
-        Slog.i(TAG, "Tablet mode " + tabletMode + ": Auto-rotate " + (tabletMode ? "on" : "off"));
-        final ContentResolver resolver = mContext.getContentResolver();
-        final int user = ActivityManager.getCurrentUser();
-        Settings.System.putIntForUser(resolver, Settings.System.ACCELEROMETER_ROTATION,
-                tabletMode ? 1 : 0, user);
-        if (!tabletMode) {
+        final int current = Settings.System.getIntForUser(resolver,
+                Settings.System.ACCELEROMETER_ROTATION, 0, user) != 0 ? 1 : 0;
+        Settings.System.putIntForUser(resolver, SETTING_AUTO_ROTATE_MODE, mode, user);
+        if (lastMode < 0 && !tabletMode) {
+            // The first time, in laptop mode: Auto-rotate is what the user left it at.
+            Settings.System.putIntForUser(resolver, autoRotateSetting(false), current, user);
+            return;
+        }
+        if (lastMode >= 0) {
+            Settings.System.putIntForUser(resolver, autoRotateSetting(lastMode == 1), current,
+                    user);
+        }
+        final int wanted = Settings.System.getIntForUser(resolver, autoRotateSetting(tabletMode),
+                mode, user) != 0 ? 1 : 0;
+        Slog.i(TAG, (tabletMode ? "Tablet" : "Laptop") + " mode: Auto-rotate "
+                + (wanted != 0 ? "on" : "off") + ", was " + (current != 0 ? "on" : "off"));
+        if (wanted != current) {
+            Settings.System.putIntForUser(resolver, Settings.System.ACCELEROMETER_ROTATION, wanted,
+                    user);
+        }
+        if (!tabletMode && wanted == 0) {
             Settings.System.putIntForUser(resolver, Settings.System.USER_ROTATION, 0, user);
         }
+    }
+
+    private static String autoRotateSetting(boolean tabletMode) {
+        return tabletMode ? SETTING_AUTO_ROTATE_TABLET : SETTING_AUTO_ROTATE_LAPTOP;
     }
 
     /**
