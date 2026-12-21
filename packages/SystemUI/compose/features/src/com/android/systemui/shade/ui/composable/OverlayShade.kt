@@ -173,7 +173,19 @@ fun ContentScope.OverlayShade(
                     // With no status bar above it, a tall single bar panel reached the screen's top
                     // edge: its corners went off the screen and a long list looked cut (#410). It
                     // keeps the same gap from the top as from the screen's side, and scrolls inside.
-                    .padding(top = if (isSingleBar && !isFullWidth) Dimensions.PanelPaddingHorizontal else 0.dp)
+                    .padding(
+                        top =
+                            when {
+                                isSingleBar && !isFullWidth -> Dimensions.PanelPaddingHorizontal
+                                // Below a PC's top status bar, the same small gap as above the
+                                // single bar (#475).
+                                isPc && !isFullWidth -> Dimensions.PanelBarGap
+                                else -> 0.dp
+                            }
+                    )
+                    // The panels opened touching the single bar's edge (#475): a small gap between
+                    // the bar and the panel, the stacked notifications going up with it.
+                    .padding(bottom = if (isSingleBar && !isFullWidth) Dimensions.PanelBarGap else 0.dp)
                     .padding(bottom = stackedBottomPadding),
             contentAlignment = panelAlignment,
         ) {
@@ -373,6 +385,9 @@ object OverlayShade {
 
         val PanelWidth: Dp
             @Composable @ReadOnlyComposable get() = dimensionResource(R.dimen.shade_panel_width)
+
+        /** Space between a PC's bar and a panel opened from it. */
+        val PanelBarGap: Dp = 6.dp
     }
 
     @Composable
