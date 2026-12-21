@@ -498,7 +498,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 mContentWidth = width;
                 // The classic layout and the dock make room for it in the taskbar.
                 if (PcBarSettings.isClassicBar(mContext) || PcBarSettings.isDock(mContext)) {
-                    PcBarSettings.writeStatusWidthPx(mContext, width);
+                    PcBarSettings.writeStatusWidthPx(mContext, mDisplayId, width);
                 }
                 apply(mCurrentState);
             }
@@ -514,17 +514,80 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             apply(mCurrentState);
             return kotlin.Unit.INSTANCE;
         };
-        PcSingleBar.addTaskbarHiddenListener(onTaskbarHidden);
-        mUnfollow.add(() -> PcSingleBar.removeTaskbarHiddenListener(onTaskbarHidden));
+        PcSingleBar.addTaskbarHiddenListener(mDisplayId, onTaskbarHidden);
+        mUnfollow.add(() -> PcSingleBar.removeTaskbarHiddenListener(mDisplayId, onTaskbarHidden));
+        followAutoHide();
         // This window covers the end of the taskbar: a pointer that leaves it upwards left the
         // bar, and the launcher's auto hide, which never sees that exit, is told (#313).
         mStatusBarWindowView.setHoverObserver(event -> {
             if (event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT && event.getY() < 0
-                    && PcBarSettings.isTaskbarAutoHide(mContext)) {
-                PcBarSettings.writeStatusExit(mContext);
+                    && PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)) {
+                PcBarSettings.writeStatusExit(mContext, mDisplayId);
             }
         });
         mUnfollow.add(() -> mStatusBarWindowView.setHoverObserver(null));
+        observeTaskbarAdded();
+    }
+
+    /**
+     * With the auto hide of this display's taskbar on (Settings.Secure pc_taskbar_autohide, each
+     * display its own), the taskbar says through Settings.System when it is shown over the apps
+     * (PcBarSettings.barRevealedKey): this half of the bar shows and hides with it. Another
+     * display's taskbar hides on its own, and its status half stays with it (#486).
+     */
+    private void followAutoHide() {
+        Runnable report = () -> PcSingleBar.reportAutoHidden(mDisplayId,
+                PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)
+                        && !PcBarSettings.isBarRevealed(mContext, mDisplayId));
+        report.run();
+        observeSystemSetting(PcBarSettings.barRevealedKey(mDisplayId), report);
+        // The display's own value, and the plain one it takes while it has none.
+        observeSecureSetting(PcBarSettings.TASKBAR_AUTO_HIDE, report);
+        String displayKey = PcBarSettings.displayOptionKey(
+                mContext, PcBarSettings.TASKBAR_AUTO_HIDE, mDisplayId);
+        if (!displayKey.equals(PcBarSettings.TASKBAR_AUTO_HIDE)) {
+            observeSecureSetting(displayKey, report);
+        }
+        mUnfollow.add(() -> PcSingleBar.reportAutoHidden(mDisplayId, false));
+    }
+
+    /**
+     * On another display the taskbar is a navigation bar panel too (Launcher3's
+     * TaskbarManagerImpl), in this window's layer, and of two windows in a layer the one added last
+     * is on top. A taskbar added after this window covered it: the window had a surface, its
+     * contents laid out, and nothing of it showed, until SystemUI restarted and added it again
+     * (#486). The taskbar says when it adds its window (PcBarSettings.taskbarAddedKey), and this
+     * window is added again, on top of it.
+     */
+    private void observeTaskbarAdded() {
+        if (mDisplayId == Display.DEFAULT_DISPLAY) {
+            return;
+        }
+        observeSystemSetting(PcBarSettings.taskbarAddedKey(mDisplayId), this::raiseAboveTaskbar);
+    }
+
+    private void raiseAboveTaskbar() {
+        if (!mIsAttached) {
+            return;
+        }
+        mIsAttached = false;
+        try {
+            mWindowManager.removeViewImmediate(mStatusBarWindowView);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "Status window of display " + mDisplayId + " was not attached", e);
+            return;
+        }
+        // A new token: the old one can still hold the leaving window for a moment, and a window
+        // added to it would go back to the old place.
+        mLp.token = new Binder();
+        try {
+            mWindowManager.addView(mStatusBarWindowView, mLp);
+        } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException e) {
+            Log.w(TAG, "Status window of display " + mDisplayId + " not added again", e);
+            return;
+        }
+        mIsAttached = true;
+        apply(mCurrentState);
     }
 
     /** Ends {@link #followBar} and the window's pending moves: it is leaving the window manager. */
@@ -539,6 +602,15 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
 
     /** Runs {@code action} on each change of the Settings.System {@code name}, until unfollowed. */
     private void observeSystemSetting(String name, Runnable action) {
+        observeSetting(android.provider.Settings.System.getUriFor(name), action);
+    }
+
+    /** Runs {@code action} on each change of the Settings.Secure {@code name}, until unfollowed. */
+    private void observeSecureSetting(String name, Runnable action) {
+        observeSetting(android.provider.Settings.Secure.getUriFor(name), action);
+    }
+
+    private void observeSetting(android.net.Uri uri, Runnable action) {
         android.database.ContentObserver observer =
                 new android.database.ContentObserver(mHandler) {
                     @Override
@@ -546,15 +618,15 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                         action.run();
                     }
                 };
-        mContext.getContentResolver().registerContentObserver(
-                android.provider.Settings.System.getUriFor(name), false, observer,
+        mContext.getContentResolver().registerContentObserver(uri, false, observer,
                 android.os.UserHandle.USER_ALL);
         mUnfollow.add(() -> mContext.getContentResolver().unregisterContentObserver(observer));
     }
 
     /**
-     * The classic layout sits before the taskbar's 3 buttons: the taskbar says how wide they are
-     * (PcBarSettings.NAV_WIDTH_PX) and this window moves to where they begin.
+     * The classic layout sits before the taskbar's 3 buttons: the taskbar of this display says how
+     * wide they are (PcBarSettings.navWidthKey, one per display: another display has another
+     * density, #486) and this window moves to where they begin.
      */
     private void observeNavWidth() {
         mBottomGapPx = dpToPx(PcBarSettings.bottomGapDp(mContext));
@@ -569,9 +641,9 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             observeAttach();
             return;
         }
-        mNavWidthPx = PcBarSettings.readNavWidthPx(mContext);
-        observeSystemSetting(PcBarSettings.NAV_WIDTH_PX, () -> {
-            int width = PcBarSettings.readNavWidthPx(mContext);
+        mNavWidthPx = PcBarSettings.readNavWidthPx(mContext, mDisplayId);
+        observeSystemSetting(PcBarSettings.navWidthKey(mDisplayId), () -> {
+            int width = PcBarSettings.readNavWidthPx(mContext, mDisplayId);
             if (width == mNavWidthPx) {
                 return;
             }

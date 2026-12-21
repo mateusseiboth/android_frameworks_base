@@ -201,8 +201,8 @@ public class DisplayLayout {
         // A PC's other displays carry the taskbar too (hasStatusBar is true for them): the single
         // bar and the top bar's auto hide reserve no top bar there either, and the maximize bounds
         // stop above the taskbar's own height, as on the built-in display (#283).
-        mPcTaskbarAutoHide = isPcTaskbarAutoHide(context);
-        mPcTaskbarHeightDp = getPcTaskbarHeightDp(context);
+        mPcTaskbarAutoHide = isPcTaskbarAutoHide(context, rawDisplay);
+        mPcTaskbarHeightDp = getPcTaskbarHeightDp(context, rawDisplay);
         init(info, context.getResources(), hasNavigationBar,
                 hasStatusBar && !isPcSingleBar(context) && !isPcTopBarAutoHide(context));
     }
@@ -216,8 +216,8 @@ public class DisplayLayout {
         final int displayId = rawDisplay.getDisplayId();
         DisplayInfo info = new DisplayInfo();
         rawDisplay.getDisplayInfo(info);
-        mPcTaskbarAutoHide = isPcTaskbarAutoHide(context);
-        mPcTaskbarHeightDp = getPcTaskbarHeightDp(context);
+        mPcTaskbarAutoHide = isPcTaskbarAutoHide(context, rawDisplay);
+        mPcTaskbarHeightDp = getPcTaskbarHeightDp(context, rawDisplay);
         init(info, context.getResources(), hasNavigationBar(info, context, displayId),
                 hasStatusBar(displayId) && !isPcSingleBar(context)
                         && !isPcTopBarAutoHide(context));
@@ -233,9 +233,49 @@ public class DisplayLayout {
     public static final String PC_TASKBAR_AUTO_HIDE = "pc_taskbar_autohide";
     private static final String PC_TOP_BAR_AUTO_HIDE = "pc_top_bar_autohide";
 
-    /** Settings.Secure pc_taskbar_autohide of the current user. */
-    public static boolean isPcTaskbarAutoHide(Context context) {
-        return readPcSetting(context, PC_TASKBAR_AUTO_HIDE);
+    /** Settings.Secure pc_taskbar_autohide of the current user for {@code display}. */
+    public static boolean isPcTaskbarAutoHide(Context context, @Nullable Display display) {
+        return readPcDisplaySetting(context, PC_TASKBAR_AUTO_HIDE, display, 0) != 0;
+    }
+
+    private static final String PC_TASKBAR_SIZE = "pc_taskbar_size";
+
+    /**
+     * The Settings.Secure name of the taskbar's option {@code name} for {@code display} (#486):
+     * the auto hide and the size are each display's own. The built-in display keeps the plain name;
+     * any other display adds its uniqueId, which stays the same across boots and plugs, unlike its
+     * displayId. SystemUI's PcBarSettings, Launcher3's PcDisplaySettings and Settings'
+     * PcTaskbarDisplays build the same names.
+     */
+    private static String pcDisplayKey(String name, @Nullable Display display) {
+        if (display == null || display.getDisplayId() == Display.DEFAULT_DISPLAY
+                || display.getUniqueId() == null) {
+            return name;
+        }
+        return name + "_" + display.getUniqueId().toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9_]", "_");
+    }
+
+    /** The option {@code name} of {@code display}: its own value, else the plain one. */
+    private static int readPcDisplaySetting(Context context, String name,
+            @Nullable Display display, int def) {
+        final ContentResolver resolver = context.getContentResolver();
+        final String own = Settings.Secure.getStringForUser(resolver,
+                pcDisplayKey(name, display), UserHandle.USER_CURRENT);
+        if (own != null) {
+            try {
+                return Integer.parseInt(own);
+            } catch (NumberFormatException e) {
+                // Not a number: the plain value counts.
+            }
+        }
+        return Settings.Secure.getIntForUser(resolver, name, def, UserHandle.USER_CURRENT);
+    }
+
+    /** Whether the Settings.Secure {@code key} is the taskbar's auto hide of some display. */
+    public static boolean isPcTaskbarAutoHideKey(@Nullable String key) {
+        return key != null && (key.equals(PC_TASKBAR_AUTO_HIDE)
+                || key.startsWith(PC_TASKBAR_AUTO_HIDE + "_"));
     }
 
     /**
@@ -273,9 +313,10 @@ public class DisplayLayout {
         return scales;
     }
 
-    private static float getPcTaskbarHeightDp(Context context) {
-        float scale = PC_TASKBAR_SCALES.get(Settings.Secure.getIntForUser(
-                context.getContentResolver(), "pc_taskbar_size", 0, UserHandle.USER_CURRENT), 1f);
+    private static float getPcTaskbarHeightDp(Context context, @Nullable Display display) {
+        // Each display has its own size (#486).
+        float scale = PC_TASKBAR_SCALES.get(
+                readPcDisplaySetting(context, PC_TASKBAR_SIZE, display, 0), 1f);
         boolean single = readPcSetting(context, "pc_single_bar");
         if (single && readPcSetting(context, "pc_classic_bar")) {
             return 50 * scale;

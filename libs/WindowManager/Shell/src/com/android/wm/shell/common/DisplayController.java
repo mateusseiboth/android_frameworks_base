@@ -29,6 +29,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.DisplayTopology;
+import android.net.Uri;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.provider.Settings;
@@ -121,14 +122,19 @@ public class DisplayController {
     /**
      * A PC's taskbar auto hide (Settings.Secure pc_taskbar_autohide) changes while SystemUI runs:
      * the taskbar's hide button turns it on and off, and restarting SystemUI for it showed the lock
-     * screen (#298). The layouts take the new value, so the desktop's maximize bounds follow.
+     * screen (#298). The layouts take the new value, so the desktop's maximize bounds follow. Each
+     * display has its own (#486): any display's name counts, and each layout reads its display's.
      */
     private void followPcTaskbarAutoHide() {
         mContext.getContentResolver().registerContentObserver(
-                Settings.Secure.getUriFor(DisplayLayout.PC_TASKBAR_AUTO_HIDE), false,
+                Settings.Secure.CONTENT_URI, true /* notifyForDescendants */,
                 new ContentObserver(null /* handler */) {
                     @Override
-                    public void onChange(boolean selfChange) {
+                    public void onChange(boolean selfChange, @Nullable Uri uri) {
+                        final String key = uri == null ? null : uri.getLastPathSegment();
+                        if (!DisplayLayout.isPcTaskbarAutoHideKey(key)) {
+                            return;
+                        }
                         mMainExecutor.execute(DisplayController.this::onPcTaskbarAutoHideChanged);
                     }
                 }, UserHandle.USER_ALL);
@@ -136,10 +142,14 @@ public class DisplayController {
 
     @ShellMainThread
     private void onPcTaskbarAutoHideChanged() {
-        final boolean autoHide = DisplayLayout.isPcTaskbarAutoHide(mContext);
         synchronized (mDisplays) {
             for (int i = 0; i < mDisplays.size(); i++) {
-                mDisplays.valueAt(i).setPcTaskbarAutoHide(autoHide);
+                final Display display = getDisplay(mDisplays.keyAt(i));
+                if (display == null) {
+                    continue;
+                }
+                mDisplays.valueAt(i).setPcTaskbarAutoHide(
+                        DisplayLayout.isPcTaskbarAutoHide(mContext, display));
             }
         }
     }
