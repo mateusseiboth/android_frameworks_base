@@ -241,7 +241,12 @@ constructor(
                     // ensure there's no flicker when doing the double-tap power gesture, we need
                     // to wait until we're fully asleep (rather than GOING_TO_SLEEP) since the
                     // display remains on briefly before starting the screenshot fade.
-                    (it.internalWakefulnessState == WakefulnessState.ASLEEP) to
+                    // A lock while the screen stays on (lockNow, Meta+L or Lock on a PC) never goes
+                    // to sleep: the app stayed visible under the fading lockscreen until the
+                    // transition ended, seconds on a slow PC (#478). Awake, the lockscreen covers
+                    // the screen at once, as with AOD.
+                    (it.internalWakefulnessState == WakefulnessState.ASLEEP ||
+                        it.internalWakefulnessState == WakefulnessState.AWAKE) to
                         "Gone -> Lockscreen, no AOD, wakefulness=${it.internalWakefulnessState}"
                 } else {
                     it.isAwake() to "Gone -> Lockscreen, awake: ${it.isAwake()}"
