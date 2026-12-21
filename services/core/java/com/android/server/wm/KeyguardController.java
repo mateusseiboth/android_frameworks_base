@@ -55,6 +55,7 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.Trace;
+import android.util.IntArray;
 import android.util.Slog;
 import android.util.SparseArray;
 import android.util.proto.ProtoOutputStream;
@@ -176,6 +177,30 @@ class KeyguardController {
     }
 
     /**
+     * Updates the Keyguard showing state of every display, the default display first because the
+     * state of a secondary display follows it.
+     * <p>
+     * The display ids are listed before any display is updated: waking a display or putting it to
+     * sleep can move another display to the top of the hierarchy, and a walk over the live list
+     * then skips a display and leaves its keyguard state and sleep token behind (#469).
+     */
+    void setKeyguardShownOnAllDisplays(boolean keyguardShowing, boolean aodShowing) {
+        final IntArray displayIds = new IntArray(mRootWindowContainer.getChildCount());
+        if (mRootWindowContainer.getDisplayContent(DEFAULT_DISPLAY) != null) {
+            displayIds.add(DEFAULT_DISPLAY);
+        }
+        mRootWindowContainer.forAllDisplays(dc -> {
+            if (dc.mDisplayId != DEFAULT_DISPLAY) {
+                displayIds.add(dc.mDisplayId);
+            }
+        });
+        for (int i = 0; i < displayIds.size(); i++) {
+            setKeyguardShown(displayIds.get(i), keyguardShowing, aodShowing);
+        }
+        reconcileKeyguardState();
+    }
+
+    /**
      * Update the Keyguard showing state.
      */
     void setKeyguardShown(int displayId, boolean keyguardShowing, boolean aodShowing) {
@@ -202,6 +227,10 @@ class KeyguardController {
             updateDeferTransitionForAod(false /* waiting */);
         }
         if (!keyguardChanged && !aodChanged) {
+            // Nothing changed on this display, but a sleep token or a secondary display's state
+            // may be out of step with the default display after an update that missed a display
+            // (#469). Bring every display in line before returning.
+            reconcileKeyguardState();
             return;
         }
 
@@ -576,20 +605,101 @@ class KeyguardController {
                 || !mWindowManager.isKeyguardSecure(mService.getCurrentUserId());
     }
 
-    private void updateKeyguardSleepToken() {
-        for (int displayNdx = mRootWindowContainer.getChildCount() - 1;
-             displayNdx >= 0; displayNdx--) {
-            final DisplayContent display = mRootWindowContainer.getChildAt(displayNdx);
-            updateKeyguardSleepToken(display);
+    /**
+     * Brings the keyguard state of the secondary displays and the keyguard sleep token of every
+     * display in line with the current state, and updates the activity visibility when that
+     * changed anything.
+     */
+    private void reconcileKeyguardState() {
+        final boolean secondaryCleared = clearSecondaryKeyguardWhenDefaultUnlocked();
+        final boolean tokensChanged = updateKeyguardSleepToken();
+        if (secondaryCleared || tokensChanged) {
+            mRootWindowContainer.ensureActivitiesVisible();
         }
     }
 
-    private void updateKeyguardSleepToken(DisplayContent display) {
-        if (isKeyguardUnoccludedOrAodShowing(display.mDisplayId)) {
-            display.addSleepToken(KEYGUARD_SLEEP_TOKEN_TAG);
-        } else if (display.hasSleepToken(KEYGUARD_SLEEP_TOKEN_TAG)) {
-            display.removeSleepToken(KEYGUARD_SLEEP_TOKEN_TAG);
+    /**
+     * A secondary display has no keyguard of its own: it is locked together with the default
+     * display. When the default display shows neither the keyguard nor AOD, clears the showing
+     * state that a secondary display still holds, such as one copied from the default display
+     * while it was locked, or one that an update skipped (#469). Left alone, that state keeps the
+     * keyguard sleep token and pauses every activity started on the display.
+     *
+     * @return {@code true} if the state of a secondary display was cleared.
+     */
+    private boolean clearSecondaryKeyguardWhenDefaultUnlocked() {
+        final DisplayContent defaultDisplay = mRootWindowContainer.getDefaultDisplay();
+        if (defaultDisplay == null || defaultDisplay.isKeyguardAlwaysUnlocked()) {
+            return false;
         }
+        final KeyguardDisplayState defaultState = getDisplayState(DEFAULT_DISPLAY);
+        if (defaultState.mKeyguardShowing || defaultState.mAodShowing) {
+            return false;
+        }
+        boolean cleared = false;
+        for (int i = mDisplayStates.size() - 1; i >= 0; i--) {
+            final KeyguardDisplayState state = mDisplayStates.valueAt(i);
+            if (state.mDisplayId == DEFAULT_DISPLAY) {
+                continue;
+            }
+            if (!state.mKeyguardShowing && !state.mAodShowing && !state.mKeyguardGoingAway) {
+                continue;
+            }
+            Slog.w(TAG, "Display " + state.mDisplayId
+                    + " kept the keyguard after the default display unlocked, clearing it");
+            state.mKeyguardShowing = false;
+            state.mAodShowing = false;
+            state.mKeyguardGoingAway = false;
+            state.mDismissalRequested = false;
+            state.writeEventLog("followDefaultDisplay");
+            cleared = true;
+        }
+        return cleared;
+    }
+
+    /**
+     * Updates the keyguard sleep token of every display.
+     *
+     * @return {@code true} if a token was added or removed.
+     */
+    private boolean updateKeyguardSleepToken() {
+        // Listed first: adding or removing a token wakes the display or puts it to sleep, which
+        // can move another display to the top of the hierarchy. An index walk over the live list
+        // would then skip a display and leave a stale token on it (#469).
+        final ArrayList<DisplayContent> displays =
+                new ArrayList<>(mRootWindowContainer.getChildCount());
+        mRootWindowContainer.forAllDisplays(displays::add);
+        boolean changed = false;
+        for (int i = 0; i < displays.size(); i++) {
+            final DisplayContent display = displays.get(i);
+            // Skip a display that was removed while an earlier one was updated.
+            if (mRootWindowContainer.getDisplayContent(display.mDisplayId) != display) {
+                continue;
+            }
+            changed |= updateKeyguardSleepToken(display);
+        }
+        return changed;
+    }
+
+    /**
+     * Updates the keyguard sleep token of the given display.
+     *
+     * @return {@code true} if the token was added or removed.
+     */
+    private boolean updateKeyguardSleepToken(DisplayContent display) {
+        final boolean hasToken = display.hasSleepToken(KEYGUARD_SLEEP_TOKEN_TAG);
+        if (isKeyguardUnoccludedOrAodShowing(display.mDisplayId)) {
+            if (hasToken) {
+                return false;
+            }
+            display.addSleepToken(KEYGUARD_SLEEP_TOKEN_TAG);
+            return true;
+        }
+        if (!hasToken) {
+            return false;
+        }
+        display.removeSleepToken(KEYGUARD_SLEEP_TOKEN_TAG);
+        return true;
     }
 
     private KeyguardDisplayState getDisplayState(int displayId) {
