@@ -88,7 +88,11 @@ constructor(
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 val device = event.getDevice()
-                if (device != null && device.isFullKeyboard() && device.isExternal()) {
+                // A laptop's own keyboard is a full keyboard that is not external. Counting only
+                // external ones left a key on the lock screen without user activity, and the key
+                // that opens the bouncer (10 s timeout) turned the screen off at once when the
+                // lock screen (60 s on PCs) had been up for more than 10 s (#500).
+                if (device != null && device.isFullKeyboard() && !device.isVirtual()) {
                     powerInteractor.onUserTouch()
                 }
             }
