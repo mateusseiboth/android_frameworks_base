@@ -18,12 +18,17 @@ package com.android.systemui.scene.ui.view
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.PowerManager
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.util.Pair
 import android.view.DisplayCutout
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.core.view.updateMargins
 import com.android.systemui.compose.ComposeInitializer
@@ -37,6 +42,7 @@ open class WindowRootView(context: Context, attrs: AttributeSet?) : FrameLayout(
     private var rightInset = 0
 
     private var previousInsets: WindowInsets? = null
+    private var lastPointerActivity = -POINTER_ACTIVITY_INTERVAL_MS
     private lateinit var windowRootViewKeyEventHandler: WindowRootViewKeyEventHandler
 
     fun setWindowRootViewKeyEventHandler(wrvkeh: WindowRootViewKeyEventHandler) {
@@ -152,8 +158,41 @@ open class WindowRootView(context: Context, attrs: AttributeSet?) : FrameLayout(
         return windowRootViewKeyEventHandler.dispatchKeyEvent(event)
     }
 
+    /**
+     * A mouse or touchpad that moves or scrolls over the lock screen keeps the screen on, as a touch
+     * does. While the lock screen shows, this window keeps input from extending the screen timeout
+     * (INPUT_FEATURE_DISABLE_USER_ACTIVITY) and the touch handling extends it for each touch instead;
+     * a pointer that only hovers or scrolls never touches, so on a PC the lock screen went dark after
+     * its 10 seconds under a pointer that was moving, and came back at the next movement (#500). The
+     * window's root gets every hover and scroll; at most one extension a second.
+     */
+    @SuppressLint("MissingPermission") // SystemUI holds DEVICE_POWER
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (
+            event.isFromSource(InputDevice.SOURCE_CLASS_POINTER) &&
+                isUserActivityDisabled() &&
+                event.eventTime - lastPointerActivity >= POINTER_ACTIVITY_INTERVAL_MS
+        ) {
+            lastPointerActivity = event.eventTime
+            context
+                .getSystemService(PowerManager::class.java)
+                ?.userActivity(SystemClock.uptimeMillis(), PowerManager.USER_ACTIVITY_EVENT_OTHER, 0)
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    private fun isUserActivityDisabled(): Boolean {
+        val windowParams = layoutParams as? WindowManager.LayoutParams ?: return false
+        return (windowParams.inputFeatures and
+            WindowManager.LayoutParams.INPUT_FEATURE_DISABLE_USER_ACTIVITY) != 0
+    }
+
     override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
         return windowRootViewKeyEventHandler.dispatchKeyEventPreIme(event) ?: false
+    }
+
+    private companion object {
+        const val POINTER_ACTIVITY_INTERVAL_MS = 1000L
     }
 
     /** Controller responsible for calculating insets for the shade window. */
