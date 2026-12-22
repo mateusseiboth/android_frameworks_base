@@ -34,6 +34,7 @@ import android.view.IWindowManager
 import android.view.InputDevice
 import android.view.WindowManager.TRANSIT_CHANGE
 import android.window.DesktopExperienceFlags
+import android.window.WindowContainerToken
 import android.window.WindowContainerTransaction
 import com.android.internal.annotations.VisibleForTesting
 import com.android.internal.protolog.ProtoLog
@@ -99,6 +100,13 @@ class DesktopDisplayModeController(
 
     // True if the last notified device state is eligible for desktop-first.
     private var isDesktopFirstDeviceState = false
+
+    // PC (#469): the task display areas this controller already allowed task moves on. On a
+    // desktop-first display nothing else changes that bit (RootTaskDesksOrganizer leaves it), so
+    // asking again is an empty transition; an input device "changes" whenever the pointer moves to
+    // another display, and those transitions, dozens per drag, came while a window was dragged
+    // across displays and made it flicker. A new display has a new token.
+    private val taskMoveAllowedAreas = mutableSetOf<WindowContainerToken>()
 
     private val deviceStateCallback =
         object : DeviceStateManager.DeviceStateCallback {
@@ -191,10 +199,12 @@ class DesktopDisplayModeController(
         if (currentDisplayWindowingMode == targetDisplayWindowingMode) {
             // If the windowing mode is already as needed, just make sure that the task move allowed
             // bit is set correctly.
+            if (taskMoveAllowed && tdaInfo.token in taskMoveAllowedAreas) return
             // LINT.IfChange(setIsTaskMoveAllowed)
             val wct = WindowContainerTransaction()
             wct.setIsTaskMoveAllowed(tdaInfo.token, taskMoveAllowed)
             transitions.startTransition(TRANSIT_CHANGE, wct, /* handler= */ null)
+            rememberTaskMoveAllowed(tdaInfo.token, taskMoveAllowed)
             // LINT.ThenChange(/libs/WindowManager/Shell/src/com/android/wm/shell/desktopmode/multidesks/RootTaskDesksOrganizer.kt:updateTaskMoveAllowed)
 
             // Already in the target mode.
@@ -233,6 +243,11 @@ class DesktopDisplayModeController(
             wct.setWindowingMode(token, WINDOWING_MODE_FULLSCREEN)
         }
         transitions.startTransition(TRANSIT_CHANGE, wct, /* handler= */ null)
+        rememberTaskMoveAllowed(tdaInfo.token, taskMoveAllowed)
+    }
+
+    private fun rememberTaskMoveAllowed(token: WindowContainerToken, allowed: Boolean) {
+        if (allowed) taskMoveAllowedAreas.add(token) else taskMoveAllowedAreas.remove(token)
     }
 
     // Do not directly use this method to check the state of desktop-first mode. Use
