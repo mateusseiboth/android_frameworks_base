@@ -413,7 +413,9 @@ public class DisplayLayout {
                 mInsetsState);
         mTaskbarFrameHeight = mPcTaskbarAutoHide ? 0
                 : mPcTaskbarHeightDp > 0
-                        ? Math.round(mPcTaskbarHeightDp * res.getDisplayMetrics().density)
+                        // The display's own density (#486): the shell's resources have the
+                        // built-in display's, and a monitor's taskbar is laid out at its own.
+                        ? Math.round(mPcTaskbarHeightDp * density())
                         : SystemBarUtils.getTaskbarHeight(res);
         mCaptionBarHeight = res.getDimensionPixelSize(
                 SystemBarUtils.getDesktopViewAppHeaderHeightId());
