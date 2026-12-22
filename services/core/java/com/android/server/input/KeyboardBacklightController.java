@@ -197,6 +197,11 @@ final class KeyboardBacklightController implements
     }
 
     private void notifyListenerRecordsAfterKeyPress(int deviceId, int newBrightnessLevel) {
+        notifyListenerRecords(deviceId, newBrightnessLevel, /* isTriggeredByKeyPress= */ true);
+    }
+
+    private void notifyListenerRecords(int deviceId, int newBrightnessLevel,
+            boolean isTriggeredByKeyPress) {
         IKeyboardBacklightState callbackState = new IKeyboardBacklightState();
         synchronized (mKeyboardBacklights) {
             KeyboardBacklightState state = mKeyboardBacklights.get(deviceId);
@@ -209,7 +214,7 @@ final class KeyboardBacklightController implements
         synchronized (mKeyboardBacklightListenerRecords) {
             for (int i = 0; i < mKeyboardBacklightListenerRecords.size(); i++) {
                 mKeyboardBacklightListenerRecords.valueAt(i).notifyKeyboardBacklightChanged(
-                        deviceId, callbackState, /* isTriggeredByKeyPress= */ true);
+                        deviceId, callbackState, isTriggeredByKeyPress);
             }
         }
     }
@@ -220,11 +225,14 @@ final class KeyboardBacklightController implements
         if (inputDevice == null || state == null) {
             return;
         }
+        state.followHardwareChange();
         // Follow preset levels of brightness defined in BRIGHTNESS_LEVELS
         final int currBrightnessLevel;
-        if (state.isFollowingAmbient()) {
-            int index = Arrays.binarySearch(state.mBrightnessValueForLevel, mAmbientBacklightValue);
-            // Set current level to the lower bound of the ambient value in the brightness array.
+        final int followedValue = state.getFollowedValue();
+        if (followedValue >= 0) {
+            int index = Arrays.binarySearch(state.mBrightnessValueForLevel, followedValue);
+            // Set current level to the lower bound of the followed value (the ambient light's, or
+            // the one the hardware set) in the brightness array.
             if (index < 0) {
                 int lowerBound = Math.max(0, -(index + 1) - 1);
                 currBrightnessLevel =
@@ -262,6 +270,7 @@ final class KeyboardBacklightController implements
         if (state == null) {
             return;
         }
+        state.followHardwareChange();
 
         int currentBrightness = state.mBrightnessLevel;
         int newBrightnessLevel;
@@ -545,12 +554,56 @@ final class KeyboardBacklightController implements
         private ValueAnimator mAnimator;
         private final int[] mBrightnessValueForLevel;
         private boolean mUseAmbientController = true;
+        // The LED's brightness_hw_changed (0-255) when last read: the brightness the keyboard's
+        // firmware last set by itself, as with Fn+Space on a Lenovo IdeaPad, whose EC changes the
+        // level (#512). -1 before the first such change and on an LED that does not report it.
+        private int mLastHwChangedValue;
+        // The brightness (0-255) the hardware set, kept until a backlight key picks a level; -1
+        // for none. Kept as read, since the firmware's steps need not match this controller's
+        // levels.
+        private int mHardwareValue = -1;
 
         KeyboardBacklightState(int deviceId, Light light) {
             mDeviceId = deviceId;
             mLight = light;
             mBrightnessValueForLevel = setupBrightnessLevels();
-            mBrightnessLevel = levelFor(mDefaultBrightness);
+            mLastHwChangedValue = mNative.getLightHwChangedBrightness(mDeviceId, mLight.getId());
+            // Nothing wrote the LED yet: a backlight the firmware left on keeps its brightness,
+            // an unlit one starts at the default level.
+            int firmwareValue = Color.alpha(mNative.getLightColor(mDeviceId, mLight.getId()));
+            if (firmwareValue > 0) {
+                mHardwareValue = firmwareValue;
+                mBrightnessLevel = levelFor(firmwareValue);
+            } else {
+                mBrightnessLevel = levelFor(mDefaultBrightness);
+            }
+        }
+
+        /**
+         * Takes a brightness the hardware set by itself since the last read as the user's choice,
+         * 0 (off) included. Writing over it at the next key press would undo the user's own key.
+         * Runs before every write.
+         */
+        private void followHardwareChange() {
+            int value = mNative.getLightHwChangedBrightness(mDeviceId, mLight.getId());
+            if (value < 0 || value == mLastHwChangedValue) {
+                return;
+            }
+            if (DEBUG) {
+                Slog.d(TAG, "Hardware changed the brightness to " + value + " for deviceId="
+                        + mDeviceId);
+            }
+            mLastHwChangedValue = value;
+            mUseAmbientController = false;
+            mPreviousBrightnessLevel = mBrightnessLevel;
+            mBrightnessLevel = levelFor(value);
+            mHardwareValue = value;
+            notifyListenerRecords(mDeviceId, mBrightnessLevel, /* isTriggeredByKeyPress= */ false);
+        }
+
+        /** The brightness (0-255) followed instead of the level's, or -1 to use the level's. */
+        private int getFollowedValue() {
+            return isFollowingAmbient() ? mAmbientBacklightValue : mHardwareValue;
         }
 
         /** The lowest level whose brightness reaches brightness (0-255); level 0 for 0 or less. */
@@ -597,13 +650,16 @@ final class KeyboardBacklightController implements
         }
 
         private void onBacklightStateChanged() {
-            int toValue = isFollowingAmbient() ? mAmbientBacklightValue
+            followHardwareChange();
+            int followedValue = getFollowedValue();
+            int toValue = followedValue >= 0 ? followedValue
                     : mBrightnessValueForLevel[mBrightnessLevel];
             setBacklightValue(mIsBacklightOn ? toValue : 0);
         }
         private void setBrightnessLevel(int brightnessLevel) {
             // Once we manually set level, disregard ambient light controller
             mUseAmbientController = false;
+            mHardwareValue = -1;
             if (mIsBacklightOn) {
                 setBacklightValue(mBrightnessValueForLevel[brightnessLevel]);
             }
@@ -612,6 +668,7 @@ final class KeyboardBacklightController implements
         }
 
         private void onAmbientBacklightValueChanged() {
+            followHardwareChange();
             if (mIsBacklightOn && mUseAmbientController) {
                 setBacklightValue(mAmbientBacklightValue);
             }
@@ -649,6 +706,7 @@ final class KeyboardBacklightController implements
         public String toString() {
             return "KeyboardBacklightState{Light=" + mLight.getId()
                     + ", BrightnessLevel=" + mBrightnessLevel
+                    + ", HardwareValue=" + mHardwareValue
                     + "}";
         }
     }
