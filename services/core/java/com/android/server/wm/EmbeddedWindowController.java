@@ -24,11 +24,14 @@ import static com.android.server.wm.WindowManagerDebugConfig.TAG_WM;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.os.IBinder;
+import android.os.InputConfig;
 import android.os.RemoteException;
 import android.util.ArrayMap;
 import android.util.Slog;
 import android.view.InputApplicationHandle;
 import android.view.InputChannel;
+import android.view.InputWindowHandle;
+import android.view.SurfaceControl;
 import android.view.WindowInsets;
 import android.view.WindowInsets.Type.InsetsType;
 import android.window.InputTransferToken;
@@ -111,10 +114,65 @@ class EmbeddedWindowController {
         }
     }
 
+    // PC (#505): numbers the surfaces input info was set on, so the last one set wins.
+    private long mInputSurfaceSeq;
+
+    /**
+     * PC (#505): remembers the surface the input info of the embedded window of {@code inputToken}
+     * was set on, a copy of {@code surface}.
+     */
+    void setInputSurface(IBinder inputToken, SurfaceControl surface) {
+        final EmbeddedWindow ew = mWindows.get(inputToken);
+        if (ew == null || surface == null || !surface.isValid()) {
+            return;
+        }
+        if (ew.mInputSurface != null) {
+            ew.mInputSurface.release();
+        }
+        ew.mInputSurface = new SurfaceControl(surface, "EmbeddedWindowController.setInputSurface");
+        ew.mInputSurfaceSeq = ++mInputSurfaceSeq;
+    }
+
+    /**
+     * PC (#505): removing an embedded window drops its input channel but left its input info on
+     * the surface: a touchable window without a connection, which InputDispatcher picked and then
+     * dropped the event (the decoration of a full screen desktop window ate the pointer over the
+     * app, and a cursor the app hid stayed hidden). The info goes too, unless another embedded
+     * window set its own on that surface later.
+     */
+    private void clearInputSurface(EmbeddedWindow ew) {
+        final SurfaceControl surface = ew.mInputSurface;
+        if (surface == null) {
+            return;
+        }
+        ew.mInputSurface = null;
+        boolean isTakenOver = false;
+        for (int i = mWindows.size() - 1; i >= 0; i--) {
+            final EmbeddedWindow other = mWindows.valueAt(i);
+            if (other != ew && other.mInputSurface != null
+                    && other.mInputSurfaceSeq > ew.mInputSurfaceSeq
+                    && other.mInputSurface.isSameSurface(surface)) {
+                isTakenOver = true;
+                break;
+            }
+        }
+        if (!isTakenOver && surface.isValid()) {
+            final InputWindowHandle handle = new InputWindowHandle(null, ew.mDisplayId);
+            handle.name = ew.toString();
+            handle.inputConfig = InputConfig.NO_INPUT_CHANNEL | InputConfig.NOT_TOUCHABLE
+                    | InputConfig.NOT_FOCUSABLE;
+            final SurfaceControl.Transaction t = ew.mWmService.mTransactionFactory.get();
+            t.setInputWindowInfo(surface, handle).apply();
+            t.close();
+        }
+        surface.release();
+    }
+
     void remove(IBinder client) {
         for (int i = mWindows.size() - 1; i >= 0; i--) {
             EmbeddedWindow ew = mWindows.valueAt(i);
             if (ew.mClient == client) {
+                clearInputSurface(ew);
                 mWindows.removeAt(i).onRemoved();
                 mWindowsByInputTransferToken.remove(ew.getInputTransferToken());
                 mWindowsByWindowToken.remove(ew.getWindowToken());
@@ -127,6 +185,7 @@ class EmbeddedWindowController {
         for (int i = mWindows.size() - 1; i >= 0; i--) {
             EmbeddedWindow ew = mWindows.valueAt(i);
             if (ew.mHostWindowState == host) {
+                clearInputSurface(ew);
                 mWindows.removeAt(i).onRemoved();
                 mWindowsByInputTransferToken.remove(ew.getInputTransferToken());
                 mWindowsByWindowToken.remove(ew.getWindowToken());
@@ -263,6 +322,9 @@ class EmbeddedWindowController {
         final int mDisplayId;
         public Session mSession;
         IBinder mInputChannelToken;
+        // PC (#505): the surface its input info was last set on, and when (setInputSurface).
+        SurfaceControl mInputSurface;
+        long mInputSurfaceSeq;
         final int mWindowType;
 
         /**

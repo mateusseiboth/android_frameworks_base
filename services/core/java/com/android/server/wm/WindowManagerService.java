@@ -10289,6 +10289,9 @@ public class WindowManagerService extends IWindowManager.Stub
         t.setInputWindowInfo(surface, h);
         t.apply();
         t.close();
+        synchronized (mGlobalLock) {
+            mEmbeddedWindowController.setInputSurface(channelToken, surface);
+        }
         surface.release();
     }
 
