@@ -272,12 +272,14 @@ object PcBarSettings {
         )
 
     /**
-     * Settings.System, written by the single bar's status window when the pointer leaves it
-     * upwards: the time of that exit (SystemClock.uptimeMillis), so each exit is a change. The
-     * launcher's auto hidden taskbar hides as when the pointer leaves the taskbar itself: the
-     * pointer moved onto this window from the taskbar, and only SystemUI sees it leave (#313).
+     * Settings.System, written by the single bar's status window: [STATUS_EXIT_POINTER_ON] while
+     * the pointer is over it, else the time the pointer left it (SystemClock.uptimeMillis), so each
+     * exit is a change. The launcher's auto hidden taskbar stays shown in the first case and hides
+     * as when the pointer leaves the taskbar itself in the second: only SystemUI sees the pointer
+     * over this window (#313). Launcher3's PcBar has the same name and value: change them together.
      */
     const val STATUS_EXIT = "pc_bar_status_exit"
+    private const val STATUS_EXIT_POINTER_ON = 0L
 
     /** Each display's taskbar hides on its own: the exit goes to that display's (#486). */
     @JvmStatic
@@ -286,6 +288,17 @@ object PcBarSettings {
             context.contentResolver,
             keyOfDisplay(STATUS_EXIT, displayId),
             android.os.SystemClock.uptimeMillis(),
+            UserHandle.USER_CURRENT,
+        )
+    }
+
+    /** The pointer came onto the status window of [displayId]: its taskbar stays shown. */
+    @JvmStatic
+    fun writeStatusEnter(context: Context, displayId: Int) {
+        Settings.System.putLongForUser(
+            context.contentResolver,
+            keyOfDisplay(STATUS_EXIT, displayId),
+            STATUS_EXIT_POINTER_ON,
             UserHandle.USER_CURRENT,
         )
     }

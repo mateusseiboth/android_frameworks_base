@@ -134,6 +134,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private final android.os.Handler mHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mHideTop = () -> setTopRevealed(false);
+    private final Runnable mReportStatusExit = this::reportStatusExit;
     // Undoes what the window follows on a PC (the taskbar, the bar's settings) while attached.
     private final List<Runnable> mUnfollow = new ArrayList<>();
 
@@ -522,14 +523,10 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         PcSingleBar.addTaskbarHiddenListener(mDisplayId, onTaskbarHidden);
         mUnfollow.add(() -> PcSingleBar.removeTaskbarHiddenListener(mDisplayId, onTaskbarHidden));
         followAutoHide();
-        // This window covers the end of the taskbar: a pointer that leaves it upwards left the
-        // bar, and the launcher's auto hide, which never sees that exit, is told (#313).
-        mStatusBarWindowView.setHoverObserver(event -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT && event.getY() < 0
-                    && PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)) {
-                PcBarSettings.writeStatusExit(mContext, mDisplayId);
-            }
-        });
+        // This window covers the end of the taskbar: the launcher's auto hide, which never sees the
+        // pointer over it, is told when the pointer comes and goes (#313).
+        mReportStatusExit.run();
+        mStatusBarWindowView.setHoverObserver(this::onStatusWindowHover);
         mUnfollow.add(() -> mStatusBarWindowView.setHoverObserver(null));
         observeTaskbarAdded();
     }
@@ -609,6 +606,39 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             mFloatAnimator.cancel();
         }
         mHandler.removeCallbacks(mHideTop);
+        mHandler.removeCallbacks(mReportStatusExit);
+    }
+
+    /**
+     * An exit can carry the pointer's last position inside the window, so the position does not
+     * tell whether the pointer left. A button pressed on the window ends the hover too, with the
+     * pointer still there: it is over the window again once released, else it left after a while.
+     */
+    private void onStatusWindowHover(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_HOVER_ENTER:
+                mHandler.removeCallbacks(mReportStatusExit);
+                if (PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)) {
+                    PcBarSettings.writeStatusEnter(mContext, mDisplayId);
+                }
+                break;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                mHandler.removeCallbacks(mReportStatusExit);
+                if (event.getButtonState() != 0) {
+                    mHandler.postDelayed(mReportStatusExit, TOUCH_HIDE_DELAY_MS);
+                } else {
+                    mReportStatusExit.run();
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void reportStatusExit() {
+        if (PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)) {
+            PcBarSettings.writeStatusExit(mContext, mDisplayId);
+        }
     }
 
     /** Runs {@code action} on each change of the Settings.System {@code name}, until unfollowed. */
