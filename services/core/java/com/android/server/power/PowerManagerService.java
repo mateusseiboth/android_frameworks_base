@@ -1631,6 +1631,12 @@ public final class PowerManagerService extends SystemService
                 Settings.Secure.SLEEP_TIMEOUT),
                 false, mSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(Settings.Secure.getUriFor(
+                Settings.Secure.PC_SCREEN_OFF_TIMEOUT_BATTERY),
+                false, mSettingsObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(Settings.Secure.getUriFor(
+                Settings.Secure.PC_SCREEN_OFF_TIMEOUT_CHARGER),
+                false, mSettingsObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(Settings.Secure.getUriFor(
                 Settings.Secure.ATTENTIVE_TIMEOUT),
                 false, mSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(Settings.Global.getUriFor(
@@ -3034,6 +3040,10 @@ public final class PowerManagerService extends SystemService
 
             if (wasPowered != mIsPowered || oldPlugType != mPlugType) {
                 mDirty |= DIRTY_IS_POWERED;
+
+                // LineageOS for PCs: the screen off timeout of the new power source applies now.
+                mScreenTimeoutConstants.setPoweredLocked(mIsPowered);
+                mDirty |= DIRTY_SETTINGS;
 
                 // Update wireless dock detection state.
                 final boolean dockedOnWirelessCharger = mWirelessChargerDetector.update(

@@ -66,6 +66,14 @@ public final class ScreenTimeoutConstants {
     // The sleep timeout setting value in milliseconds.
     private long mSleepTimeoutSetting;
 
+    // LineageOS for PCs: the screen off timeouts on battery and on AC, in milliseconds
+    // (Settings.Secure.PC_SCREEN_OFF_TIMEOUT_*). 0 follows mScreenOffTimeoutSetting.
+    private long mScreenOffTimeoutOnBatterySetting;
+    private long mScreenOffTimeoutOnChargerSetting;
+
+    // Whether the device is plugged in, which picks one of the two above.
+    private boolean mIsPowered;
+
     /**
      * Reloads the configs
      */
@@ -89,6 +97,12 @@ public final class ScreenTimeoutConstants {
                 UserHandle.USER_CURRENT);
         mSleepTimeoutSetting = Settings.Secure.getIntForUser(context.getContentResolver(),
                 Settings.Secure.SLEEP_TIMEOUT, DEFAULT_SLEEP_TIMEOUT,
+                UserHandle.USER_CURRENT);
+        mScreenOffTimeoutOnBatterySetting = Settings.Secure.getIntForUser(
+                context.getContentResolver(), Settings.Secure.PC_SCREEN_OFF_TIMEOUT_BATTERY, 0,
+                UserHandle.USER_CURRENT);
+        mScreenOffTimeoutOnChargerSetting = Settings.Secure.getIntForUser(
+                context.getContentResolver(), Settings.Secure.PC_SCREEN_OFF_TIMEOUT_CHARGER, 0,
                 UserHandle.USER_CURRENT);
         mAttentiveTimeoutSetting = Settings.Secure.getIntForUser(context.getContentResolver(),
                 Settings.Secure.ATTENTIVE_TIMEOUT,
@@ -179,10 +193,20 @@ public final class ScreenTimeoutConstants {
     }
 
     /**
-     * Gets the Screen off timeout setting. Synchronized on PowerManagerService mLock
+     * Sets whether the device is plugged in. Synchronized on PowerManagerService mLock
+     */
+    public void setPoweredLocked(boolean isPowered) {
+        mIsPowered = isPowered;
+    }
+
+    /**
+     * Gets the Screen off timeout setting: the one of the power source in use when set.
+     * Synchronized on PowerManagerService mLock
      */
     public long getScreenOffTimeoutSettingLocked() {
-        return mScreenOffTimeoutSetting;
+        final long timeout = mIsPowered
+                ? mScreenOffTimeoutOnChargerSetting : mScreenOffTimeoutOnBatterySetting;
+        return timeout > 0 ? timeout : mScreenOffTimeoutSetting;
     }
 
     /**
@@ -214,5 +238,8 @@ public final class ScreenTimeoutConstants {
                 + isMaximumScreenOffTimeoutFromDeviceAdminEnforcedLocked() + ")");
         pw.println("  mScreenOffTimeoutSetting=" + mScreenOffTimeoutSetting);
         pw.println("  mSleepTimeoutSetting=" + mSleepTimeoutSetting);
+        pw.println("  mScreenOffTimeoutOnBatterySetting=" + mScreenOffTimeoutOnBatterySetting);
+        pw.println("  mScreenOffTimeoutOnChargerSetting=" + mScreenOffTimeoutOnChargerSetting);
+        pw.println("  mIsPowered=" + mIsPowered);
     }
 }

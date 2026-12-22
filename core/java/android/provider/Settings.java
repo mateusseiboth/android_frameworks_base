@@ -8624,6 +8624,21 @@ public final class Settings {
                 "pc_device_profile_arm_abi_packages";
 
         /**
+         * Display > Screen timeout on battery, in milliseconds: the power manager uses it in place
+         * of {@link Settings.System#SCREEN_OFF_TIMEOUT} while the PC runs on its battery. Unset or
+         * 0 follows {@link Settings.System#SCREEN_OFF_TIMEOUT}.
+         * @hide
+         */
+        public static final String PC_SCREEN_OFF_TIMEOUT_BATTERY = "pc_screen_off_timeout_battery";
+
+        /**
+         * Display > Screen timeout when plugged in, in milliseconds: as
+         * {@link #PC_SCREEN_OFF_TIMEOUT_BATTERY}, while the PC is plugged in.
+         * @hide
+         */
+        public static final String PC_SCREEN_OFF_TIMEOUT_CHARGER = "pc_screen_off_timeout_charger";
+
+        /**
          * Indicates whether the device is under restricted secure FRP mode.
          * Secure FRP mode is enabled when the device is under FRP. On solving of FRP challenge,
          * device is removed from this mode.
