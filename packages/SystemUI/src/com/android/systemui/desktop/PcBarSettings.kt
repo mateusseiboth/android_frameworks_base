@@ -217,9 +217,10 @@ object PcBarSettings {
     const val TASKBAR_AUTO_HIDE = "pc_taskbar_autohide"
 
     /**
-     * Auto hide of the top bar of the two bars layout: it hides until the pointer reaches the
-     * screen's top edge, and reserves no space while hidden. The single bar has no top bar and
-     * ignores it. Off when unset.
+     * Auto hide of the top bar of the two bars layout: while a window fills the screen
+     * ([WINDOW_FILLS_SCREEN]) it hides until the pointer reaches the screen's top edge. A maximized
+     * window takes its space, and every other window stays below it (the shell's DisplayLayout).
+     * The single bar has no top bar and ignores it. Off when unset.
      *
      * Both replace pc_bar_autohide, which hid the two bars together: the settings database copies
      * its value to each of them once, when it upgrades (SettingsProvider, version 239), and keeps
@@ -233,6 +234,13 @@ object PcBarSettings {
      * the same display follows it ([barRevealedKey]).
      */
     const val BAR_REVEALED = "pc_bar_revealed"
+
+    /**
+     * Settings.System, written by the launcher's taskbar: 1 while a window fills the screen of its
+     * display (a maximized or fullscreen one), the same test the taskbar's own auto hide uses. The
+     * auto hidden top bar stays shown without one ([windowFillsScreenKey]).
+     */
+    const val WINDOW_FILLS_SCREEN = "pc_window_fills_screen"
 
     /**
      * Settings.System, written by the launcher's taskbar: width in pixels of the 3 navigation
@@ -509,6 +517,18 @@ object PcBarSettings {
 
     /** Each display's taskbar reports its own ([BAR_REVEALED], #486). */
     @JvmStatic fun barRevealedKey(displayId: Int): String = keyOfDisplay(BAR_REVEALED, displayId)
+
+    @JvmStatic
+    fun windowFillsScreenKey(displayId: Int): String = keyOfDisplay(WINDOW_FILLS_SCREEN, displayId)
+
+    @JvmStatic
+    fun isScreenFilled(context: Context, displayId: Int): Boolean =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            windowFillsScreenKey(displayId),
+            0,
+            UserHandle.USER_CURRENT,
+        ) != 0
 
     @JvmStatic
     fun isBarRevealed(context: Context, displayId: Int): Boolean =

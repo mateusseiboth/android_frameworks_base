@@ -263,10 +263,10 @@ class DesktopDisplayEventHandler(
         val current = displayController.getDisplayLayout(displayId) ?: return
         val previous = lastLayoutByDisplayId[displayId] ?: return
         if (!current.isSameGeometry(previous)) return
-        val oldStableBounds = Rect().also { previous.getStableBounds(it) }
-        val newStableBounds = Rect().also { current.getStableBounds(it) }
-        if (!taskbarInsetsUpdated(oldStableBounds, newStableBounds)) return
-        desktopTasksController.onTaskbarInsetsChanged(displayId, oldStableBounds, newStableBounds)
+        val oldMaximizeBounds = Rect().also { previous.getMaximizeBounds(it) }
+        val newMaximizeBounds = Rect().also { current.getMaximizeBounds(it) }
+        if (!taskbarInsetsUpdated(oldMaximizeBounds, newMaximizeBounds)) return
+        desktopTasksController.onTaskbarInsetsChanged(displayId, oldMaximizeBounds, newMaximizeBounds)
     }
 
     private fun displayResolutionChanged(
