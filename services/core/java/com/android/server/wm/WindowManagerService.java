@@ -3611,6 +3611,40 @@ public class WindowManagerService extends IWindowManager.Stub
         }
     }
 
+    /** @see WindowManagerInternal#moveImeWindowTokenToDisplay(IBinder, int) */
+    boolean moveImeWindowTokenToDisplay(IBinder binder, int displayId) {
+        synchronized (mGlobalLock) {
+            final DisplayContent dc = mRoot.getDisplayContent(displayId);
+            final WindowToken token = mRoot.getWindowToken(binder);
+            if (dc == null || token == null || token.windowType != TYPE_INPUT_METHOD) {
+                return false;
+            }
+            final DisplayContent prevDc = token.getDisplayContent();
+            if (prevDc == dc) {
+                return true;
+            }
+            final WindowState imeWindow = prevDc != null ? prevDc.getImeWindow() : null;
+            final boolean ownsImeWindow = imeWindow != null && imeWindow.mToken == token;
+            if (ownsImeWindow) {
+                prevDc.setImeWindow(null /* win */);
+            }
+            dc.reParentWindowToken(token);
+            if (ownsImeWindow) {
+                dc.setImeWindow(imeWindow);
+            }
+            // As reparentWindowContextToDisplay: show it again once drawn on the new display,
+            // and report the new display to its windows before the configuration change.
+            hideUntilNextDraw(token);
+            forceReportResizing(token);
+            dc.setLayoutNeeded();
+            if (prevDc != null) {
+                prevDc.setLayoutNeeded();
+            }
+            requestTraversal();
+            return true;
+        }
+    }
+
     @Override
     public void overridePendingAppTransitionMultiThumbFuture(
             IAppTransitionAnimationSpecsFuture specsFuture, IRemoteCallback callback,
@@ -8589,6 +8623,11 @@ public class WindowManagerService extends IWindowManager.Stub
         @Override
         public void moveWindowTokenToDisplay(IBinder binder, int displayId) {
             WindowManagerService.this.moveWindowTokenToDisplay(binder, displayId);
+        }
+
+        @Override
+        public boolean moveImeWindowTokenToDisplay(IBinder binder, int displayId) {
+            return WindowManagerService.this.moveImeWindowTokenToDisplay(binder, displayId);
         }
 
         // TODO(multi-display): currently only used by PWM to notify keyguard transitions as well

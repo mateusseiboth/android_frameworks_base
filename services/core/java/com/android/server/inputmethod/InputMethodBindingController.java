@@ -1235,6 +1235,43 @@ final class InputMethodBindingController {
     }
 
     /**
+     * PC (#486): moves the bound IME's window to the selected display instead of restarting the
+     * IME there, so it keeps its state (a Chinese keyboard set to English stays in English on the
+     * other monitor). The IME follows through its window context, as a window moved to another
+     * display does.
+     *
+     * @return whether the IME is on the selected display now (also when it already was, bound or
+     *         binding); {@code false} when it is not bound yet or the window manager could not move
+     *         it, and the caller restarts it there.
+     */
+    @GuardedBy("ImfLock.class")
+    boolean moveImeToSelectedDisplay() {
+        if (mCurDisplayId == mSelectedDisplayId) {
+            return true;
+        }
+        // Only a bound IME moves: one still binding is restarted on the new display.
+        if (mCurToken == null || mCurIme == null || mSelectedDisplayId == INVALID_DISPLAY) {
+            return false;
+        }
+        if (Flags.warmWorkProfileIme()) {
+            mWindowManagerInternal.setImeWindowToken(null /* token */, mCurDisplayId);
+        }
+        if (!mWindowManagerInternal.moveImeWindowTokenToDisplay(mCurToken, mSelectedDisplayId)) {
+            if (Flags.warmWorkProfileIme()) {
+                mWindowManagerInternal.setImeWindowToken(mCurToken, mCurDisplayId);
+            }
+            return false;
+        }
+        Slog.i(TAG, "Moved the IME window token from display " + mCurDisplayId + " to "
+                + mSelectedDisplayId);
+        mCurDisplayId = mSelectedDisplayId;
+        if (Flags.warmWorkProfileIme()) {
+            mWindowManagerInternal.setImeWindowToken(mCurToken, mCurDisplayId);
+        }
+        return true;
+    }
+
+    /**
      * Sets the ID of the device where the IME should be shown.
      *
      * @param deviceId the device ID to set.

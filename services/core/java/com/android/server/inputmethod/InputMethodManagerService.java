@@ -2358,9 +2358,11 @@ public final class InputMethodManagerService implements IInputMethodManagerImpl.
         // We expect the caller has already verified that the client is allowed to access this
         // display ID.
         final String curImeId = bindingController.getCurImeId();
-        final int curDisplayId = bindingController.getCurDisplayId();
-        if (curImeId != null && curImeId.equals(bindingController.getSelectedImeId())
-                && curDisplayId == bindingController.getSelectedDisplayId()) {
+        final boolean isSameIme =
+                curImeId != null && curImeId.equals(bindingController.getSelectedImeId());
+        // PC (#486): the same IME on another display moves there instead of restarting, which
+        // lost its state (the language a Chinese keyboard was switched to) at every monitor change.
+        if (isSameIme && bindingController.moveImeToSelectedDisplay()) {
             if (cs.mCurSession != null) {
                 // Fast case: if we are already connected to the input method,
                 // then just return it.

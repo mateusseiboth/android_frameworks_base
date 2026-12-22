@@ -1068,6 +1068,16 @@ public abstract class WindowManagerInternal {
     public abstract void moveWindowTokenToDisplay(IBinder binder, int displayId);
 
     /**
+     * PC (#486): moves the IME's window token {@code binder} to the display {@code displayId},
+     * with its windows and the display's IME window, so the IME keeps running (and its state, as
+     * the language a Chinese keyboard was set to) when the text field is on another display.
+     *
+     * @return {@code false} when the token or the display does not exist; the caller then
+     *         restarts the IME on the other display.
+     */
+    public abstract boolean moveImeWindowTokenToDisplay(IBinder binder, int displayId);
+
+    /**
      * Checks whether the given window should restore the last IME visibility.
      *
      * @param imeTargetWindowToken The token of the (IME target) window
