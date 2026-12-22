@@ -135,4 +135,18 @@ public interface DesktopMode {
      * the animation of the keyboard shortcut. Nothing happens at the first or the last desk.
      */
     default void activateAdjacentDesk(int displayId, boolean next) { }
+
+    /**
+     * PC (#502): whether the point (x, y) of the display is on the desk itself, outside every
+     * window of its active desk: a three finger swipe there switches desks, over a window it goes
+     * back.
+     */
+    default boolean isOnEmptyDesk(int displayId, float x, float y) {
+        return false;
+    }
+
+    /** PC (#502): whether the active desk of the display has a desk after or before it. */
+    default boolean hasAdjacentDesk(int displayId, boolean next) {
+        return false;
+    }
 }

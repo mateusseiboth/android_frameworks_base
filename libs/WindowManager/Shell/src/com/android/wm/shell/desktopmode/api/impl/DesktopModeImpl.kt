@@ -206,6 +206,18 @@ class DesktopModeImpl(
             Boolean::class.javaObjectType,
         ) ?: false
 
+    override fun isOnEmptyDesk(displayId: Int, x: Float, y: Float) =
+        mainExecutor.executeBlockingForResult(
+            { desktopTasksController.getOrNull()?.isOnEmptyDesk(displayId, x, y) ?: false },
+            Boolean::class.javaObjectType,
+        ) ?: false
+
+    override fun hasAdjacentDesk(displayId: Int, next: Boolean) =
+        mainExecutor.executeBlockingForResult(
+            { desktopTasksController.getOrNull()?.hasAdjacentDesk(displayId, next) ?: false },
+            Boolean::class.javaObjectType,
+        ) ?: false
+
     override fun activateAdjacentDesk(displayId: Int, next: Boolean) {
         ProtoLog.v(WM_SHELL_DESKTOP_MODE, "$TAG: activateAdjacentDesk")
         mainExecutor.execute {

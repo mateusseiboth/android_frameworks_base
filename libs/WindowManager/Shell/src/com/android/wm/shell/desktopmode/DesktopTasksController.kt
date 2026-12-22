@@ -5801,6 +5801,35 @@ class DesktopTasksController(
         isDisplayInDesktopMode(displayId) && !shellController.isOverviewVisible(displayId)
 
     /**
+     * PC (#502): whether the point ([x], [y]) of [displayId] is on the desk itself, outside every
+     * window of its active desk. A three finger swipe that starts there switches desks; one that
+     * starts over a window goes back.
+     */
+    fun isOnEmptyDesk(displayId: Int, x: Float, y: Float): Boolean {
+        val repository = userRepositories.current
+        val deskId = repository.getActiveDeskId(displayId) ?: return false
+        return repository.getExpandedTasksIdsInDeskOrdered(deskId).none { taskId ->
+            shellTaskOrganizer.getRunningTaskInfo(taskId)
+                ?.configuration
+                ?.windowConfiguration
+                ?.bounds
+                ?.contains(x.toInt(), y.toInt()) == true
+        }
+    }
+
+    /**
+     * PC (#502): whether the active desk of [displayId] has a desk after ([next]) or before it.
+     * Without one the three finger swipe goes back instead.
+     */
+    fun hasAdjacentDesk(displayId: Int, next: Boolean): Boolean {
+        val repository = userRepositories.current
+        val deskId = repository.getActiveDeskId(displayId) ?: return false
+        val adjacentDeskId =
+            if (next) repository.getNextDeskId(deskId) else repository.getPreviousDeskId(deskId)
+        return adjacentDeskId != null
+    }
+
+    /**
      * PC: the three finger touchpad swipe. Activates the desk after ([next]) or before the active
      * one on [displayId] with the animation of the keyboard shortcut. Nothing happens at the first
      * or the last desk: the swipe never wraps around nor creates a desk.
