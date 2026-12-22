@@ -17,6 +17,7 @@
 package com.android.wm.shell.windowdecor;
 
 import static android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+import static android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
 import static android.view.WindowManager.LayoutParams.INPUT_FEATURE_NO_INPUT_CHANNEL;
 import static android.view.WindowManager.LayoutParams.PRIVATE_FLAG_TRUSTED_OVERLAY;
 import static android.view.WindowManager.LayoutParams.TYPE_APPLICATION;
@@ -108,6 +109,10 @@ class DragResizeInputListener implements AutoCloseable {
 
     private final Runnable mInitInputChannels;
     private boolean mClosed = false;
+    // Token of the input channel granted on mDecorationSurface. Written and read only on the
+    // background thread, where the grant and the removal run in order.
+    @ShellBackgroundThread
+    private IBinder mGrantedChannelToken;
 
     DragResizeInputListener(
             Context context,
@@ -178,6 +183,7 @@ class DragResizeInputListener implements AutoCloseable {
                     mDecorationSurface, mClientToken, mSinkClientToken,
                     mSurfaceControlBuilderSupplier,
                     mSurfaceControlTransactionSupplier);
+            mGrantedChannelToken = result.mInputChannel.getToken();
             mainExecutor.execute(() -> {
                 if (mClosed) {
                     result.mInputChannel.dispose();
@@ -395,6 +401,7 @@ class DragResizeInputListener implements AutoCloseable {
 
         mBgExecutor.execute(() -> {
             try {
+                makeDecorationUntouchable();
                 mWindowSession.remove(mClientToken);
                 mWindowSession.remove(mSinkClientToken);
             } catch (RemoteException e) {
@@ -406,6 +413,31 @@ class DragResizeInputListener implements AutoCloseable {
             // drag-resizing isn't.
             mDecorationSurface.release();
         });
+    }
+
+    /**
+     * The input window of this listener lives on the decoration surface, which outlives the
+     * listener (full immersive closes the listener and keeps the decoration). Removing the
+     * embedded window only drops its input channel: the surface keeps a touchable window whose
+     * connection is gone, so InputDispatcher sends the pointer there and drops it. The app below
+     * stops getting hover and clicks over the old resize region, and no window resets the pointer
+     * icon, so a cursor the app hid (a full screen video) stays hidden (#505). Make the window
+     * untouchable before it is removed; the next listener on this surface sets its own window.
+     */
+    @ShellBackgroundThread
+    private void makeDecorationUntouchable() throws RemoteException {
+        if (mGrantedChannelToken == null) {
+            return;
+        }
+        final WindowInputChannelParams params = new WindowInputChannelParams();
+        params.displayId = mDisplayId;
+        params.channelToken = mGrantedChannelToken;
+        params.surface = mDecorationSurface;
+        params.flags = FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE;
+        params.privateFlags = PRIVATE_FLAG_TRUSTED_OVERLAY;
+        params.region = new Region();
+        mWindowSession.updateInputChannel(params);
+        mGrantedChannelToken = null;
     }
 
     private static class InputSetUpResult {
