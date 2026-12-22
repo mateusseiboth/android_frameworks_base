@@ -22,6 +22,7 @@ import android.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -63,6 +64,18 @@ public final class DeviceProfile {
     public String get(@NonNull String key) {
         final String value = mValues.getProperty(key);
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /**
+     * A copy of this profile with these values in place of its own (the user's edits, already
+     * checked by {@link DeviceProfileEdit}). This profile is not changed.
+     */
+    @NonNull
+    DeviceProfile withValues(@NonNull Map<String, String> values) {
+        final Properties copy = new Properties();
+        copy.putAll(mValues);
+        copy.putAll(values);
+        return new DeviceProfile(mId, copy);
     }
 
     /**

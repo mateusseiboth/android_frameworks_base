@@ -28,8 +28,10 @@ import android.os.UserHandle;
 import android.provider.Settings;
 import android.text.TextUtils;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -152,10 +154,59 @@ public final class MobileModeController {
         applyChange(previous);
     }
 
-    /** Chooses the profile (null or empty clears it) and restarts the marked apps. */
+    /**
+     * Chooses the profile (null or empty clears it) and restarts the marked apps. Choosing
+     * another profile drops the edits of the previous one.
+     */
     public void setProfile(@Nullable String profileId) {
+        if (!TextUtils.equals(profileId, getProfileId())) {
+            putEdits(null);
+        }
         Settings.Secure.putStringForUser(resolver(), Settings.Secure.PC_DEVICE_PROFILE_ID,
                 profileId, mUserId);
+        applyChange();
+    }
+
+    /** The chosen profile as shipped, without the user's edits; null with "This PC". */
+    @Nullable
+    public DeviceProfile getReadyProfile() {
+        return new DeviceProfileProvider().find(getProfileId());
+    }
+
+    /** The user's edits of the chosen profile that apply, field to value; empty when none. */
+    @NonNull
+    public Map<String, String> getEdits() {
+        return DeviceProfileEdit.read(getReadyProfile(), Settings.Secure.getStringForUser(
+                resolver(), Settings.Secure.PC_DEVICE_PROFILE_EDITS, mUserId));
+    }
+
+    /**
+     * Sets one field of the chosen profile and restarts the marked apps. The value is checked
+     * first: on any error nothing is written, the previous values stay, and the error of
+     * {@link DeviceProfileEdit#check} is returned. The value of the shipped profile removes the
+     * edit of that field.
+     *
+     * @return {@link DeviceProfileEdit#VALID} when saved
+     */
+    public int setEdit(@NonNull String key, @NonNull String value) {
+        final DeviceProfile ready = getReadyProfile();
+        if (ready == null || !DeviceProfileEdit.listFields(ready).contains(key)) {
+            return DeviceProfileEdit.ERROR_FIELD;
+        }
+        final int result = DeviceProfileEdit.check(key, value);
+        if (result != DeviceProfileEdit.VALID) {
+            return result;
+        }
+        final Map<String, String> edits = new LinkedHashMap<>(getEdits());
+        edits.put(key, value.trim());
+        putEdits(DeviceProfileEdit.write(ready, edits));
+        applyChange();
+        return DeviceProfileEdit.VALID;
+    }
+
+    /** Drops every edit, back to the chosen profile as shipped, and restarts the marked apps. */
+    public void resetEdits() {
+        putEdits(null);
         applyChange();
     }
 
@@ -254,6 +305,11 @@ public final class MobileModeController {
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
+    }
+
+    private void putEdits(@Nullable String edits) {
+        Settings.Secure.putStringForUser(resolver(), Settings.Secure.PC_DEVICE_PROFILE_EDITS,
+                edits, mUserId);
     }
 
     private void putPackages(String key, Set<String> packages) {

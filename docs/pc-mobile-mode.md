@@ -63,6 +63,7 @@ sistema nunca é afetado, mesmo que o usuário o coloque na lista. Qualquer exce
 |---|---|---|
 | `pc_device_profile_enabled` | 0/1 | Liga o modo. Padrão desligado |
 | `pc_device_profile_id` | texto | Nome do arquivo de perfil sem `.properties` (ex.: `pixel_9a`). Vazio = só estado seguro |
+| `pc_device_profile_edits` | texto, `chave=valor` por linha | Edições do usuário no perfil escolhido (#511): `Base=<id>` e só os campos que diferem do perfil (`Build.MODEL=...`). Vazio = perfil como veio. Ver "Editar o aparelho" |
 | `pc_device_profile_packages` | lista por vírgula | Pacotes extras além de `com.android.vending`, `com.google.android.gms`, `com.google.android.gsf` |
 | `pc_device_profile_all_apps` | 0/1 | Modo "Todos os apps" (modo celular do sistema): todo app **que não é de sistema** recebe o aparelho, menos os de `pc_device_profile_excluded` (exige `enabled`=1). Nesse modo os 3 fixos (Play Store, Play Services/microG, GSF) **nunca** recebem, nem os apps de sistema (desktop, Launcher3, SystemUI, Settings, nossos apps Pc*), e `pc_device_profile_packages` não é usada. 0 = "Apps escolhidos" (os 3 fixos + a lista) |
 | `pc_device_profile_excluded` | lista por vírgula | Só no "Todos os apps": pacotes que continuam vendo o PC, além dos de sistema e dos 3 fixos. Ao ligar o "Todos os apps", os launchers instalados pelo usuário entram nela |
@@ -144,7 +145,7 @@ Enquanto isso não for feito, os módulos existem mas nenhuma imagem os instala.
 API para o Settings (app de sistema com `WRITE_SECURE_SETTINGS` e `FORCE_STOP_PACKAGES`):
 `com.android.internal.pc.MobileModeController` (`isEnabled`, `getProfileId`, `getExtraPackages`,
 `listProfiles`, `setEnabled`, `setProfile`, `setExtraPackages`, `isAllApps`, `setAllApps`, `getExcludedPackages`,
-`setExcludedPackages`). `DeviceProfile.getName()` é o texto da
+`setExcludedPackages`, `getReadyProfile`, `getEdits`, `setEdit`, `resetEdits`). `DeviceProfile.getName()` é o texto da
 linha da lista.
 
 UI implementada (precisa de build para testar):
@@ -162,6 +163,42 @@ UI implementada (precisa de build para testar):
   rápidas: o usuário o adiciona pela edição.
 - Para testar: ligar o interruptor, escolher o perfil, abrir a Play. Ou `settings put secure
   pc_device_profile_enabled 1` e `am force-stop` do app.
+
+## Editar o aparelho (#511)
+
+Em Configurações > Sistema > Aparelho para a Play Store, abaixo da lista de aparelhos, "Detalhes do aparelho" mostra
+cada campo do perfil escolhido e deixa editar um por um, com "Restaurar" no fim. Com "Este PC" a seção some.
+
+Campos: só os `Build.*` que o perfil já define, entre `BRAND`, `MANUFACTURER`, `MODEL`, `DEVICE`, `PRODUCT`,
+`FINGERPRINT`, `ID`, `HARDWARE`, `BOOTLOADER` e `SECURITY_PATCH` (um perfil sem `Build.BOOTLOADER` não ganha esse
+campo). `Features.*`, `Desktop` e as chaves de catálogo não são editáveis.
+
+Validação (`DeviceProfileEdit.check`, a mesma no Settings, no `MobileModeController`, no app e no system_server):
+
+| Campo | Aceita |
+|---|---|
+| todos | não vazio (espaços nas pontas são cortados), no máximo 91 caracteres (valor de propriedade curto: com 92 ou mais o `__system_property_get` nativo devolve texto de erro) |
+| `BRAND`, `DEVICE`, `PRODUCT`, `ID`, `HARDWARE`, `BOOTLOADER` | só `[A-Za-z0-9._-]` (sem espaço; CDD 3.2.2) |
+| `MANUFACTURER`, `MODEL` | ASCII imprimível (espaço sim, acento e quebra de linha não) |
+| `FINGERPRINT` | `marca/produto/device:versão/id/incremental:(user\|userdebug\|eng)/tags`, partes em `[A-Za-z0-9._-]` (o `sanitize` continua trocando para `user/release-keys`) |
+| `SECURITY_PATCH` | data real `AAAA-MM-DD` (2026-02-30 é recusada) |
+
+Os 25 perfis entregues passam em todas as regras (conferido campo a campo). O fingerprint não precisa bater com
+marca/produto/device: os perfis `poco_f1`, `rm_5_pro` e `rm_7` já vêm assim da Aurora.
+
+Como o valor chega ao app:
+- `MobileModeController.setEdit(campo, valor)` confere o valor; com erro não grava nada, devolve o código e os
+  valores anteriores continuam. Valor igual ao do perfil apaga a edição daquele campo; sem nenhuma diferença a chave
+  fica vazia.
+- `DeviceProfileEdit.apply(perfil, edições)` é chamado em `MobileMode.bind` (lado Java) e em
+  `MobileModeProps` (arquivo do lado nativo), então os dois lados veem o mesmo. Ele confere de novo cada linha: uma
+  linha inválida (gravada por fora, por `settings put`, ou recusada por uma regra mais nova) é ignorada e o campo
+  fica com o valor do perfil; edições de outro perfil (`Base` diferente) são ignoradas inteiras. Sem edições ele
+  devolve o mesmo objeto do perfil: quem nunca editou recebe o perfil byte a byte igual.
+- Trocar de aparelho na lista apaga as edições. "Restaurar" (`resetEdits`) apaga a chave e volta ao perfil exato; fica
+  sempre habilitado enquanto há um aparelho escolhido, com o modo ligado ou não.
+- Cada gravação sobe `pc_device_profile_generation` e fecha os apps marcados, como a troca de perfil.
+- `MobileModeProps` regrava `/data/system/pc-mobile-mode/<usuário>.props` quando o id **ou** as edições mudam.
 
 ## O que passa e o que não
 

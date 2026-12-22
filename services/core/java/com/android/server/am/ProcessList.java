@@ -2083,9 +2083,10 @@ public final class ProcessList extends ProcessListInternal
                             (app.info.flags & ApplicationInfo.FLAG_SYSTEM) != 0)) {
                 runtimeFlags |= Zygote.MOBILE_MODE;
                 // The zygote reads these before it forks the app (native property overlay).
-                mMobileModeProps.ensureWritten(UserHandle.getUserId(app.uid),
-                        mService.mCoreSettingsObserver.getMobileModeProfileId(
-                                UserHandle.getUserId(app.uid)));
+                final int mobileModeUser = UserHandle.getUserId(app.uid);
+                mMobileModeProps.ensureWritten(mobileModeUser,
+                        mService.mCoreSettingsObserver.getMobileModeProfileId(mobileModeUser),
+                        mService.mCoreSettingsObserver.getMobileModeEdits(mobileModeUser));
             }
 
             // the per-user SELinux context must be set
