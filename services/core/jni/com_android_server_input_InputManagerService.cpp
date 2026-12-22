@@ -3208,6 +3208,15 @@ static jint nativeGetLightColor(JNIEnv* env, jobject nativeImplObj, jint deviceI
     return static_cast<jint>(ret.value_or(0));
 }
 
+static jint nativeGetLightHwChangedBrightness(JNIEnv* env, jobject nativeImplObj, jint deviceId,
+                                              jint lightId) {
+    NativeInputManager* im = getNativeInputManager(env, nativeImplObj);
+
+    std::optional<int32_t> ret =
+            im->getInputManager()->getReader().getLightHwChangedBrightness(deviceId, lightId);
+    return static_cast<jint>(ret.value_or(-1));
+}
+
 static void nativeSetLightPlayerId(JNIEnv* env, jobject nativeImplObj, jint deviceId, jint lightId,
                                    jint playerId) {
     NativeInputManager* im = getNativeInputManager(env, nativeImplObj);
@@ -3760,6 +3769,7 @@ static const JNINativeMethod gInputManagerMethods[] = {
         {"getLights", "(I)Ljava/util/List;", (void*)nativeGetLights},
         {"getLightPlayerId", "(II)I", (void*)nativeGetLightPlayerId},
         {"getLightColor", "(II)I", (void*)nativeGetLightColor},
+        {"getLightHwChangedBrightness", "(II)I", (void*)nativeGetLightHwChangedBrightness},
         {"setLightPlayerId", "(III)V", (void*)nativeSetLightPlayerId},
         {"setLightColor", "(III)V", (void*)nativeSetLightColor},
         {"getBatteryCapacity", "(I)I", (void*)nativeGetBatteryCapacity},

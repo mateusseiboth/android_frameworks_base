@@ -210,6 +210,12 @@ interface NativeInputManagerService {
 
     int getLightColor(int deviceId, int lightId);
 
+    /**
+     * The brightness (0-255) the hardware last set the light to by itself, as the LED's
+     * brightness_hw_changed reports it, or -1 if it never did or the LED cannot report it.
+     */
+    int getLightHwChangedBrightness(int deviceId, int lightId);
+
     void setLightPlayerId(int deviceId, int lightId, int playerId);
 
     void setLightColor(int deviceId, int lightId, int color);
@@ -587,6 +593,9 @@ interface NativeInputManagerService {
 
         @Override
         public native int getLightColor(int deviceId, int lightId);
+
+        @Override
+        public native int getLightHwChangedBrightness(int deviceId, int lightId);
 
         @Override
         public native void setLightPlayerId(int deviceId, int lightId, int playerId);
