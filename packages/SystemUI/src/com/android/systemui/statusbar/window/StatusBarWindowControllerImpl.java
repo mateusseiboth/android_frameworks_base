@@ -121,6 +121,10 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private android.animation.ValueAnimator mFloatAnimator;
     // Whether the taskbar, which this window sits on in the single bar, is hidden.
     private boolean mTaskbarHidden;
+    // Slides this half of the single bar along with the taskbar, for the auto hide only: the
+    // keyguard and a fullscreen app hide it at once.
+    private final StatusBarAutoHideSlide mAutoHideSlide;
+    private boolean mIsAutoHideChange;
     // Auto hide of the top bar (Settings.Secure pc_top_bar_autohide), only in the two bars layout,
     // where this window is the top bar: it is a thin strip at the screen's top edge until the
     // pointer reaches it, and it provides no inset either way.
@@ -166,6 +170,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         mLogBuffer = logBuffer;
         mMultiDisplayLogger = multiDisplayLogger;
         mStatusBarWindowView = statusBarWindowViewInflater.inflate(context);
+        mAutoHideSlide = new StatusBarAutoHideSlide(mStatusBarWindowView);
         mLaunchAnimationContainer = mStatusBarWindowView.findViewById(
                 R.id.status_bar_launch_animation_container);
         mLpChanged = new WindowManager.LayoutParams();
@@ -510,7 +515,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         // and out of the way of the app's touches. The listener gets the state at once.
         kotlin.jvm.functions.Function1<Boolean, kotlin.Unit> onTaskbarHidden = hidden -> {
             mTaskbarHidden = hidden;
-            mStatusBarWindowView.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
+            mAutoHideSlide.setHidden(hidden, /* animate= */ mIsAutoHideChange);
             apply(mCurrentState);
             return kotlin.Unit.INSTANCE;
         };
@@ -536,9 +541,14 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      * display's taskbar hides on its own, and its status half stays with it (#486).
      */
     private void followAutoHide() {
-        Runnable report = () -> PcSingleBar.reportAutoHidden(mDisplayId,
-                PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)
-                        && !PcBarSettings.isBarRevealed(mContext, mDisplayId));
+        Runnable report = () -> {
+            // The taskbar's hidden listener runs within the report, if this changes its state.
+            mIsAutoHideChange = true;
+            PcSingleBar.reportAutoHidden(mDisplayId,
+                    PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)
+                            && !PcBarSettings.isBarRevealed(mContext, mDisplayId));
+            mIsAutoHideChange = false;
+        };
         report.run();
         observeSystemSetting(PcBarSettings.barRevealedKey(mDisplayId), report);
         // The display's own value, and the plain one it takes while it has none.
@@ -594,6 +604,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private void unfollowBar() {
         mUnfollow.forEach(Runnable::run);
         mUnfollow.clear();
+        mAutoHideSlide.reset();
         if (mFloatAnimator != null) {
             mFloatAnimator.cancel();
         }
