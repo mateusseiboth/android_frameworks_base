@@ -1896,6 +1896,14 @@
           keyboard backlight.
     -->
     <integer name="config_keyboardBacklightTimeoutMs">30000</integer>
+    <!-- The keyboard backlight's brightness (0-255) before the user picks a level with the
+         backlight keys and while no ambient light value has come. The backlight turns on at it
+         with the first user input and off after config_keyboardBacklightTimeoutMs. 0 keeps it off
+         until a backlight key is pressed. LineageOS for PCs: the middle level, the one the toggle
+         key turns the backlight on at; a laptop without an ambient light sensor (the Dell Latitude
+         7410 Chromebook, #448) otherwise had no way to turn it on.
+    -->
+    <integer name="config_keyboardBacklightDefaultBrightness">127</integer>
     <!-- An array describing the screen's backlight values corresponding to the brightness
          values in the config_screenBrightnessNits array.
 

@@ -97,6 +97,10 @@ final class KeyboardBacklightController implements
     private final SparseArray<KeyboardBacklightState> mKeyboardBacklights = new SparseArray<>(1);
     // Maintains state if all backlights should be on or turned off
     private boolean mIsBacklightOn = false;
+    // Whether the ambient light sensor has given a value. Until it does, and always on a PC without
+    // one, a backlight in ambient mode follows its level instead: the ambient value stays 0 there,
+    // and every key press turned the backlight off (#448).
+    private boolean mHasAmbientValue = false;
     // Maintains state if currently the device is interactive or not
     private boolean mIsInteractive = true;
 
@@ -111,6 +115,10 @@ final class KeyboardBacklightController implements
 
     private int mAmbientBacklightValue = 0;
     private final int mUserInactivityThresholdMs;
+    // The brightness (0-255) a keyboard backlight starts at, before a level is picked with its keys
+    // (config_keyboardBacklightDefaultBrightness): on with the first key press on a PC without an
+    // ambient light sensor, instead of off until a backlight key is pressed.
+    private final int mDefaultBrightness;
 
     static {
         // Fixed brightness levels to avoid issues when converting back and forth from the
@@ -138,6 +146,8 @@ final class KeyboardBacklightController implements
         Resources res = mContext.getResources();
         mUserInactivityThresholdMs = res.getInteger(
                 com.android.internal.R.integer.config_keyboardBacklightTimeoutMs);
+        mDefaultBrightness = res.getInteger(
+                com.android.internal.R.integer.config_keyboardBacklightDefaultBrightness);
         mKeyboardBacklightAnimationEnabled =
                 InputProperties.enable_keyboard_backlight_animation().orElse(false);
     }
@@ -212,7 +222,7 @@ final class KeyboardBacklightController implements
         }
         // Follow preset levels of brightness defined in BRIGHTNESS_LEVELS
         final int currBrightnessLevel;
-        if (state.mUseAmbientController) {
+        if (state.isFollowingAmbient()) {
             int index = Arrays.binarySearch(state.mBrightnessValueForLevel, mAmbientBacklightValue);
             // Set current level to the lower bound of the ambient value in the brightness array.
             if (index < 0) {
@@ -314,6 +324,7 @@ final class KeyboardBacklightController implements
     @VisibleForTesting
     public void handleAmbientLightValueChanged(int brightnessValue) {
         mAmbientBacklightValue = brightnessValue;
+        mHasAmbientValue = true;
         for (int i = 0; i < mKeyboardBacklights.size(); i++) {
             KeyboardBacklightState state = mKeyboardBacklights.valueAt(i);
             state.onAmbientBacklightValueChanged();
@@ -539,6 +550,21 @@ final class KeyboardBacklightController implements
             mDeviceId = deviceId;
             mLight = light;
             mBrightnessValueForLevel = setupBrightnessLevels();
+            mBrightnessLevel = levelFor(mDefaultBrightness);
+        }
+
+        /** The lowest level whose brightness reaches brightness (0-255); level 0 for 0 or less. */
+        private int levelFor(int brightness) {
+            for (int level = 0; level < mBrightnessValueForLevel.length; level++) {
+                if (mBrightnessValueForLevel[level] >= brightness) {
+                    return level;
+                }
+            }
+            return getNumBrightnessChangeSteps();
+        }
+
+        private boolean isFollowingAmbient() {
+            return mUseAmbientController && mHasAmbientValue;
         }
 
         private int[] setupBrightnessLevels() {
@@ -571,7 +597,7 @@ final class KeyboardBacklightController implements
         }
 
         private void onBacklightStateChanged() {
-            int toValue = mUseAmbientController ? mAmbientBacklightValue
+            int toValue = isFollowingAmbient() ? mAmbientBacklightValue
                     : mBrightnessValueForLevel[mBrightnessLevel];
             setBacklightValue(mIsBacklightOn ? toValue : 0);
         }
