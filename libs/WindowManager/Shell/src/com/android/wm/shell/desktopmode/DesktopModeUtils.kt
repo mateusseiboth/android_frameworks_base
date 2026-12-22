@@ -186,11 +186,11 @@ fun calculateInitialBounds(
  * into consideration.
  */
 fun calculateMaximizeBounds(displayLayout: DisplayLayout, taskInfo: RunningTaskInfo): Rect {
-    val stableBounds = Rect()
-    displayLayout.getStableBounds(stableBounds)
+    val maximizeBounds = Rect()
+    displayLayout.getMaximizeBounds(maximizeBounds)
     if (taskInfo.isResizeable) {
-        // if resizable then expand to entire stable bounds (full display minus insets)
-        return Rect(stableBounds)
+        // if resizable then expand to entire maximize bounds (full display minus insets)
+        return Rect(maximizeBounds)
     } else {
         // if non-resizable then calculate max bounds according to aspect ratio
         val activityAspectRatio = calculateAspectRatio(taskInfo)
@@ -198,11 +198,11 @@ fun calculateMaximizeBounds(displayLayout: DisplayLayout, taskInfo: RunningTaskI
         val newSize =
             maximizeSizeGivenAspectRatio(
                 taskInfo,
-                Size(stableBounds.width(), stableBounds.height()),
+                Size(maximizeBounds.width(), maximizeBounds.height()),
                 activityAspectRatio,
                 captionInsets,
             )
-        return centerInArea(newSize, stableBounds, stableBounds.left, stableBounds.top)
+        return centerInArea(newSize, maximizeBounds, maximizeBounds.left, maximizeBounds.top)
     }
 }
 
@@ -299,13 +299,13 @@ fun WindowContainerTransaction.dropAlwaysOnTop(taskInfo: TaskInfo): WindowContai
 
 /** Returns whether the task is maximized. */
 fun isTaskMaximized(taskInfo: RunningTaskInfo, displayLayout: DisplayLayout): Boolean {
-    val stableBounds = Rect()
-    displayLayout.getStableBounds(stableBounds)
+    val maximizeBounds = Rect()
+    displayLayout.getMaximizeBounds(maximizeBounds)
     val currentTaskBounds = taskInfo.configuration.windowConfiguration.bounds
     return if (taskInfo.isResizeable) {
-        isTaskBoundsEqual(currentTaskBounds, stableBounds)
+        isTaskBoundsEqual(currentTaskBounds, maximizeBounds)
     } else {
-        isTaskWidthOrHeightEqual(currentTaskBounds, stableBounds)
+        isTaskWidthOrHeightEqual(currentTaskBounds, maximizeBounds)
     }
 }
 
@@ -376,6 +376,9 @@ fun decideDesktopTaskPlacementBounds(
         if (displayLayout == null) {
             return requestedTaskBounds
         }
+        // A caller that asks for the whole screen gets a maximized window.
+        val maximizeBounds = Rect().also { displayLayout.getMaximizeBounds(it) }
+        if (requestedTaskBounds.contains(maximizeBounds)) return maximizeBounds
         val stableBounds = Rect().also { displayLayout.getStableBounds(it) }
         val finalBounds =
             Rect(requestedTaskBounds).apply {

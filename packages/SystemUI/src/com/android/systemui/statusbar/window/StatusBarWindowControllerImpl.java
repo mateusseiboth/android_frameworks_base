@@ -121,15 +121,24 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private android.animation.ValueAnimator mFloatAnimator;
     // Whether the taskbar, which this window sits on in the single bar, is hidden.
     private boolean mTaskbarHidden;
+    // Slides this half of the single bar along with the taskbar, for the auto hide only: the
+    // keyguard and a fullscreen app hide it at once.
+    private final StatusBarAutoHideSlide mAutoHideSlide;
+    private boolean mIsAutoHideChange;
     // Auto hide of the top bar (Settings.Secure pc_top_bar_autohide), only in the two bars layout,
-    // where this window is the top bar: it is a thin strip at the screen's top edge until the
-    // pointer reaches it, and it provides no inset either way.
+    // where this window is the top bar: while a window fills the screen it is a thin strip at the
+    // screen's top edge until the pointer reaches it. It provides no inset either way.
     private final boolean mIsTopBarAutoHide;
     private boolean mTopRevealed;
+    // Where the last slide goes, while mTopRevealed waits for its end to take the height away.
+    private boolean mIsTopShown;
+    private boolean mIsScreenFilled;
+    private boolean mIsPointerOnTop;
     private final int mEdgeHeight;
     private final android.os.Handler mHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable mHideTop = () -> setTopRevealed(false);
+    private final Runnable mHideTop = () -> setTopShown(false);
+    private final Runnable mReportStatusExit = this::reportStatusExit;
     // Undoes what the window follows on a PC (the taskbar, the bar's settings) while attached.
     private final List<Runnable> mUnfollow = new ArrayList<>();
 
@@ -166,11 +175,11 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         mLogBuffer = logBuffer;
         mMultiDisplayLogger = multiDisplayLogger;
         mStatusBarWindowView = statusBarWindowViewInflater.inflate(context);
+        mAutoHideSlide = new StatusBarAutoHideSlide(mStatusBarWindowView);
         mLaunchAnimationContainer = mStatusBarWindowView.findViewById(
                 R.id.status_bar_launch_animation_container);
         mLpChanged = new WindowManager.LayoutParams();
         fitSingleBarToContent();
-        followPointerAtTopEdge();
 
         if (mBarHeight < 0) {
             mBarHeight = getConfiguredBarHeight();
@@ -488,6 +497,9 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      */
     private void followBar() {
         if (!mIsSingleBar) {
+            if (isAutoHideTopBar()) {
+                followTopBarAutoHide();
+            }
             return;
         }
         // A window that provides insets is laid out by the window manager with no requested size,
@@ -510,21 +522,17 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         // and out of the way of the app's touches. The listener gets the state at once.
         kotlin.jvm.functions.Function1<Boolean, kotlin.Unit> onTaskbarHidden = hidden -> {
             mTaskbarHidden = hidden;
-            mStatusBarWindowView.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
+            mAutoHideSlide.setHidden(hidden, /* animate= */ mIsAutoHideChange);
             apply(mCurrentState);
             return kotlin.Unit.INSTANCE;
         };
         PcSingleBar.addTaskbarHiddenListener(mDisplayId, onTaskbarHidden);
         mUnfollow.add(() -> PcSingleBar.removeTaskbarHiddenListener(mDisplayId, onTaskbarHidden));
         followAutoHide();
-        // This window covers the end of the taskbar: a pointer that leaves it upwards left the
-        // bar, and the launcher's auto hide, which never sees that exit, is told (#313).
-        mStatusBarWindowView.setHoverObserver(event -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT && event.getY() < 0
-                    && PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)) {
-                PcBarSettings.writeStatusExit(mContext, mDisplayId);
-            }
-        });
+        // This window covers the end of the taskbar: the launcher's auto hide, which never sees the
+        // pointer over it, is told when the pointer comes and goes (#313).
+        mReportStatusExit.run();
+        mStatusBarWindowView.setHoverObserver(this::onStatusWindowHover);
         mUnfollow.add(() -> mStatusBarWindowView.setHoverObserver(null));
         observeTaskbarAdded();
     }
@@ -536,9 +544,14 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
      * display's taskbar hides on its own, and its status half stays with it (#486).
      */
     private void followAutoHide() {
-        Runnable report = () -> PcSingleBar.reportAutoHidden(mDisplayId,
-                PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)
-                        && !PcBarSettings.isBarRevealed(mContext, mDisplayId));
+        Runnable report = () -> {
+            // The taskbar's hidden listener runs within the report, if this changes its state.
+            mIsAutoHideChange = true;
+            PcSingleBar.reportAutoHidden(mDisplayId,
+                    PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)
+                            && !PcBarSettings.isBarRevealed(mContext, mDisplayId));
+            mIsAutoHideChange = false;
+        };
         report.run();
         observeSystemSetting(PcBarSettings.barRevealedKey(mDisplayId), report);
         // The display's own value, and the plain one it takes while it has none.
@@ -594,10 +607,44 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     private void unfollowBar() {
         mUnfollow.forEach(Runnable::run);
         mUnfollow.clear();
+        mAutoHideSlide.reset();
         if (mFloatAnimator != null) {
             mFloatAnimator.cancel();
         }
         mHandler.removeCallbacks(mHideTop);
+        mHandler.removeCallbacks(mReportStatusExit);
+    }
+
+    /**
+     * An exit can carry the pointer's last position inside the window, so the position does not
+     * tell whether the pointer left. A button pressed on the window ends the hover too, with the
+     * pointer still there: it is over the window again once released, else it left after a while.
+     */
+    private void onStatusWindowHover(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_HOVER_ENTER:
+                mHandler.removeCallbacks(mReportStatusExit);
+                if (PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)) {
+                    PcBarSettings.writeStatusEnter(mContext, mDisplayId);
+                }
+                break;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                mHandler.removeCallbacks(mReportStatusExit);
+                if (event.getButtonState() != 0) {
+                    mHandler.postDelayed(mReportStatusExit, TOUCH_HIDE_DELAY_MS);
+                } else {
+                    mReportStatusExit.run();
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void reportStatusExit() {
+        if (PcBarSettings.isTaskbarAutoHideOnDisplay(mContext, mDisplayId)) {
+            PcBarSettings.writeStatusExit(mContext, mDisplayId);
+        }
     }
 
     /** Runs {@code action} on each change of the Settings.System {@code name}, until unfollowed. */
@@ -732,55 +779,95 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
     }
 
     /**
-     * Auto hide of the top bar: the pointer reaching the edge strip (or a touch on it) shows the
-     * bar, drawn over the apps, and it hides again a moment after the pointer leaves it.
+     * Auto hide of the top bar: it hides while a window fills the screen (the launcher reports it,
+     * PcBarSettings.WINDOW_FILLS_SCREEN), and stays shown without one, since every other window is
+     * kept below it. While it is hidden, the pointer reaching the edge strip (or a touch on it)
+     * shows it over the window, and it hides again a moment after the pointer leaves it.
      */
-    private void followPointerAtTopEdge() {
-        if (!isAutoHideTopBar()) {
-            return;
-        }
-        mStatusBarWindowView.setOnHoverListener((view, event) -> {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_HOVER_ENTER:
-                case MotionEvent.ACTION_HOVER_MOVE:
-                    setTopRevealed(true);
-                    mHandler.removeCallbacks(mHideTop);
-                    break;
-                case MotionEvent.ACTION_HOVER_EXIT:
-                    // Moving onto a child also exits the window's own view: only leaving counts.
-                    if (event.getX() >= 0 && event.getX() < view.getWidth()
-                            && event.getY() >= 0 && event.getY() < view.getHeight()) {
-                        break;
-                    }
-                    mHandler.removeCallbacks(mHideTop);
-                    mHandler.postDelayed(mHideTop, HIDE_DELAY_MS);
-                    break;
-                default:
-                    break;
-            }
-            return false;
-        });
+    private void followTopBarAutoHide() {
+        mIsScreenFilled = PcBarSettings.isScreenFilled(mContext, mDisplayId);
+        mIsTopShown = !mIsScreenFilled;
+        mTopRevealed = mIsTopShown;
+        observeSystemSetting(PcBarSettings.windowFillsScreenKey(mDisplayId),
+                this::onScreenFilledChanged);
+        mStatusBarWindowView.setHoverObserver(this::onTopBarHover);
+        mUnfollow.add(() -> mStatusBarWindowView.setHoverObserver(null));
         mStatusBarWindowView.setOnTouchListener((view, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                setTopRevealed(true);
-                mHandler.removeCallbacks(mHideTop);
-                mHandler.postDelayed(mHideTop, TOUCH_HIDE_DELAY_MS);
+                setTopShown(true);
+                hideTopAfter(TOUCH_HIDE_DELAY_MS);
             }
             return false;
         });
     }
 
-    private void setTopRevealed(boolean revealed) {
+    private void onScreenFilledChanged() {
+        boolean isFilled = PcBarSettings.isScreenFilled(mContext, mDisplayId);
+        if (isFilled == mIsScreenFilled) {
+            return;
+        }
+        mIsScreenFilled = isFilled;
+        if (!isFilled) {
+            mHandler.removeCallbacks(mHideTop);
+            setTopShown(true);
+        } else if (!mIsPointerOnTop) {
+            // With the pointer on the bar, it hides once the pointer leaves.
+            hideTopAfter(HIDE_DELAY_MS);
+        }
+    }
+
+    /** As {@link #onStatusWindowHover}: an exit's position does not tell whether it is one. */
+    private void onTopBarHover(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_HOVER_ENTER:
+            case MotionEvent.ACTION_HOVER_MOVE:
+                mIsPointerOnTop = true;
+                mHandler.removeCallbacks(mHideTop);
+                setTopShown(true);
+                break;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                mIsPointerOnTop = false;
+                hideTopAfter(event.getButtonState() != 0 ? TOUCH_HIDE_DELAY_MS : HIDE_DELAY_MS);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void hideTopAfter(long delayMs) {
+        mHandler.removeCallbacks(mHideTop);
+        mHandler.postDelayed(mHideTop, delayMs);
+    }
+
+    private void setTopShown(boolean shown) {
+        // A window that no longer fills the screen is below the bar: there is nothing to uncover.
+        if (!shown && !mIsScreenFilled) {
+            return;
+        }
         // A launch animation or an open shade has the window at full height: it hides afterwards.
-        if (!revealed && mCurrentState.mIsLaunchAnimationRunning) {
-            mHandler.postDelayed(mHideTop, HIDE_DELAY_MS);
+        if (!shown && mCurrentState.mIsLaunchAnimationRunning) {
+            hideTopAfter(HIDE_DELAY_MS);
             return;
         }
-        if (revealed == mTopRevealed) {
+        if (shown == mIsTopShown) {
             return;
         }
-        mTopRevealed = revealed;
-        apply(mCurrentState);
+        mIsTopShown = shown;
+        if (shown) {
+            // The window is the bar's height from the start of the slide in to the end of the one
+            // out, and the edge strip in between.
+            mTopRevealed = true;
+            apply(mCurrentState);
+            mAutoHideSlide.showFromTop(mBarHeight);
+        } else {
+            mAutoHideSlide.hideToTop(mBarHeight, () -> {
+                mTopRevealed = false;
+                apply(mCurrentState);
+                // Not drawn in the strip (applyTopEdgeContent), so back in place for what draws the
+                // bar without showing it: a launch animation.
+                mAutoHideSlide.reset();
+            });
+        }
     }
 
     private void applyTaskbarHidden() {

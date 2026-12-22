@@ -217,9 +217,10 @@ object PcBarSettings {
     const val TASKBAR_AUTO_HIDE = "pc_taskbar_autohide"
 
     /**
-     * Auto hide of the top bar of the two bars layout: it hides until the pointer reaches the
-     * screen's top edge, and reserves no space while hidden. The single bar has no top bar and
-     * ignores it. Off when unset.
+     * Auto hide of the top bar of the two bars layout: while a window fills the screen
+     * ([WINDOW_FILLS_SCREEN]) it hides until the pointer reaches the screen's top edge. A maximized
+     * window takes its space, and every other window stays below it (the shell's DisplayLayout).
+     * The single bar has no top bar and ignores it. Off when unset.
      *
      * Both replace pc_bar_autohide, which hid the two bars together: the settings database copies
      * its value to each of them once, when it upgrades (SettingsProvider, version 239), and keeps
@@ -233,6 +234,13 @@ object PcBarSettings {
      * the same display follows it ([barRevealedKey]).
      */
     const val BAR_REVEALED = "pc_bar_revealed"
+
+    /**
+     * Settings.System, written by the launcher's taskbar: 1 while a window fills the screen of its
+     * display (a maximized or fullscreen one), the same test the taskbar's own auto hide uses. The
+     * auto hidden top bar stays shown without one ([windowFillsScreenKey]).
+     */
+    const val WINDOW_FILLS_SCREEN = "pc_window_fills_screen"
 
     /**
      * Settings.System, written by the launcher's taskbar: width in pixels of the 3 navigation
@@ -272,12 +280,14 @@ object PcBarSettings {
         )
 
     /**
-     * Settings.System, written by the single bar's status window when the pointer leaves it
-     * upwards: the time of that exit (SystemClock.uptimeMillis), so each exit is a change. The
-     * launcher's auto hidden taskbar hides as when the pointer leaves the taskbar itself: the
-     * pointer moved onto this window from the taskbar, and only SystemUI sees it leave (#313).
+     * Settings.System, written by the single bar's status window: [STATUS_EXIT_POINTER_ON] while
+     * the pointer is over it, else the time the pointer left it (SystemClock.uptimeMillis), so each
+     * exit is a change. The launcher's auto hidden taskbar stays shown in the first case and hides
+     * as when the pointer leaves the taskbar itself in the second: only SystemUI sees the pointer
+     * over this window (#313). Launcher3's PcBar has the same name and value: change them together.
      */
     const val STATUS_EXIT = "pc_bar_status_exit"
+    private const val STATUS_EXIT_POINTER_ON = 0L
 
     /** Each display's taskbar hides on its own: the exit goes to that display's (#486). */
     @JvmStatic
@@ -286,6 +296,17 @@ object PcBarSettings {
             context.contentResolver,
             keyOfDisplay(STATUS_EXIT, displayId),
             android.os.SystemClock.uptimeMillis(),
+            UserHandle.USER_CURRENT,
+        )
+    }
+
+    /** The pointer came onto the status window of [displayId]: its taskbar stays shown. */
+    @JvmStatic
+    fun writeStatusEnter(context: Context, displayId: Int) {
+        Settings.System.putLongForUser(
+            context.contentResolver,
+            keyOfDisplay(STATUS_EXIT, displayId),
+            STATUS_EXIT_POINTER_ON,
             UserHandle.USER_CURRENT,
         )
     }
@@ -496,6 +517,18 @@ object PcBarSettings {
 
     /** Each display's taskbar reports its own ([BAR_REVEALED], #486). */
     @JvmStatic fun barRevealedKey(displayId: Int): String = keyOfDisplay(BAR_REVEALED, displayId)
+
+    @JvmStatic
+    fun windowFillsScreenKey(displayId: Int): String = keyOfDisplay(WINDOW_FILLS_SCREEN, displayId)
+
+    @JvmStatic
+    fun isScreenFilled(context: Context, displayId: Int): Boolean =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            windowFillsScreenKey(displayId),
+            0,
+            UserHandle.USER_CURRENT,
+        ) != 0
 
     @JvmStatic
     fun isBarRevealed(context: Context, displayId: Int): Boolean =
