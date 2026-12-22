@@ -43,8 +43,12 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.annotation.UserIdInt;
+import android.app.ActivityOptions;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
 import android.content.PermissionChecker;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
@@ -592,7 +596,9 @@ final class KeyGestureController {
                 List.of(KeyGestureEvent.KEY_GESTURE_TYPE_ACCESSIBILITY_SHORTCUT_CHORD,
                         KeyGestureEvent.KEY_GESTURE_TYPE_ACCESSIBILITY_SHORTCUT,
                         KeyGestureEvent.KEY_GESTURE_TYPE_TAKE_SCREENSHOT,
-                        KeyGestureEvent.KEY_GESTURE_TYPE_SCREENSHOT_CHORD),
+                        KeyGestureEvent.KEY_GESTURE_TYPE_SCREENSHOT_CHORD,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY),
                 new LocalKeyGestureEventHandler());
     }
 
@@ -2161,11 +2167,52 @@ final class KeyGestureController {
                                 getScreenshotChordLongPressDelay());
                     }
                     break;
+                case KeyGestureEvent.KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB:
+                    if (complete) {
+                        openGameHub(event.getDisplayId());
+                    }
+                    break;
+                case KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY:
+                    if (complete) {
+                        saveGameReplay();
+                    }
+                    break;
                 default:
                     Log.w(TAG, "Received a key gesture " + event
                             + " that was not registered by this handler");
             }
         }
+    }
+
+    // PC: Games (packages/apps/PcGames), the game hub and its instant replay.
+    private static final String GAMES_PACKAGE = "org.lineageos.pcgames";
+    private static final String GAMES_ACTION_OPEN_HUB = GAMES_PACKAGE + ".action.OPEN_HUB";
+    private static final String GAMES_ACTION_SAVE_REPLAY = GAMES_PACKAGE + ".action.SAVE_REPLAY";
+    private static final String GAMES_REPLAY_RECEIVER = GAMES_PACKAGE + ".replay.ReplayCommandReceiver";
+    private static final String GAMES_PERMISSION_CONTROL_REPLAY =
+            GAMES_PACKAGE + ".permission.CONTROL_REPLAY";
+
+    /** Opens the game hub on the display of the controller's Home button, for the current user. */
+    private void openGameHub(int displayId) {
+        final Intent intent = new Intent(GAMES_ACTION_OPEN_HUB).setPackage(GAMES_PACKAGE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        final ActivityOptions options = ActivityOptions.makeBasic();
+        if (displayId != Display.INVALID_DISPLAY) {
+            options.setLaunchDisplayId(displayId);
+        }
+        try {
+            mContext.startActivityAsUser(intent, options.toBundle(), UserHandle.CURRENT);
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "Games is not installed: " + e.getMessage());
+        }
+    }
+
+    /** Asks Games to save its instant replay. Only Games' receiver, behind its signature permission. */
+    private void saveGameReplay() {
+        final Intent intent = new Intent(GAMES_ACTION_SAVE_REPLAY)
+                .setComponent(new ComponentName(GAMES_PACKAGE, GAMES_REPLAY_RECEIVER))
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        mContext.sendBroadcastAsUser(intent, UserHandle.CURRENT, GAMES_PERMISSION_CONTROL_REPLAY);
     }
 
     // TODO(b/416681006): Add more state and verification code common to all stages.

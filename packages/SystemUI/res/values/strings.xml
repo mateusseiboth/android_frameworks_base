@@ -5081,6 +5081,10 @@
     <string name="accessibility_clipboard_history">Clipboard history</string>
     <!-- Shortcut helper: Meta+V opens the desktop status bar's clipboard history. [CHAR LIMIT=70] -->
     <string name="group_system_access_clipboard_history">View clipboard history</string>
+    <!-- PC: keyboard shortcut that opens Games, the game hub [CHAR LIMIT=70] -->
+    <string name="group_system_open_game_hub">Open Games</string>
+    <!-- PC: keyboard shortcut that saves the last seconds of play that Games keeps [CHAR LIMIT=70] -->
+    <string name="group_system_save_game_replay">Save the game replay</string>
     <!-- Name of the desktop status bar's arrow that shows the tray icons of Linux apps that do not fit. [CHAR LIMIT=40] -->
     <string name="accessibility_linux_tray_overflow">More tray icons</string>
     <!-- Name and tooltip of a Bluetooth device's battery in the desktop status bar, e.g. "MX Keys: 80% battery". [CHAR LIMIT=NONE] -->

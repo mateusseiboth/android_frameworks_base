@@ -124,6 +124,11 @@ final class InputGestureManager {
                     /* allowCaptureByFocusedWindow = */false),
             createKeyGesture(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON,
                     KeyGestureEvent.KEY_GESTURE_TYPE_ACCESSIBILITY_SHORTCUT,
+                    /* allowCaptureByFocusedWindow = */false),
+            // The controller's Home button opens Games, the game hub. A controller button is not
+            // a key the keyboard page can record, so it stays as it is.
+            createKeyGesture(KeyEvent.KEYCODE_BUTTON_MODE, /* modifierState = */0,
+                    KeyGestureEvent.KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB,
                     /* allowCaptureByFocusedWindow = */false));
 
     private static final Map<InputGestureData.Trigger, InputGestureData> PC_FIXED_BY_TRIGGER =
@@ -323,6 +328,14 @@ final class InputGestureManager {
                         KeyEvent.KEYCODE_MINUS,
                         KeyEvent.META_META_ON,
                         KeyGestureEvent.KEY_GESTURE_TYPE_MINIMIZE_FREEFORM_WINDOW,
+                        /* allowCaptureByFocusedWindow = */false
+                ));
+        // PC: Meta+Alt+R saves the instant replay of Games (packages/apps/PcGames).
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_R,
+                        KeyEvent.META_META_ON | KeyEvent.META_ALT_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
                         /* allowCaptureByFocusedWindow = */false
                 ));
         // PC: Meta+Shift+T keeps the focused desktop window on top of its desk, or stops it.
