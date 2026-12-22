@@ -8585,6 +8585,16 @@ public final class Settings {
         public static final String PC_DEVICE_PROFILE_ID = "pc_device_profile_id";
 
         /**
+         * Mobile mode: the user's edits of the chosen profile, one {@code key=value} per line, keys
+         * as in the profile file ({@code Build.MODEL}, ...), plus {@code Base=<profile id>}. Only
+         * the fields that differ from the profile are kept, and only while that profile is chosen.
+         * Unset = the profile as shipped. Written by {@code MobileModeController}; a line that
+         * does not pass {@code DeviceProfileEdit} is ignored and its field keeps the profile value.
+         * @hide
+         */
+        public static final String PC_DEVICE_PROFILE_EDITS = "pc_device_profile_edits";
+
+        /**
          * Mobile mode: extra packages to mark, comma separated, besides the default ones.
          * @hide
          */

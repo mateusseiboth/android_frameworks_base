@@ -110,6 +110,7 @@ class CoreSettingsObserver extends ContentObserver {
         sSecureSettingToTypeMap.put(Settings.Secure.STYLUS_POINTER_ICON_ENABLED, int.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ENABLED, int.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ID, String.class);
+        sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_EDITS, String.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_PACKAGES, String.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_GENERATION, int.class);
         sSecureSettingToTypeMap.put(Settings.Secure.PC_DEVICE_PROFILE_ALL_APPS, int.class);
@@ -287,12 +288,22 @@ class CoreSettingsObserver extends ContentObserver {
     /** The mobile mode profile id of this user, from the cached core settings; null if none. */
     @Nullable
     String getMobileModeProfileId(@UserIdInt int userId) {
+        return readMobileModeString(userId, Settings.Secure.PC_DEVICE_PROFILE_ID);
+    }
+
+    /** The user's edits of that profile, from the cached core settings; null if none. */
+    @Nullable
+    String getMobileModeEdits(@UserIdInt int userId) {
+        return readMobileModeString(userId, Settings.Secure.PC_DEVICE_PROFILE_EDITS);
+    }
+
+    @Nullable
+    private String readMobileModeString(@UserIdInt int userId, String key) {
         synchronized (mLock) {
             final Bundle user = mCoreSettingsPerUser.get(userId);
             final Bundle settings = user == null ? null
                     : user.getBundle(String.valueOf(Context.DEVICE_ID_DEFAULT));
-            return settings == null ? null
-                    : settings.getString(Settings.Secure.PC_DEVICE_PROFILE_ID);
+            return settings == null ? null : settings.getString(key);
         }
     }
 

@@ -20,6 +20,7 @@ import android.os.FileUtils;
 import android.util.ArrayMap;
 import android.util.Slog;
 
+import com.android.internal.pc.DeviceProfileEdit;
 import com.android.internal.pc.DeviceProfileProvider;
 import com.android.internal.pc.MobileModePlan;
 
@@ -41,26 +42,33 @@ final class MobileModeProps {
     private static final String TAG = "PcMobileMode";
     private static final File DIR = new File("/data/system/pc-mobile-mode");
 
-    // The profile id written last for each user, so the file is rewritten only when it changes.
+    // The profile id and edits written last for each user, so the file is rewritten only when
+    // one of them changes.
     private final ArrayMap<Integer, String> mWritten = new ArrayMap<>();
 
-    /** Makes sure the file of this user holds the properties of this profile. Never throws. */
-    synchronized void ensureWritten(int userId, @Nullable String profileId) {
+    /**
+     * Makes sure the file of this user holds the properties of this profile with the user's
+     * edits ({@code Settings.Secure.PC_DEVICE_PROFILE_EDITS}, may be null). Never throws.
+     */
+    synchronized void ensureWritten(int userId, @Nullable String profileId,
+            @Nullable String edits) {
         final String id = profileId == null ? "" : profileId;
-        if (id.equals(mWritten.get(userId))) {
+        final String written = id + '\n' + (edits == null ? "" : edits);
+        if (written.equals(mWritten.get(userId))) {
             return;
         }
         try {
-            write(userId, id);
-            mWritten.put(userId, id);
+            write(userId, id, edits);
+            mWritten.put(userId, written);
         } catch (IOException | RuntimeException e) {
             Slog.w(TAG, "Cannot write the property overrides of user " + userId, e);
         }
     }
 
-    private void write(int userId, String profileId) throws IOException {
-        final Map<String, String> props = new TreeMap<>(MobileModePlan
-                .create(new DeviceProfileProvider().find(profileId)).getProps());
+    private void write(int userId, String profileId, @Nullable String edits) throws IOException {
+        final Map<String, String> props = new TreeMap<>(MobileModePlan.create(
+                DeviceProfileEdit.apply(new DeviceProfileProvider().find(profileId), edits))
+                .getProps());
         final StringBuilder text = new StringBuilder();
         props.forEach((name, value) -> text.append(name).append('=').append(value).append('\n'));
         DIR.mkdirs();
