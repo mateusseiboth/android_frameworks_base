@@ -271,8 +271,6 @@ import com.android.server.uri.NeededUriGrants;
 import com.android.server.utils.AnrTimer;
 import com.android.server.wm.ActivityServiceConnectionsHolder;
 
-import dalvik.system.VMRuntime;
-
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -5038,35 +5036,14 @@ public final class ActiveServices {
         }
     }
 
-    // Chromium (Chrome 150, Brave) declares native only isolated services (nativeService) for its
-    // renderers and has no fallback when bindService() returns false for them: no renderer ever
-    // starts and the page never draws (#167). The services run in the native zygote and work, so
-    // they are on by default. persist.pc.native_services=false turns them off (#196).
-    private static boolean isNativeServiceDisabled(ServiceInfo sInfo) {
-        if ((sInfo.flags & ServiceInfo.FLAG_NATIVE_SERVICE) == 0) {
-            return false;
+    // A native service run by NativeServiceHost in a managed process gets its library and entry
+    // point in metaData; the native path passes them to native_activity_thread instead (#505).
+    private ServiceInfo getServiceInfoForCreate(ServiceRecord r) {
+        if (!r.isHostedNativeService()) {
+            return r.serviceInfo;
         }
-        return !SystemProperties.getBoolean("persist.pc.native_services", true)
-                || isNativeBridgeAbi(sInfo.applicationInfo.primaryCpuAbi);
-    }
-
-    // The native app zygote dlopens the service library with the host linker; it has no native
-    // bridge. An app installed with an ABI the CPU only runs through translation (an ARM only
-    // Chromium build such as Titanium, or Edge from an ARM split) killed that zygote at once
-    // ("libchrome.so is for EM_AARCH64 instead of EM_X86_64"), the start failure force stopped
-    // the app's GPU process too, and no page ever loaded (#505). Refusing the bind lets Chromium
-    // fall back to its regular sandboxed services, which the managed app zygote runs through the
-    // native bridge. ro.dalvik.vm.isa.<isa> is set only for translated instruction sets.
-    private static boolean isNativeBridgeAbi(String abi) {
-        if (TextUtils.isEmpty(abi)) {
-            return false;
-        }
-        try {
-            return !TextUtils.isEmpty(
-                    SystemProperties.get("ro.dalvik.vm.isa." + VMRuntime.getInstructionSet(abi)));
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
+        return NativeApplicationThreadWrapper.withNativeServiceEntry(mAm.getPackageManager(),
+                r.serviceInfo, r.userId);
     }
 
     private ServiceLookupResult retrieveServiceLocked(Intent service,
@@ -5271,12 +5248,6 @@ public final class ActiveServices {
                 if (sInfo == null) {
                     Slog.w(TAG_SERVICE, "Unable to start service " + service + " U=" + userId +
                           ": not found");
-                    return null;
-                }
-                if (isNativeServiceDisabled(sInfo)) {
-                    Slog.w(TAG_SERVICE, "Native service " + sInfo.name + " is off for "
-                            + sInfo.packageName + " (persist.pc.native_services=false or ABI "
-                            + sInfo.applicationInfo.primaryCpuAbi + " needs the native bridge)");
                     return null;
                 }
                 if (instanceName != null
@@ -6590,7 +6561,7 @@ public final class ActiveServices {
                     // that the process is in correct state before it tries to do anything.
                     batch.triggerUpdate(OOM_ADJ_REASON_BIND_SERVICE);
                 }
-                thread.scheduleCreateService(r, r.serviceInfo,
+                thread.scheduleCreateService(r, getServiceInfoForCreate(r),
                         null /* compatInfo (unused but need to keep method signature) */,
                         app.getReportedProcState());
                 r.postNotification(false);

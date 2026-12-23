@@ -58,8 +58,10 @@ import android.os.IBinder;
 import android.os.NativeZygoteProcess;
 import android.os.PowerExemptionManager;
 import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.Slog;
 import android.util.TimeUtils;
@@ -74,6 +76,8 @@ import com.android.server.am.psc.ServiceRecordInternal;
 import com.android.server.notification.NotificationManagerInternal;
 import com.android.server.uri.NeededUriGrants;
 import com.android.server.uri.UriPermissionOwner;
+
+import dalvik.system.VMRuntime;
 
 import java.io.PrintWriter;
 import java.lang.annotation.Retention;
@@ -1143,6 +1147,40 @@ final class ServiceRecord extends ServiceRecordInternal implements ComponentName
         mIsNativeIsolated = false;
     }
 
+    /**
+     * True when this android:nativeService service runs in a managed process, through
+     * {@link com.android.internal.os.NativeServiceHost}, instead of the native app zygote.
+     */
+    boolean isHostedNativeService() {
+        return (serviceInfo.flags & ServiceInfo.FLAG_NATIVE_SERVICE) != 0 && !mIsNativeIsolated;
+    }
+
+    // The native app zygote loads the service library with the host linker; it has no native
+    // bridge. An app installed with an ABI the CPU only runs through translation (an ARM only
+    // Chromium build such as Titanium, or Edge from an ARM split) killed that zygote at once
+    // ("libchrome.so is for EM_AARCH64 instead of EM_X86_64"). Refusing the bind was no way out
+    // either: Chromium has no fallback for a native service that does not start, so no renderer
+    // ever came up (#167, #505). Such a service runs in a managed process instead, where the
+    // library loads through the native bridge. persist.pc.native_services=false does the same for
+    // every app (#196).
+    private static boolean isNativeServiceHostedInAppProcess(ApplicationInfo ai) {
+        return !SystemProperties.getBoolean("persist.pc.native_services", true)
+                || isNativeBridgeAbi(ai.primaryCpuAbi);
+    }
+
+    // ro.dalvik.vm.isa.<isa> is set only for instruction sets the native bridge translates.
+    private static boolean isNativeBridgeAbi(String abi) {
+        if (TextUtils.isEmpty(abi)) {
+            return false;
+        }
+        try {
+            return !TextUtils.isEmpty(
+                    SystemProperties.get("ro.dalvik.vm.isa." + VMRuntime.getInstructionSet(abi)));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     public static ServiceRecord newEmptyInstanceForTest(ActivityManagerService ams) {
         return new ServiceRecord(ams);
     }
@@ -1191,7 +1229,8 @@ final class ServiceRecord extends ServiceRecordInternal implements ComponentName
 
         if (android.os.Flags.nativeFrameworkPrototype()) {
             mIsNativeIsolated = ((sInfo.flags & ServiceInfo.FLAG_NATIVE_SERVICE) != 0)
-                && ((sInfo.flags & ServiceInfo.FLAG_ISOLATED_PROCESS) != 0);
+                && ((sInfo.flags & ServiceInfo.FLAG_ISOLATED_PROCESS) != 0)
+                && !isNativeServiceHostedInAppProcess(sInfo.applicationInfo);
             if (mIsNativeIsolated) {
                 NativeZygoteProcess.prewarmNativeZygote();
             }
