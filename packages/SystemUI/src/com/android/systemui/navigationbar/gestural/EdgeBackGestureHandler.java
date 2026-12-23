@@ -310,10 +310,13 @@ public class EdgeBackGestureHandler {
     // from the apps once it moved sideways.
     private boolean mIsTrackpadDeskSwipe;
     private boolean mTrackpadDeskSwipeTaken;
-    // PC (#502): the start of a desk swipe, played again as Back's when no desk waits in the
-    // direction the fingers took; while it plays the swipe cannot become a desk swipe again.
-    @Nullable private MotionEvent mDeskSwipeDown;
-    private boolean mDeskSwipeTurningBack;
+    // PC (#502): a three finger swipe that started on the empty desk: Back goes on as usual and
+    // the swipe becomes a desk swipe only if, once it moves sideways, a desk waits that way.
+    private boolean mDeskSwipeCandidate;
+    // The three fake fingers of a touchpad swipe stand 100 px apart around the cursor
+    // (inputflinger's UncapturedGestureConverter), and the swipe starts with the leftmost one: the
+    // cursor is 100 px to the right of the first finger.
+    private static final float TRACKPAD_FAKE_FINGER_SPACING = 100f;
     private float mDeskSwipeThreshold;
     private boolean mIsButtonForcedVisible;
 
@@ -1195,12 +1198,11 @@ public class EdgeBackGestureHandler {
             // Verify if this is in within the touch region and we aren't in immersive mode, and
             // either the bouncer is showing or the notification panel is hidden
             displayBackGestureHandler.setBatchingEnabled(false);
-            mIsTrackpadDeskSwipe = mIsTrackpadThreeFingerSwipe && !mDeskSwipeTurningBack
-                    && isTrackpadDeskSwipeAllowed(ev.getDisplayId(), ev.getX(), ev.getY());
-            if (mIsTrackpadDeskSwipe) {
-                startTrackpadDeskSwipe(ev);
-                return;
-            }
+            mIsTrackpadDeskSwipe = false;
+            mTrackpadDeskSwipeTaken = false;
+            mDeskSwipeCandidate = mIsTrackpadThreeFingerSwipe
+                    && isTrackpadDeskSwipeAllowed(ev.getDisplayId(),
+                            ev.getX() + TRACKPAD_FAKE_FINGER_SPACING, ev.getY());
             if (mIsTrackpadThreeFingerSwipe) {
                 // Since trackpad gestures don't have zones, this will be determined later by the
                 // direction of the gesture. {@code mIsOnLeftEdge} is set to false to begin with.
@@ -1257,6 +1259,8 @@ public class EdgeBackGestureHandler {
                     displayBackGestureHandler.getExcludeRegion()));
         } else if (mIsTrackpadDeskSwipe) {
             onTrackpadDeskSwipe(ev);
+        } else if (mDeskSwipeCandidate && takeTrackpadDeskSwipeIfSideways(ev)) {
+            // From now on the swipe switches desks (onTrackpadDeskSwipe).
         } else if (mAllowGesture || mLogGesture) {
             boolean mLastFrameThresholdCrossed = mThresholdCrossed;
             if (!mThresholdCrossed) {
@@ -1355,43 +1359,6 @@ public class EdgeBackGestureHandler {
         return !THREE_FINGER_HORIZONTAL_BACK.equals(choice);
     }
 
-    private void startTrackpadDeskSwipe(MotionEvent ev) {
-        mAllowGesture = false;
-        mLogGesture = false;
-        mTrackpadDeskSwipeTaken = false;
-        mDownPoint.set(ev.getX(), ev.getY());
-        dropDeskSwipeDown();
-        mDeskSwipeDown = MotionEvent.obtain(ev);
-    }
-
-    private void dropDeskSwipeDown() {
-        if (mDeskSwipeDown != null) {
-            mDeskSwipeDown.recycle();
-            mDeskSwipeDown = null;
-        }
-    }
-
-    /**
-     * PC (#502): no desk waits in the direction the fingers took, so the swipe goes back: its
-     * start plays again through Back's path, then the event that showed the direction.
-     */
-    private void turnDeskSwipeIntoBack(MotionEvent ev) {
-        mIsTrackpadDeskSwipe = false;
-        MotionEvent down = mDeskSwipeDown;
-        mDeskSwipeDown = null;
-        if (down == null) {
-            return;
-        }
-        mDeskSwipeTurningBack = true;
-        try {
-            onMotionEvent(down);
-        } finally {
-            mDeskSwipeTurningBack = false;
-            down.recycle();
-        }
-        onMotionEvent(ev);
-    }
-
     /**
      * PC: one desk per swipe, without wrapping around, like GNOME: fingers moving left show the
      * desk on the right. Once the fingers move sideways the swipe is taken from the apps and the
@@ -1403,16 +1370,7 @@ public class EdgeBackGestureHandler {
         float dx = ev.getX() - mDownPoint.x;
         if (action == MotionEvent.ACTION_CANCEL) {
             mIsTrackpadDeskSwipe = false;
-            dropDeskSwipeDown();
             return;
-        }
-        if (action == MotionEvent.ACTION_MOVE && !mTrackpadDeskSwipeTaken) {
-            takeTrackpadDeskSwipeIfSideways(ev, Math.abs(dx),
-                    Math.abs(ev.getY() - mDownPoint.y));
-            return;
-        }
-        if (action == MotionEvent.ACTION_UP) {
-            dropDeskSwipeDown();
         }
         if (action != MotionEvent.ACTION_UP || !mTrackpadDeskSwipeTaken
                 || Math.abs(dx) < mDeskSwipeThreshold) {
@@ -1424,30 +1382,50 @@ public class EdgeBackGestureHandler {
         mDesktopModeOptional.ifPresent(dm -> dm.activateAdjacentDesk(displayId, next));
     }
 
-    private void takeTrackpadDeskSwipeIfSideways(MotionEvent ev, float absDx, float absDy) {
+    /**
+     * PC (#502): a swipe that started on the empty desk, once it moves sideways, switches desks if
+     * a desk waits in that direction: the Back that started with it is cancelled and the swipe is
+     * taken from the apps and the launcher. Otherwise it stays Back. Up or down it is left to the
+     * launcher (three fingers up is Overview).
+     *
+     * @return whether the swipe is a desk swipe now
+     */
+    private boolean takeTrackpadDeskSwipeIfSideways(MotionEvent ev) {
+        if (ev.getActionMasked() != MotionEvent.ACTION_MOVE) {
+            if (ev.getActionMasked() != MotionEvent.ACTION_POINTER_DOWN) {
+                mDeskSwipeCandidate = false;
+            }
+            return false;
+        }
+        float absDx = Math.abs(ev.getX() - mDownPoint.x);
+        float absDy = Math.abs(ev.getY() - mDownPoint.y);
         if (absDy > absDx && absDy > mTouchSlop) {
-            mIsTrackpadDeskSwipe = false;
-            dropDeskSwipeDown();
-            return;
+            mDeskSwipeCandidate = false;
+            return false;
         }
         if (absDx <= absDy || absDx <= mTouchSlop) {
-            return;
+            return false;
         }
+        mDeskSwipeCandidate = false;
         // Fingers moving left show the desk on the right.
         boolean next = ev.getX() < mDownPoint.x;
         boolean hasDesk = mDesktopModeOptional
                 .map(dm -> dm.hasAdjacentDesk(ev.getDisplayId(), next)).orElse(false);
         if (!hasDesk) {
-            turnDeskSwipeIntoBack(ev);
-            return;
+            return false;
         }
-        dropDeskSwipeDown();
+        if (mAllowGesture) {
+            cancelGesture(ev);
+        }
+        mLogGesture = false;
+        mIsTrackpadDeskSwipe = true;
         mTrackpadDeskSwipeTaken = true;
         DisplayBackGestureHandler displayBackGestureHandler = mDisplayBackGestureHandlers.get(
                 ev.getDisplayId());
         if (displayBackGestureHandler != null) {
             displayBackGestureHandler.pilferPointers();
         }
+        return true;
     }
 
     private void pilferPointers(int displayId) {
