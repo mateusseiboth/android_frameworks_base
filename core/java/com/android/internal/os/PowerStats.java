@@ -52,7 +52,14 @@ public final class PowerStats {
 
     private static final BatteryStatsHistory.VarintParceler VARINT_PARCELER =
             new BatteryStatsHistory.VarintParceler();
+    // Version 2 packs the three array lengths into the first word, one byte each.
     private static final byte PARCEL_FORMAT_VERSION = 2;
+    // Version 3 writes the array lengths as separate ints after the first word. It is written only
+    // when a length does not fit in a byte, so the history of every descriptor that fits keeps the
+    // version 2 layout. A PC whose acpi-cpufreq driver exposes one policy per CPU with 16 P-states
+    // each (20 threads on a Raptor Lake with HWP off in the firmware) has more than 255 CPU scaling
+    // steps, and the CPU descriptor did not fit in a byte (#533).
+    private static final byte PARCEL_FORMAT_VERSION_WIDE = 3;
 
     private static final int PARCEL_FORMAT_VERSION_MASK = 0x000000FF;
     private static final int PARCEL_FORMAT_VERSION_SHIFT =
@@ -60,18 +67,16 @@ public final class PowerStats {
     private static final int STATS_ARRAY_LENGTH_MASK = 0x0000FF00;
     private static final int STATS_ARRAY_LENGTH_SHIFT =
             Integer.numberOfTrailingZeros(STATS_ARRAY_LENGTH_MASK);
-    public static final int MAX_STATS_ARRAY_LENGTH =
-            (1 << Integer.bitCount(STATS_ARRAY_LENGTH_MASK)) - 1;
     private static final int STATE_STATS_ARRAY_LENGTH_MASK = 0x00FF0000;
     private static final int STATE_STATS_ARRAY_LENGTH_SHIFT =
             Integer.numberOfTrailingZeros(STATE_STATS_ARRAY_LENGTH_MASK);
-    public static final int MAX_STATE_STATS_ARRAY_LENGTH =
-            (1 << Integer.bitCount(STATE_STATS_ARRAY_LENGTH_MASK)) - 1;
     private static final int UID_STATS_ARRAY_LENGTH_MASK = 0xFF000000;
     private static final int UID_STATS_ARRAY_LENGTH_SHIFT =
             Integer.numberOfTrailingZeros(UID_STATS_ARRAY_LENGTH_MASK);
-    public static final int MAX_UID_STATS_ARRAY_LENGTH =
-            (1 << Integer.bitCount(UID_STATS_ARRAY_LENGTH_MASK)) - 1;
+    private static final int MAX_PACKED_ARRAY_LENGTH = 0xFF;
+    public static final int MAX_STATS_ARRAY_LENGTH = 0xFFFF;
+    public static final int MAX_STATE_STATS_ARRAY_LENGTH = 0xFFFF;
+    public static final int MAX_UID_STATS_ARRAY_LENGTH = 0xFFFF;
 
     /**
      * Descriptor of the stats collected for a given power component (e.g. CPU, WiFi etc).
@@ -218,15 +223,11 @@ public final class PowerStats {
          * Writes the Descriptor into the parcel.
          */
         public void writeSummaryToParcel(Parcel parcel) {
-            int firstWord = ((PARCEL_FORMAT_VERSION << PARCEL_FORMAT_VERSION_SHIFT)
-                             & PARCEL_FORMAT_VERSION_MASK)
-                            | ((statsArrayLength << STATS_ARRAY_LENGTH_SHIFT)
-                               & STATS_ARRAY_LENGTH_MASK)
-                            | ((stateStatsArrayLength << STATE_STATS_ARRAY_LENGTH_SHIFT)
-                               & STATE_STATS_ARRAY_LENGTH_MASK)
-                            | ((uidStatsArrayLength << UID_STATS_ARRAY_LENGTH_SHIFT)
-                               & UID_STATS_ARRAY_LENGTH_MASK);
-            parcel.writeInt(firstWord);
+            if (hasPackableArrayLengths()) {
+                writePackedArrayLengths(parcel);
+            } else {
+                writeWideArrayLengths(parcel);
+            }
             parcel.writeInt(powerComponentId);
             parcel.writeString(name);
             parcel.writeInt(stateLabels.size());
@@ -237,6 +238,32 @@ public final class PowerStats {
             extras.writeToParcel(parcel, 0);
         }
 
+        private boolean hasPackableArrayLengths() {
+            return statsArrayLength <= MAX_PACKED_ARRAY_LENGTH
+                    && stateStatsArrayLength <= MAX_PACKED_ARRAY_LENGTH
+                    && uidStatsArrayLength <= MAX_PACKED_ARRAY_LENGTH;
+        }
+
+        private void writePackedArrayLengths(Parcel parcel) {
+            int firstWord = ((PARCEL_FORMAT_VERSION << PARCEL_FORMAT_VERSION_SHIFT)
+                             & PARCEL_FORMAT_VERSION_MASK)
+                            | ((statsArrayLength << STATS_ARRAY_LENGTH_SHIFT)
+                               & STATS_ARRAY_LENGTH_MASK)
+                            | ((stateStatsArrayLength << STATE_STATS_ARRAY_LENGTH_SHIFT)
+                               & STATE_STATS_ARRAY_LENGTH_MASK)
+                            | ((uidStatsArrayLength << UID_STATS_ARRAY_LENGTH_SHIFT)
+                               & UID_STATS_ARRAY_LENGTH_MASK);
+            parcel.writeInt(firstWord);
+        }
+
+        private void writeWideArrayLengths(Parcel parcel) {
+            parcel.writeInt((PARCEL_FORMAT_VERSION_WIDE << PARCEL_FORMAT_VERSION_SHIFT)
+                            & PARCEL_FORMAT_VERSION_MASK);
+            parcel.writeInt(statsArrayLength);
+            parcel.writeInt(stateStatsArrayLength);
+            parcel.writeInt(uidStatsArrayLength);
+        }
+
         /**
          * Reads a Descriptor from the parcel.  If the parcel has an incompatible format,
          * returns null.
@@ -245,17 +272,25 @@ public final class PowerStats {
         public static Descriptor readSummaryFromParcel(Parcel parcel) {
             int firstWord = parcel.readInt();
             int version = (firstWord & PARCEL_FORMAT_VERSION_MASK) >>> PARCEL_FORMAT_VERSION_SHIFT;
-            if (version != PARCEL_FORMAT_VERSION) {
+            int statsArrayLength;
+            int stateStatsArrayLength;
+            int uidStatsArrayLength;
+            if (version == PARCEL_FORMAT_VERSION) {
+                statsArrayLength =
+                        (firstWord & STATS_ARRAY_LENGTH_MASK) >>> STATS_ARRAY_LENGTH_SHIFT;
+                stateStatsArrayLength = (firstWord & STATE_STATS_ARRAY_LENGTH_MASK)
+                        >>> STATE_STATS_ARRAY_LENGTH_SHIFT;
+                uidStatsArrayLength =
+                        (firstWord & UID_STATS_ARRAY_LENGTH_MASK) >>> UID_STATS_ARRAY_LENGTH_SHIFT;
+            } else if (version == PARCEL_FORMAT_VERSION_WIDE) {
+                statsArrayLength = parcel.readInt();
+                stateStatsArrayLength = parcel.readInt();
+                uidStatsArrayLength = parcel.readInt();
+            } else {
                 Slog.w(TAG, "Cannot read PowerStats from Parcel - the parcel format version has "
                            + "changed from " + version + " to " + PARCEL_FORMAT_VERSION);
                 return null;
             }
-            int statsArrayLength =
-                    (firstWord & STATS_ARRAY_LENGTH_MASK) >>> STATS_ARRAY_LENGTH_SHIFT;
-            int stateStatsArrayLength =
-                    (firstWord & STATE_STATS_ARRAY_LENGTH_MASK) >>> STATE_STATS_ARRAY_LENGTH_SHIFT;
-            int uidStatsArrayLength =
-                    (firstWord & UID_STATS_ARRAY_LENGTH_MASK) >>> UID_STATS_ARRAY_LENGTH_SHIFT;
             int powerComponentId = parcel.readInt();
             String name = parcel.readString();
             int stateLabelCount = parcel.readInt();
