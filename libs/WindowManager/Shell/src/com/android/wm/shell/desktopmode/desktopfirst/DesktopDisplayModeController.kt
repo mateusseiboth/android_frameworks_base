@@ -34,6 +34,7 @@ import android.view.IWindowManager
 import android.view.InputDevice
 import android.view.WindowManager.TRANSIT_CHANGE
 import android.window.DesktopExperienceFlags
+import android.window.DisplayAreaInfo
 import android.window.WindowContainerToken
 import android.window.WindowContainerTransaction
 import com.android.internal.annotations.VisibleForTesting
@@ -143,8 +144,23 @@ class DesktopDisplayModeController(
         }
     }
 
+    // PC (#531): the server resets the display's windowing mode when a user switch applies the
+    // new user's display settings (no saved mode: a freeform display goes back to fullscreen),
+    // after this controller already saw the display in the right mode. Nothing asked again, so a
+    // PC booted into a touch-first display (tablet layout) until SystemUI restarted. Follow the
+    // display's own mode: a change away from the target is put back.
+    private val defaultDisplayAreaListener =
+        object : RootTaskDisplayAreaOrganizer.RootTaskDisplayAreaListener {
+            override fun onDisplayAreaInfoChanged(displayAreaInfo: DisplayAreaInfo) {
+                val mode = displayAreaInfo.configuration.windowConfiguration.windowingMode
+                if (mode == getTargetWindowingModeForDefaultDisplay()) return
+                updateDefaultDisplayWindowingMode()
+            }
+        }
+
     private fun onInit() {
         shellCommandHandler.addDumpCallback(this::dump, this)
+        rootTaskDisplayAreaOrganizer.registerListener(DEFAULT_DISPLAY, defaultDisplayAreaListener)
         if (Flags.enableDesktopFirstUserChangeBugfix()) {
             shellController.addUserChangeListener(
                 object : UserChangeListener {
