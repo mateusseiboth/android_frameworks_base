@@ -144,18 +144,24 @@ constructor(
     override fun pilferPointers() = inputMonitorCompat.pilferPointers()
 
     override fun isValidTrackpadBackGesture(): Boolean {
-        // for trackpad gestures, unless the whole screen is excluded region, 3-finger swipe
+        // For trackpad gestures, unless the whole screen is excluded region, 3-finger swipe
         // gestures are allowed even if the cursor is in the excluded region.
         val insets =
             windowManager.currentWindowMetrics.windowInsets.getInsets(
                 WindowInsets.Type.systemBars()
             )
-        return !excludeRegion.bounds.contains(
-            insets.left,
-            insets.top,
-            displaySize.x - insets.right,
-            displaySize.y - insets.bottom,
-        )
+        val usable =
+            Region(
+                insets.left,
+                insets.top,
+                displaySize.x - insets.right,
+                displaySize.y - insets.bottom,
+            )
+        // Compare the region itself, never its bounding box: the exclusion of a maximized freeform
+        // window is a frame of edge handles and header buttons whose bounding box spans the whole
+        // screen while the middle is free (#502). Only a region that leaves nothing uncovered
+        // blocks the swipe.
+        return usable.op(excludeRegion, Region.Op.DIFFERENCE)
     }
 
     override fun getExcludeRegion() = excludeRegion
