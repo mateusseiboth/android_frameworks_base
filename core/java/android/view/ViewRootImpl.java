@@ -2275,7 +2275,12 @@ public final class ViewRootImpl implements ViewParent,
 
     /** Set whether this ViewRootImpl is allowed to enable force invert (expanded dark theme). */
     public void setForceInvertAllowed(boolean allowed) {
+        if (mForceInvertAllowed == allowed) return;
         mForceInvertAllowed = allowed;
+        // The renderer is usually set up before callers can reach the root (the view is attached
+        // only after setView), so the first force dark type was already decided with the old
+        // value. Decide it again, or the opt out would only apply after an unrelated change.
+        updateForceDarkMode();
     }
 
     private @ForceDarkType.ForceDarkTypeDef int determineForceInvertDarkOverride(

@@ -77,6 +77,17 @@ public class WindowDecorLinearLayout extends LinearLayout implements TaskFocusSt
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // The header picks its own button colors from what the app asks for (light or dark caption
+        // bar). With "make more apps dark" on, the system inverts light themed windows, which turns
+        // those dark buttons white over a white app bar and makes them invisible (#417).
+        if (getViewRootImpl() != null) {
+            getViewRootImpl().setForceInvertAllowed(false);
+        }
+    }
+
+    @Override
     public void setTaskFocusState(boolean focused) {
         mIsTaskFocused = focused;
 
