@@ -16,9 +16,13 @@
 
 package com.android.systemui.desktop
 
+import android.app.ActivityManager
 import android.app.ActivityTaskManager
 import android.app.WindowConfiguration
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -79,6 +83,7 @@ constructor(
 
     override fun start() {
         val startedWith = layout()
+        Log.i(TAG, "Started for user ${userTracker.userId} (current ${currentUser()}) with $startedWith")
         taskbarAutoHide = PcBarSettings.isTaskbarAutoHide(context)
         val observer =
             object : ContentObserver(handler) {
@@ -131,17 +136,56 @@ constructor(
                  * timeout, and goes on with the new process.
                  */
                 override fun onBeforeUserSwitching(newUser: Int, resultCallback: Runnable) {
+                    Log.i(TAG, "Switching to user $newUser, started with $startedWith")
                     if (isLayoutOf(newUser, startedWith)) return resultCallback.run()
                     restart()
                 }
 
                 override fun onUserChanged(newUser: Int, userContext: Context) {
-                    if (isLayoutOf(UserHandle.USER_CURRENT, startedWith)) return
-                    restart()
+                    restartIfNotLayoutOfCurrentUser(startedWith, "user changed to $newUser")
                 }
             }
         userTracker.addCallback(userCallback!!, mainExecutor)
+        observeUnlockedUsers(startedWith)
     }
+
+    /**
+     * Safety net (#531): the switch callbacks are the only thing that moves this process to the
+     * person's layout, and a process that did not get them (it started while the switch was
+     * already going) would keep the login screen's layout for the whole session, with the
+     * person's options saved but not applied. A person's storage unlocks after every sign in, so
+     * each unlock checks once more that the options in use are those of the user who has the
+     * screen now. The check reads the current user's value, so a background user that unlocks
+     * never restarts it.
+     */
+    private fun observeUnlockedUsers(startedWith: List<Any>) {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    // The person has signed in by now: keep the session unlocked across the
+                    // restart, as for a setting they changed, or they would type the PIN again.
+                    restartIfNotLayoutOfCurrentUser(startedWith, "user unlocked", ::restartForSetting)
+                }
+            }
+        context.registerReceiverForAllUsers(
+            receiver,
+            IntentFilter(Intent.ACTION_USER_UNLOCKED),
+            null,
+            handler,
+        )
+    }
+
+    private fun restartIfNotLayoutOfCurrentUser(
+        startedWith: List<Any>,
+        reason: String,
+        restartNow: () -> Unit = ::restart,
+    ) {
+        if (isLayoutOf(UserHandle.USER_CURRENT, startedWith)) return
+        Log.i(TAG, "Restart, $reason: current ${currentUser()} has ${layout()}, started with $startedWith")
+        restartNow()
+    }
+
+    private fun currentUser(): Int = ActivityManager.getCurrentUser()
 
     /**
      * A display's own taskbar size ([PcBarSettings.displayOptionKey]) shapes that display's status
