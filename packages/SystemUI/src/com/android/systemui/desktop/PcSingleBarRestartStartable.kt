@@ -162,7 +162,9 @@ constructor(
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    restartIfNotLayoutOfCurrentUser(startedWith, "user unlocked")
+                    // The person has signed in by now: keep the session unlocked across the
+                    // restart, as for a setting they changed, or they would type the PIN again.
+                    restartIfNotLayoutOfCurrentUser(startedWith, "user unlocked", ::restartForSetting)
                 }
             }
         context.registerReceiverForAllUsers(
@@ -173,10 +175,14 @@ constructor(
         )
     }
 
-    private fun restartIfNotLayoutOfCurrentUser(startedWith: List<Any>, reason: String) {
+    private fun restartIfNotLayoutOfCurrentUser(
+        startedWith: List<Any>,
+        reason: String,
+        restartNow: () -> Unit = ::restart,
+    ) {
         if (isLayoutOf(UserHandle.USER_CURRENT, startedWith)) return
         Log.i(TAG, "Restart, $reason: current ${currentUser()} has ${layout()}, started with $startedWith")
-        restart()
+        restartNow()
     }
 
     private fun currentUser(): Int = ActivityManager.getCurrentUser()
