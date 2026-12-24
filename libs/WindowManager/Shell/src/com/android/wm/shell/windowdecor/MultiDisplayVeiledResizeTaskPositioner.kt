@@ -141,7 +141,11 @@ class MultiDisplayVeiledResizeTaskPositioner(
         inputMethodType: Int,
     ): Rect {
         this.ctrlType = ctrlType
-        startDisplayId = displayId
+        // The task bounds are in the task's display space, so the drag starts on the task's
+        // display even when the pointer grabbed the part of the window that overhangs onto
+        // another display. Using the pointer's display made the drag math mix both spaces and
+        // the window jumped off screen.
+        startDisplayId = windowDecoration.taskInfo.displayId
         hasMovedTaskSurfaceOffScreen = false
         taskBoundsAtDragStart.set(
             windowDecoration.taskInfo.configuration.windowConfiguration.bounds
@@ -171,7 +175,7 @@ class MultiDisplayVeiledResizeTaskPositioner(
                 )
             }
         }
-        repositionStartPoint[x] = y
+        repositionStartPoint.set(findStartPointInTaskDisplay(displayId, x, y))
         hasMoved = false
         inputMethod = getInputMethodType(inputMethodType)
         if (isResizing) {
@@ -214,6 +218,21 @@ class MultiDisplayVeiledResizeTaskPositioner(
             .getDisplayLayout(windowDecoration.taskInfo.displayId)
             ?.getStableBounds(stableBounds)
         return Rect(repositionTaskBounds)
+    }
+
+    /**
+     * Converts the pointer-down point from the pointer's display to the task's display space, so
+     * it matches [taskBoundsAtDragStart]. Only moves are converted: a resize keeps comparing
+     * against the raw pointer coordinates it receives, and same-display drags are untouched.
+     */
+    private fun findStartPointInTaskDisplay(pointerDisplayId: Int, x: Float, y: Float): PointF {
+        val rawPoint = PointF(x, y)
+        if (ctrlType != DragPositioningCallback.CTRL_TYPE_UNDEFINED) return rawPoint
+        if (pointerDisplayId == startDisplayId) return rawPoint
+        val pointerLayout = displayController.getDisplayLayout(pointerDisplayId) ?: return rawPoint
+        val taskLayout = displayController.getDisplayLayout(startDisplayId) ?: return rawPoint
+        val globalDp = pointerLayout.localPxToGlobalDp(x, y)
+        return taskLayout.globalDpToLocalPx(globalDp.x, globalDp.y)
     }
 
     override fun onDragPositioningMove(displayId: Int, x: Float, y: Float): Rect {
