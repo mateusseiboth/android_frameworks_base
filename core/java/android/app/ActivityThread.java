@@ -254,6 +254,7 @@ import com.android.internal.os.BinderCallsStats;
 import com.android.internal.pc.MobileMode;
 import com.android.internal.os.BinderInternal;
 import com.android.internal.os.DebugStore;
+import com.android.internal.os.NativeServiceHost;
 import com.android.internal.os.RuntimeInit;
 import com.android.internal.os.SafeZipPathValidatorCallback;
 import com.android.internal.os.SomeArgs;
@@ -5613,8 +5614,13 @@ public final class ActivityThread extends ClientTransactionHandler
             } else {
                 cl = packageInfo.getClassLoader();
             }
-            service = packageInfo.getAppFactory()
-                    .instantiateService(cl, data.info.name, data.intent);
+            // A native service reaches a managed process only when ActivityManager keeps it out
+            // of the native app zygote (its code needs the native bridge, #505); it has no Java
+            // class of its own.
+            service = NativeServiceHost.isNativeService(data.info)
+                    ? new NativeServiceHost(data.info)
+                    : packageInfo.getAppFactory().instantiateService(cl, data.info.name,
+                            data.intent);
             ContextImpl context = ContextImpl.getImpl(service
                     .createServiceBaseContext(this, packageInfo));
             if (data.info.splitName != null) {

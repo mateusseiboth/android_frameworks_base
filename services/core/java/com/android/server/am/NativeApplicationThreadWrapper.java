@@ -39,6 +39,7 @@ import android.content.IIntentReceiver;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.IPackageManager;
 import android.content.pm.PackageManager;
 import android.content.pm.ParceledListSlice;
 import android.content.pm.ProviderInfo;
@@ -64,6 +65,7 @@ import android.window.ITaskFragmentOrganizer;
 import android.window.TaskFragmentTransaction;
 
 import com.android.internal.app.IVoiceInteractor;
+import com.android.internal.os.NativeServiceHost;
 
 import dalvik.annotation.optimization.NeverCompile;
 
@@ -105,6 +107,34 @@ public class NativeApplicationThreadWrapper implements IApplicationThread {
         mMgr = mgr;
         mUid = uid;
         mStartSeq = startSeq;
+    }
+
+    /** The value of a native service property, or {@code fallback} when it is not declared. */
+    private static String getNativeServiceProperty(IPackageManager pm, String name,
+            ServiceInfo info, int userId, String fallback) {
+        try {
+            PackageManager.Property property = pm.getPropertyAsUser(name, info.packageName,
+                    info.getComponentName().getClassName(), userId);
+            return property != null ? property.getString() : fallback;
+        } catch (RemoteException e) {
+            return fallback;
+        }
+    }
+
+    /**
+     * A copy of {@code info} with the library and entry point of the native service in metaData,
+     * for a native service that {@link NativeServiceHost} runs in a managed process (#505).
+     */
+    static ServiceInfo withNativeServiceEntry(IPackageManager pm, ServiceInfo info, int userId) {
+        ServiceInfo copy = new ServiceInfo(info);
+        copy.metaData = info.metaData != null ? new Bundle(info.metaData) : new Bundle();
+        copy.metaData.putString(NativeServiceHost.META_LIBRARY_NAME, getNativeServiceProperty(pm,
+                PackageManager.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME, info, userId,
+                LIB_NAME_DEFAULT));
+        copy.metaData.putString(NativeServiceHost.META_FUNCTION_NAME, getNativeServiceProperty(pm,
+                PackageManager.PROPERTY_NATIVE_SERVICE_FUNCTION_NAME, info, userId,
+                FUNC_NAME_DEFAULT));
+        return copy;
     }
 
     @Override
@@ -149,27 +179,13 @@ public class NativeApplicationThreadWrapper implements IApplicationThread {
             return;
         }
 
-        String libName = LIB_NAME_DEFAULT;
-        String funcName = FUNC_NAME_DEFAULT;
         int userId = UserHandle.getUserId(mUid);
-
-        PackageManager.Property libNameProperty =
-                mMgr.getPackageManager()
-                        .getPropertyAsUser(
-                                PackageManager.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME,
-                                info.packageName,
-                                info.getComponentName().getClassName(),
-                                userId);
-        if (libNameProperty != null) libName = libNameProperty.getString();
-
-        PackageManager.Property funcNameProperty =
-                mMgr.getPackageManager()
-                        .getPropertyAsUser(
-                                PackageManager.PROPERTY_NATIVE_SERVICE_FUNCTION_NAME,
-                                info.packageName,
-                                info.getComponentName().getClassName(),
-                                userId);
-        if (funcNameProperty != null) funcName = funcNameProperty.getString();
+        String libName = getNativeServiceProperty(mMgr.getPackageManager(),
+                PackageManager.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME, info, userId,
+                LIB_NAME_DEFAULT);
+        String funcName = getNativeServiceProperty(mMgr.getPackageManager(),
+                PackageManager.PROPERTY_NATIVE_SERVICE_FUNCTION_NAME, info, userId,
+                FUNC_NAME_DEFAULT);
 
         ServiceRecord r = (ServiceRecord) token;
         LoadedApk loadedApk = new LoadedApk(

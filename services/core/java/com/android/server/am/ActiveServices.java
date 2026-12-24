@@ -5036,13 +5036,14 @@ public final class ActiveServices {
         }
     }
 
-    // Chromium (Chrome 150, Brave) declares native only isolated services (nativeService) for its
-    // renderers and has no fallback when bindService() returns false for them: no renderer ever
-    // starts and the page never draws (#167). The services run in the native zygote and work, so
-    // they are on by default. persist.pc.native_services=false turns them off (#196).
-    private static boolean isNativeServiceDisabled(ServiceInfo sInfo) {
-        return (sInfo.flags & ServiceInfo.FLAG_NATIVE_SERVICE) != 0
-                && !SystemProperties.getBoolean("persist.pc.native_services", true);
+    // A native service run by NativeServiceHost in a managed process gets its library and entry
+    // point in metaData; the native path passes them to native_activity_thread instead (#505).
+    private ServiceInfo getServiceInfoForCreate(ServiceRecord r) {
+        if (!r.isHostedNativeService()) {
+            return r.serviceInfo;
+        }
+        return NativeApplicationThreadWrapper.withNativeServiceEntry(mAm.getPackageManager(),
+                r.serviceInfo, r.userId);
     }
 
     private ServiceLookupResult retrieveServiceLocked(Intent service,
@@ -5247,11 +5248,6 @@ public final class ActiveServices {
                 if (sInfo == null) {
                     Slog.w(TAG_SERVICE, "Unable to start service " + service + " U=" + userId +
                           ": not found");
-                    return null;
-                }
-                if (isNativeServiceDisabled(sInfo)) {
-                    Slog.w(TAG_SERVICE, "Native service " + sInfo.name + " is off on this build"
-                            + " (persist.pc.native_services=false)");
                     return null;
                 }
                 if (instanceName != null
@@ -6565,7 +6561,7 @@ public final class ActiveServices {
                     // that the process is in correct state before it tries to do anything.
                     batch.triggerUpdate(OOM_ADJ_REASON_BIND_SERVICE);
                 }
-                thread.scheduleCreateService(r, r.serviceInfo,
+                thread.scheduleCreateService(r, getServiceInfoForCreate(r),
                         null /* compatInfo (unused but need to keep method signature) */,
                         app.getReportedProcState());
                 r.postNotification(false);
