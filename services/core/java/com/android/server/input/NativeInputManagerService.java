@@ -154,6 +154,8 @@ interface NativeInputManagerService {
 
     void setTouchpadPointerSpeed(int speed);
 
+    void setTouchpadScrollSpeed(int speed);
+
     void setTouchpadNaturalScrollingEnabled(boolean enabled);
 
     void setTouchpadTapToClickEnabled(boolean enabled);
@@ -515,6 +517,9 @@ interface NativeInputManagerService {
 
         @Override
         public native void setTouchpadPointerSpeed(int speed);
+
+        @Override
+        public native void setTouchpadScrollSpeed(int speed);
 
         @Override
         public native void setTouchpadNaturalScrollingEnabled(boolean enabled);

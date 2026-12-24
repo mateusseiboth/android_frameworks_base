@@ -382,6 +382,7 @@ public:
     void setMouseSwapPrimaryButtonEnabled(bool enabled);
     void setMouseAccelerationEnabled(bool enabled);
     void setTouchpadPointerSpeed(int32_t speed);
+    void setTouchpadScrollSpeed(int32_t speed);
     void setTouchpadNaturalScrollingEnabled(bool enabled);
     void setTouchpadTapToClickEnabled(bool enabled);
     void setTouchpadTapDraggingEnabled(bool enabled);
@@ -570,6 +571,7 @@ private:
 
         // The touchpad pointer speed, as a number from -7 (slowest) to 7 (fastest).
         int32_t touchpadPointerSpeed{0};
+        int32_t touchpadScrollSpeed{0};
 
         // True to invert the touchpad scrolling direction, so that moving two fingers downwards on
         // the touchpad scrolls the content upwards.
@@ -941,6 +943,7 @@ void NativeInputManager::getReaderConfiguration(InputReaderConfiguration* outCon
         outConfig->mousePointerAccelerationEnabled = mLocked.mousePointerAccelerationEnabled;
 
         outConfig->touchpadPointerSpeed = mLocked.touchpadPointerSpeed;
+        outConfig->touchpadScrollSpeed = mLocked.touchpadScrollSpeed;
         outConfig->touchpadNaturalScrollingEnabled = mLocked.touchpadNaturalScrollingEnabled;
         outConfig->touchpadTapToClickEnabled = mLocked.touchpadTapToClickEnabled;
         outConfig->touchpadTapDraggingEnabled = mLocked.touchpadTapDraggingEnabled;
@@ -1670,6 +1673,22 @@ void NativeInputManager::setTouchpadPointerSpeed(int32_t speed) {
 
         ALOGI("Setting touchpad pointer speed to %d.", speed);
         mLocked.touchpadPointerSpeed = speed;
+    } // release lock
+
+    mInputManager->getReader().requestRefreshConfiguration(
+            InputReaderConfiguration::Change::TOUCHPAD_SETTINGS);
+}
+
+void NativeInputManager::setTouchpadScrollSpeed(int32_t speed) {
+    { // acquire lock
+        std::scoped_lock _l(mLock);
+
+        if (mLocked.touchpadScrollSpeed == speed) {
+            return;
+        }
+
+        ALOGI("Setting touchpad scroll speed to %d.", speed);
+        mLocked.touchpadScrollSpeed = speed;
     } // release lock
 
     mInputManager->getReader().requestRefreshConfiguration(
@@ -2914,6 +2933,12 @@ static void nativeSetMouseScalingEnabled(JNIEnv* env, jobject nativeImplObj, jin
     im->setMouseScalingEnabled(ui::LogicalDisplayId{displayId}, enabled);
 }
 
+static void nativeSetTouchpadScrollSpeed(JNIEnv* env, jobject nativeImplObj, jint speed) {
+    NativeInputManager* im = getNativeInputManager(env, nativeImplObj);
+
+    im->setTouchpadScrollSpeed(speed);
+}
+
 static void nativeSetTouchpadPointerSpeed(JNIEnv* env, jobject nativeImplObj, jint speed) {
     NativeInputManager* im = getNativeInputManager(env, nativeImplObj);
 
@@ -3744,6 +3769,7 @@ static const JNINativeMethod gInputManagerMethods[] = {
         {"setMouseSwapPrimaryButtonEnabled", "(Z)V", (void*)nativeSetMouseSwapPrimaryButtonEnabled},
         {"setMouseAccelerationEnabled", "(Z)V", (void*)nativeSetMouseAccelerationEnabled},
         {"setTouchpadPointerSpeed", "(I)V", (void*)nativeSetTouchpadPointerSpeed},
+        {"setTouchpadScrollSpeed", "(I)V", (void*)nativeSetTouchpadScrollSpeed},
         {"setTouchpadNaturalScrollingEnabled", "(Z)V",
          (void*)nativeSetTouchpadNaturalScrollingEnabled},
         {"setTouchpadTapToClickEnabled", "(Z)V", (void*)nativeSetTouchpadTapToClickEnabled},

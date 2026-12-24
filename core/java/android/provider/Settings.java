@@ -6607,6 +6607,14 @@ public final class Settings {
         public static final String TOUCHPAD_POINTER_SPEED = "touchpad_pointer_speed";
 
         /**
+         * Touchpad scroll speed setting, separate from the touchpad pointer speed.
+         * Same range as {@link #TOUCHPAD_POINTER_SPEED}: an integer between -7 and +7.
+         * When the setting is not set, scrolling follows the touchpad pointer speed.
+         * @hide
+         */
+        public static final String TOUCHPAD_SCROLL_SPEED = "touchpad_scroll_speed";
+
+        /**
          * Whether to invert the touchpad scrolling direction.
          *
          * If set to 1 (the default), moving two fingers downwards on the touchpad will scroll
@@ -7023,6 +7031,7 @@ public final class Settings {
             PRIVATE_SETTINGS.add(DISPLAY_COLOR_MODE_VENDOR_HINT);
             PRIVATE_SETTINGS.add(LOCALE_PREFERENCES);
             PRIVATE_SETTINGS.add(TOUCHPAD_POINTER_SPEED);
+            PRIVATE_SETTINGS.add(TOUCHPAD_SCROLL_SPEED);
             PRIVATE_SETTINGS.add(TOUCHPAD_NATURAL_SCROLLING);
             PRIVATE_SETTINGS.add(TOUCHPAD_TAP_TO_CLICK);
             PRIVATE_SETTINGS.add(TOUCHPAD_TAP_DRAGGING);

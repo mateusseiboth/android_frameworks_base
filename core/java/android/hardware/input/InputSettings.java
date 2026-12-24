@@ -426,6 +426,45 @@ public class InputSettings {
     }
 
     /**
+     * Gets the touchpad scroll speed. When the user never set it, scrolling follows the touchpad
+     * pointer speed, so existing users see no change.
+     *
+     * The returned value only applies to gesture-compatible touchpads.
+     *
+     * @param context The application context.
+     * @return The scroll speed as a value between {@link #MIN_POINTER_SPEED} and
+     * {@link #MAX_POINTER_SPEED}.
+     *
+     * @hide
+     */
+    public static int getTouchpadScrollSpeed(@NonNull Context context) {
+        return Settings.System.getIntForUser(context.getContentResolver(),
+                Settings.System.TOUCHPAD_SCROLL_SPEED, getTouchpadPointerSpeed(context),
+                UserHandle.USER_CURRENT);
+    }
+
+    /**
+     * Sets the touchpad scroll speed, and saves it in the settings.
+     *
+     * The new speed will only apply to gesture-compatible touchpads.
+     *
+     * @param context The application context.
+     * @param speed The scroll speed as a value between {@link #MIN_POINTER_SPEED} and
+     * {@link #MAX_POINTER_SPEED}.
+     *
+     * @hide
+     */
+    @RequiresPermission(Manifest.permission.WRITE_SETTINGS)
+    public static void setTouchpadScrollSpeed(@NonNull Context context, int speed) {
+        if (speed < MIN_POINTER_SPEED || speed > MAX_POINTER_SPEED) {
+            throw new IllegalArgumentException("speed out of range");
+        }
+
+        Settings.System.putIntForUser(context.getContentResolver(),
+                Settings.System.TOUCHPAD_SCROLL_SPEED, speed, UserHandle.USER_CURRENT);
+    }
+
+    /**
      * Returns true if moving two fingers upwards on the touchpad should
      * scroll down, which is known as natural scrolling.
      *
