@@ -82,6 +82,8 @@ class InputSettingsObserver extends ContentObserver {
                         (reason) -> updateMouseScrollingSpeed()),
                 Map.entry(Settings.System.getUriFor(Settings.System.TOUCHPAD_POINTER_SPEED),
                         (reason) -> updateTouchpadPointerSpeed()),
+                Map.entry(Settings.System.getUriFor(Settings.System.TOUCHPAD_SCROLL_SPEED),
+                        (reason) -> updateTouchpadScrollSpeed()),
                 Map.entry(Settings.System.getUriFor(Settings.System.TOUCHPAD_NATURAL_SCROLLING),
                         (reason) -> updateTouchpadNaturalScrollingEnabled()),
                 Map.entry(Settings.System.getUriFor(Settings.System.TOUCHPAD_TAP_TO_CLICK),
@@ -222,6 +224,13 @@ class InputSettingsObserver extends ContentObserver {
     private void updateTouchpadPointerSpeed() {
         mNative.setTouchpadPointerSpeed(
                 constrainPointerSpeedValue(InputSettings.getTouchpadPointerSpeed(mContext)));
+        // An unset scroll speed follows the pointer speed, so it has to be re-read here too.
+        updateTouchpadScrollSpeed();
+    }
+
+    private void updateTouchpadScrollSpeed() {
+        mNative.setTouchpadScrollSpeed(
+                constrainPointerSpeedValue(InputSettings.getTouchpadScrollSpeed(mContext)));
     }
 
     private void updateTouchpadNaturalScrollingEnabled() {
