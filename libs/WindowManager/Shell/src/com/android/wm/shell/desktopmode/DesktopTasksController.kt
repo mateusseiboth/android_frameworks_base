@@ -7108,6 +7108,9 @@ class DesktopTasksController(
     /** The top activity of each desk task whose first request to hide the bars was already seen. */
     private val firstRequestSeen = mutableMapOf<Int, ComponentName?>()
 
+    /** The display each task was last seen on, to tell a move to another display. */
+    private val requestDisplayOf = mutableMapOf<Int, Int>()
+
     /** Called when a task's info changes. */
     fun onTaskInfoChanged(taskInfo: RunningTaskInfo) {
         val repository = userRepositories.getProfile(taskInfo.userId)
@@ -7182,6 +7185,7 @@ class DesktopTasksController(
         requestingImmersive: Boolean,
     ) {
         val now = SystemClock.uptimeMillis()
+        resetOpeningStateOnDisplayChange(taskInfo)
         val onTopForMs = now - saveTopActivitySince(taskInfo, now)
         if (!requestingImmersive) {
             tasksRequestingImmersive.remove(taskInfo.taskId)
@@ -7212,6 +7216,20 @@ class DesktopTasksController(
         logV("onTaskInfoChanged taskId=%d requested immersive, entering it", taskInfo.taskId)
         taskInfo.topActivity?.let { screenFilledBy[taskInfo.taskId] = it }
         desktopImmersiveController.moveTaskToImmersive(taskInfo)
+    }
+
+    /**
+     * A task moved to another display is relaunched by apps that handle the display change by
+     * recreating, and the recreated activity asks to hide the bars again as if it were opening.
+     * Same component, so it would not count as a first request and the window would fill the
+     * screen on its own right after the move (#469). Forget the opening state so the request of
+     * the relaunch is treated as an opening request again.
+     */
+    private fun resetOpeningStateOnDisplayChange(taskInfo: RunningTaskInfo) {
+        val previous = requestDisplayOf.put(taskInfo.taskId, taskInfo.displayId)
+        if (previous == null || previous == taskInfo.displayId) return
+        firstRequestSeen.remove(taskInfo.taskId)
+        topActivitySince.remove(taskInfo.taskId)
     }
 
     /** Since when the task's top activity is on top, starting again when another one is. */
