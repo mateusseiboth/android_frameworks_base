@@ -1903,6 +1903,7 @@
     <string name="group_system_access_clipboard_history">"查看剪贴板历史"</string>
     <string name="group_system_open_game_hub">"打开游戏"</string>
     <string name="group_system_save_game_replay">"保存游戏回放"</string>
+    <string name="group_system_save_logs">"保存日志"</string>
     <string name="accessibility_linux_tray_overflow">"更多托盘图标"</string>
     <string name="accessibility_bluetooth_device_battery">"<xliff:g id="device_name" example="MX Keys">%1$s</xliff:g>：电量 <xliff:g id="percentage" example="80%">%2$s</xliff:g>"</string>
     <string name="phone_hub_settings">"设置"</string>
