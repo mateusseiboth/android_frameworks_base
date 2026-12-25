@@ -21,9 +21,11 @@ import android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN
 import android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED
 import android.app.WindowConfiguration.windowingModeToString
 import android.content.Context
+import android.database.ContentObserver
 import android.hardware.devicestate.DeviceState
 import android.hardware.devicestate.DeviceStateManager
 import android.hardware.input.InputManager
+import android.hardware.input.InputSettings
 import android.os.Handler
 import android.os.SystemProperties
 import android.provider.Settings
@@ -161,6 +163,20 @@ class DesktopDisplayModeController(
     private fun onInit() {
         shellCommandHandler.addDumpCallback(this::dump, this)
         rootTaskDisplayAreaOrganizer.registerListener(DEFAULT_DISPLAY, defaultDisplayAreaListener)
+        if (desktopState.isPcDevice) {
+            val tabletModeObserver = object : ContentObserver(mainHandler) {
+                override fun onChange(selfChange: Boolean) {
+                    updateDefaultDisplayWindowingMode()
+                }
+            }
+            val resolver = context.contentResolver
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(InputSettings.PC_TABLET_MODE), false, tabletModeObserver,
+            )
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(PC_TABLET_MODE_SWITCH_UI), false, tabletModeObserver,
+            )
+        }
         if (Flags.enableDesktopFirstUserChangeBugfix()) {
             shellController.addUserChangeListener(
                 object : UserChangeListener {
@@ -277,6 +293,13 @@ class DesktopDisplayModeController(
             return true
         }
 
+        // Opt-in: use the existing PC tablet mode for the internal display's UI policy.
+        if (desktopState.isPcDevice && isPcTabletUiSwitchEnabled() &&
+            InputSettings.isPcTabletModeEnabled(context)
+        ) {
+            return false
+        }
+
         val isDefaultDisplayDesktopEligible = isDefaultDisplayDesktopEligible()
         logV(
             "canDesktopFirstModeBeEnabledOnDefaultDisplay: isDefaultDisplayDesktopEligible=%b",
@@ -367,6 +390,9 @@ class DesktopDisplayModeController(
             } ?: false
         }
 
+    private fun isPcTabletUiSwitchEnabled(): Boolean =
+        Settings.Global.getInt(context.contentResolver, PC_TABLET_MODE_SWITCH_UI, 0) != 0
+
     private fun isDefaultDisplayDesktopEligible(): Boolean {
         return desktopState.isDesktopModeSupportedOnDisplay(DEFAULT_DISPLAY)
     }
@@ -403,6 +429,8 @@ class DesktopDisplayModeController(
         pw.println(
             "FORCE_DESKTOP_FIRST_ON_DEFAULT_DISPLAY=" + FORCE_DESKTOP_FIRST_ON_DEFAULT_DISPLAY
         )
+        pw.println("pcTabletUiSwitchEnabled=" + isPcTabletUiSwitchEnabled())
+        pw.println("pcTabletModeEnabled=" + InputSettings.isPcTabletModeEnabled(context))
         pw.println("hasAnyTouchpadDevice=" + hasAnyTouchpadDevice())
         pw.println("hasAnyPhysicalKeyboardDevice=" + hasAnyPhysicalKeyboardDevice())
         if (Flags.enableDesktopFirstLaptopStateBugfix()) {
@@ -419,5 +447,6 @@ class DesktopDisplayModeController(
 
     companion object {
         private const val TAG = "DesktopDisplayModeController"
+        private const val PC_TABLET_MODE_SWITCH_UI = "pc_tablet_mode_switch_ui"
     }
 }
