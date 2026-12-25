@@ -24,7 +24,9 @@ use native_application_thread_aidl::aidl::android::app::INativeApplicationThread
 use nix::sys::signal::{pthread_sigmask, SigSet, SigmaskHow, Signal};
 use rustutils::android::process::{android_mallopt, MalloptOpcode};
 
-use utils::{apply_runtime_flags, setup_process_dumpability};
+use utils::{
+    apply_runtime_flags, setup_process_dumpability, RuntimeFlags, TEXT_RELOCATIONS_TARGET_SDK,
+};
 
 mod font;
 mod library_loader;
@@ -63,7 +65,15 @@ pub fn app_process_init(target_sdk_version: i32, runtime_flags: u32) {
         panic!("Failed to apply runtime flags: {e}");
     }
 
-    let target = if target_sdk_version <= 0 { SDK_VERSION_UNSET } else { target_sdk_version };
+    let text_relocations_allowed =
+        RuntimeFlags::from_bits_truncate(runtime_flags).is_text_relocations_allowed();
+    let target = if text_relocations_allowed {
+        TEXT_RELOCATIONS_TARGET_SDK
+    } else if target_sdk_version <= 0 {
+        SDK_VERSION_UNSET
+    } else {
+        target_sdk_version
+    };
     // SAFETY: target is a valid SDK version validated above.
     unsafe {
         android_set_application_target_sdk_version(target);
