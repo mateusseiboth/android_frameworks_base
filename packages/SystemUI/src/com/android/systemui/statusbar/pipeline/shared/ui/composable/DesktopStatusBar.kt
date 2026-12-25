@@ -72,6 +72,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -171,10 +172,16 @@ fun DesktopStatusBar(
     val areaDark = remember(isDarkTheme) { IsAreaDark { isDarkTheme } }
     val isSingleBar = rememberIsSingleBar()
     val isGlass = rememberPcGlass().value
-    val colors = PcBarColors.of(isDarkTheme).let { if (isGlass) it.asGlass() else it }
+    val opacity = rememberTopBarOpacity().value
+    // The top bar's contents follow the theme (not what is under them) while its background shows:
+    // frosted, or at least half solid with the opacity slider (#577).
+    val isTopBarTinted = !isSingleBar && (opacity?.let { it >= TINTED_OPACITY } ?: isGlass)
+    val isThemed = isSingleBar || isTopBarTinted
+    val colors =
+        PcBarColors.of(isDarkTheme).let { if (isGlass || isTopBarTinted) it.asGlass() else it }
     CompositionLocalProvider(
         // On the frosted top bar the contents follow the theme too, as on the taskbar.
-        LocalBarAreaDark provides areaDark.takeIf { isSingleBar || isGlass },
+        LocalBarAreaDark provides areaDark.takeIf { isThemed },
         LocalPcBarColors provides colors,
     ) {
         if (isSingleBar) {
@@ -201,6 +208,7 @@ fun DesktopStatusBar(
                 iconManagerFactory = iconManagerFactory,
                 iconViewStore = iconViewStore,
                 isGlass = isGlass,
+                opacity = opacity,
                 modifier = modifier,
             )
         }
@@ -241,12 +249,21 @@ private fun TopBar(
     iconManagerFactory: TintedIconManager.Factory,
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
     isGlass: Boolean,
+    opacity: Float?,
     modifier: Modifier = Modifier,
 ) {
     val isMediaChipCentered = rememberIsMediaChipCentered()
     val displayId = LocalContext.current.displayId
+    val barColor = rememberTopBarGlassColor(displayId, opacity)
     // Transparency and blur: a frosted bar in the palette's tone, the screen behind it blurred.
-    val glass = if (isGlass) Modifier.pcGlass(rememberTopBarGlassColor(displayId), 0.dp) else Modifier
+    // With the opacity slider (#577) the tone takes its value and the blur goes with a clear or
+    // solid bar, where it would show nothing.
+    val glass =
+        when {
+            opacity == null -> if (isGlass) Modifier.pcGlass(barColor, 0.dp) else Modifier
+            isGlass && opacity > 0f && opacity < 1f -> Modifier.pcGlass(barColor, 0.dp)
+            else -> Modifier.background(barColor)
+        }
     TopBarWithCenteredChip(
         isFallbackAtStart = viewModel.isNotificationsChipAtStart,
         // The media popup opens under the chip where the layout really put it.
@@ -486,9 +503,10 @@ private fun isRoomInTheMiddle(
  * PcBar).
  */
 @Composable
-private fun rememberTopBarGlassColor(displayId: Int): Color {
+private fun rememberTopBarGlassColor(displayId: Int, opacity: Float? = null): Color {
     val context = LocalContext.current
-    val color = pcGlassColor(context, isSystemInDarkTheme())
+    val tone = pcGlassColor(context, isSystemInDarkTheme())
+    val color = opacity?.let { tone.copy(alpha = it) } ?: tone
     val isOpaque by
         remember(context, displayId) { PcBarSettings.opaqueForMaximized(context, displayId) }
             .collectAsState(initial = false)
@@ -500,6 +518,18 @@ private fun rememberTopBarGlassColor(displayId: Int): Color {
         )
     return color.copy(alpha = alpha)
 }
+
+/** Settings > System > Taskbar > Top bar opacity, followed live: null while unset. */
+@Composable
+private fun rememberTopBarOpacity(): State<Float?> {
+    val context = LocalContext.current
+    val opacity = remember(context) { PcBarSettings.topBarOpacity(context) }
+    val initial = remember(context) { PcBarSettings.readTopBarOpacity(context) }
+    return opacity.collectAsState(initial = initial)
+}
+
+/** From this opacity on, the top bar's own background is what its contents sit on (#577). */
+private const val TINTED_OPACITY = 0.5f
 
 /** How long the bars take to turn opaque and back: the floating bar's move to the edge (Launcher3's PcBar). */
 private const val OPAQUE_DURATION_MS = 220
