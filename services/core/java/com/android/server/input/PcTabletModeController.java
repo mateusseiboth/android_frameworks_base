@@ -55,7 +55,8 @@ import java.util.Set;
  * instead of their keyboard and mouse layout. External keyboards and mice keep working.
  *
  * <p>Settings and the quick settings tile switch it on any PC with a touchscreen. On a 2-in-1 the
- * kernel's tablet mode switch turns it on when the screen folds back and off when it unfolds.
+ * kernel's tablet mode switch turns it on when the screen folds back and off when it unfolds, only
+ * while {@link InputSettings#PC_TABLET_MODE_AUTO} is on (off by default).
  *
  * <p>A built-in keyboard that also carries the tablet's buttons (the volume keys of a Chuwi UBook
  * come through the i8042 keyboard) is not disabled: it stays on, hidden from apps, and only its
@@ -208,7 +209,8 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
             return;
         }
         Settings.Global.putInt(resolver, SETTING_LAST_SWITCH, state);
-        if (!InputSettings.isPcTabletModeAvailable(mContext)) {
+        if (!InputSettings.isPcTabletModeAvailable(mContext)
+                || !InputSettings.isPcTabletModeAutoEnabled(mContext)) {
             return;
         }
         Slog.i(TAG, "Tablet mode switch " + (inTabletMode ? "on" : "off"));
