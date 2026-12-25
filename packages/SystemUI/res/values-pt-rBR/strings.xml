@@ -1905,6 +1905,7 @@
     <string name="group_system_open_game_hub">Abrir Jogos</string>
     <!-- PC: keyboard shortcut that saves the last seconds of play that Games keeps [CHAR LIMIT=70] -->
     <string name="group_system_save_game_replay">Salvar o replay do jogo</string>
+    <string name="group_system_save_logs">Salvar registros</string>
     <string name="accessibility_linux_tray_overflow">Mais ícones da bandeja</string>
     <string name="accessibility_bluetooth_device_battery"><xliff:g id="device_name" example="MX Keys">%1$s</xliff:g>: <xliff:g id="percentage" example="80%">%2$s</xliff:g> de bateria</string>
     <string name="phone_hub_settings">Configurações</string>

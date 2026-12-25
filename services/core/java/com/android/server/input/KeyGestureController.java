@@ -598,7 +598,8 @@ final class KeyGestureController {
                         KeyGestureEvent.KEY_GESTURE_TYPE_TAKE_SCREENSHOT,
                         KeyGestureEvent.KEY_GESTURE_TYPE_SCREENSHOT_CHORD,
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB,
-                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY),
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_LOGS),
                 new LocalKeyGestureEventHandler());
     }
 
@@ -2177,6 +2178,11 @@ final class KeyGestureController {
                         saveGameReplay();
                     }
                     break;
+                case KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_LOGS:
+                    if (complete) {
+                        saveLogs();
+                    }
+                    break;
                 default:
                     Log.w(TAG, "Received a key gesture " + event
                             + " that was not registered by this handler");
@@ -2213,6 +2219,26 @@ final class KeyGestureController {
                 .setComponent(new ComponentName(GAMES_PACKAGE, GAMES_REPLAY_RECEIVER))
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         mContext.sendBroadcastAsUser(intent, UserHandle.CURRENT, GAMES_PERMISSION_CONTROL_REPLAY);
+    }
+
+    // PC: Diagnostics (packages/apps/PcDiagnostics) saves the logs zip without the screen (#540).
+    private static final String DIAGNOSTICS_PACKAGE = "org.lineageos.pcdiagnostics";
+    private static final String DIAGNOSTICS_SAVE_LOGS =
+            DIAGNOSTICS_PACKAGE + ".SaveLogsActivity";
+
+    /**
+     * Starts Diagnostics' SaveLogsActivity for the current user: it has no window, starts the save
+     * and beeps when it starts and ends. Behind Diagnostics' signature permission SAVE_LOGS.
+     */
+    private void saveLogs() {
+        final Intent intent = new Intent()
+                .setComponent(new ComponentName(DIAGNOSTICS_PACKAGE, DIAGNOSTICS_SAVE_LOGS))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        try {
+            mContext.startActivityAsUser(intent, UserHandle.CURRENT);
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "Diagnostics is not installed: " + e.getMessage());
+        }
     }
 
     // TODO(b/416681006): Add more state and verification code common to all stages.
