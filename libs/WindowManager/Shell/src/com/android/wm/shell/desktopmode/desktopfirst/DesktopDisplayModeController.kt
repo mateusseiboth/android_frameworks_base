@@ -148,15 +148,27 @@ class DesktopDisplayModeController(
     // new user's display settings (no saved mode: a freeform display goes back to fullscreen),
     // after this controller already saw the display in the right mode. Nothing asked again, so a
     // PC booted into a touch-first display (tablet layout) until SystemUI restarted. Follow the
-    // display's own mode: a change away from the target is put back.
+    // display's own mode: a change away from the target is put back. "Go straight to the user"
+    // switches users before Shell has its display area (the more so on a slow PC), so the area can
+    // first appear already reset: that first report is checked as well, not only the later ones.
     private val defaultDisplayAreaListener =
         object : RootTaskDisplayAreaOrganizer.RootTaskDisplayAreaListener {
+            override fun onDisplayAreaAppeared(displayAreaInfo: DisplayAreaInfo) {
+                putBackTargetWindowingMode(displayAreaInfo)
+            }
+
             override fun onDisplayAreaInfoChanged(displayAreaInfo: DisplayAreaInfo) {
-                val mode = displayAreaInfo.configuration.windowConfiguration.windowingMode
-                if (mode == getTargetWindowingModeForDefaultDisplay()) return
-                updateDefaultDisplayWindowingMode()
+                putBackTargetWindowingMode(displayAreaInfo)
             }
         }
+
+    private fun putBackTargetWindowingMode(displayAreaInfo: DisplayAreaInfo) {
+        val mode = displayAreaInfo.configuration.windowConfiguration.windowingMode
+        if (mode == getTargetWindowingModeForDefaultDisplay()) return
+        logV("default display area reported %s, putting the target mode back",
+            windowingModeToString(mode))
+        updateDefaultDisplayWindowingMode()
+    }
 
     private fun onInit() {
         shellCommandHandler.addDumpCallback(this::dump, this)
