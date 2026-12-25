@@ -557,6 +557,47 @@ object PcBarSettings {
             ActivityManager.isHighEndGfx() &&
             !SystemProperties.getBoolean("persist.sysui.disableBlur", false)
 
+    /**
+     * How opaque the top bar of the two bars layout is, 0 to 100 percent (Settings > System >
+     * Taskbar, #577): from clear, with no blur, to solid. Unset keeps the bar as it was (frosted
+     * with [UI_BLUR] on, clear with it off). The opaque-when-maximized option still turns the bar
+     * solid while a window is maximized.
+     */
+    const val TOP_BAR_OPACITY = "pc_top_bar_opacity"
+
+    /** The top bar's opacity, 0 to 1, or null while the setting is unset. */
+    @JvmStatic
+    fun readTopBarOpacity(context: Context): Float? =
+        Settings.Secure.getIntForUser(
+                context.contentResolver,
+                TOP_BAR_OPACITY,
+                -1,
+                UserHandle.USER_CURRENT,
+            )
+            .takeIf { it >= 0 }
+            ?.let { it.coerceAtMost(100) / 100f }
+
+    /** [readTopBarOpacity], again on every change of the setting. */
+    fun topBarOpacity(context: Context): Flow<Float?> =
+        callbackFlow {
+                val observer =
+                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean) {
+                            trySend(readTopBarOpacity(context))
+                        }
+                    }
+                context.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(TOP_BAR_OPACITY),
+                    false,
+                    observer,
+                    UserHandle.USER_ALL,
+                )
+                trySend(readTopBarOpacity(context))
+                awaitClose { context.contentResolver.unregisterContentObserver(observer) }
+            }
+            .conflate()
+            .distinctUntilChanged()
+
     /** [isMediaChipEnabled], again on every change of the setting. */
     fun mediaChipEnabled(context: Context): Flow<Boolean> =
         observe(context, MEDIA_CHIP) { isMediaChipEnabled(context) }
