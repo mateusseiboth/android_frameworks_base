@@ -1005,7 +1005,7 @@ final class KeyGestureController {
             Slog.d(TAG, "interceptShortcutsAfterKeyCapture: event = " + event);
         }
 
-        if (interceptCapturableShortcuts(focusedToken, event)) {
+        if (interceptCapturableShortcuts(focusedToken, event, /* isAfterApp= */ false)) {
             return true;
         }
 
@@ -1106,8 +1106,21 @@ final class KeyGestureController {
         return false;
     }
 
+    /**
+     * PC (#573): F11 is the browsers' own full screen key (Chrome hides its tab strip and toolbar
+     * for it), so the app gets it first. The system's full screen takes it only when the app
+     * leaves it unhandled.
+     */
+    private static boolean isOfferedToAppFirst(@NonNull KeyEvent event) {
+        return event.getKeyCode() == KeyEvent.KEYCODE_F11
+                && (event.getMetaState() & SHORTCUT_META_MASK) == 0;
+    }
+
     private boolean interceptCapturableShortcuts(@Nullable IBinder focusedToken,
-            @NonNull KeyEvent event) {
+            @NonNull KeyEvent event, boolean isAfterApp) {
+        if (!isAfterApp && isOfferedToAppFirst(event)) {
+            return false;
+        }
         final int keyCode = event.getKeyCode();
         final int repeatCount = event.getRepeatCount();
         final int metaState = event.getMetaState() & SHORTCUT_META_MASK;
@@ -1270,7 +1283,7 @@ final class KeyGestureController {
             Slog.d(TAG, "interceptUnhandledShortcuts: event = " + event);
         }
 
-        if (interceptCapturableShortcuts(focusedToken, event)) {
+        if (interceptCapturableShortcuts(focusedToken, event, /* isAfterApp= */ true)) {
             return true;
         }
         // PC (#376): keys the user took or turned off skip the defaults below (Ctrl+Space,
