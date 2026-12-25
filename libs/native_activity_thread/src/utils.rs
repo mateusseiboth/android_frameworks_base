@@ -151,6 +151,13 @@ bitflags! {
         const DEBUG_ENABLE_PTRACE = 1 << 25;
         const ENABLE_PAGE_SIZE_APP_COMPAT = 1 << 26;
         const ENABLE_EXECUTE_ONLY_MEMORY = 1 << 27;
+        /// PC: 32-bit ARM app let in through Install old apps. The dynamic linker sees target
+        /// SDK 22 so libraries with text relocations load (#208).
+        const ALLOW_TEXT_RELOCATIONS = 1 << 28;
+        /// PC: app marked by the mobile mode. The C++ zygote masks the SELinux enforce file in
+        /// the child before setresuid. zygote_next does not apply that mask yet; the flag is
+        /// accepted here so the process starts instead of aborting (#563).
+        const MOBILE_MODE = 1 << 29;
     }
 }
 
@@ -183,7 +190,15 @@ impl RuntimeFlags {
     pub fn is_execute_only_memory_enabled(&self) -> bool {
         self.contains(Self::ENABLE_EXECUTE_ONLY_MEMORY)
     }
+
+    pub fn is_text_relocations_allowed(&self) -> bool {
+        self.contains(Self::ALLOW_TEXT_RELOCATIONS)
+    }
 }
+
+/// Target SDK the dynamic linker sees for an app with ALLOW_TEXT_RELOCATIONS. Must match
+/// kTextRelocationsTargetSdk in core/jni/com_android_internal_os_Zygote.cpp.
+pub const TEXT_RELOCATIONS_TARGET_SDK: i32 = 22;
 
 pub fn apply_runtime_flags(runtime_flags: u32) -> Result<()> {
     let Some(flags) = RuntimeFlags::from_bits(runtime_flags) else {
