@@ -52,11 +52,15 @@ public class UserPackage {
         UserManager userManager = context.getSystemService(UserManager.class);
         List<UserHandle> users = userManager.getUserHandles(false);
         List<UserPackage> userPackages = new ArrayList<UserPackage>(users.size());
+        // Ask the caller's PackageManager for each user instead of creating a context as that user:
+        // createContextAsUser() throws when the caller itself is not installed for that user, as
+        // with Settings and the headless system user 0 of a headless system user build.
+        PackageManager pm = context.getPackageManager();
         for (UserHandle user : users) {
-            PackageManager pm = context.createContextAsUser(user, 0).getPackageManager();
             PackageInfo packageInfo = null;
             try {
-                packageInfo = pm.getPackageInfo(packageName, packageFlags);
+                packageInfo = pm.getPackageInfoAsUser(packageName, packageFlags,
+                        user.getIdentifier());
             } catch (PackageManager.NameNotFoundException e) {
             }
             userPackages.add(new UserPackage(user, packageInfo));
