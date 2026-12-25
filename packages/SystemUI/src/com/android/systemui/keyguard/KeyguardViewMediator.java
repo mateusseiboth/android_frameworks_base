@@ -748,11 +748,17 @@ public class KeyguardViewMediator implements CoreStartable,
                 resultCallback.run();
             } else if (userId == mLoginVerifiedSwitchUser) {
                 resultCallback.run();
-            } else if(transitionToBouncerWhileSwitchingUsersFlagEnabled()){
+            } else if (transitionToBouncerWhileSwitchingUsersFlagEnabled()
+                    && !mKeyguardStateController.isKeyguardGoingAway()) {
                 // Calling dismiss on a secure user will show the bouncer.
                 dismiss(null, null);
                 waitForTransitionToBouncer(resultCallback);
             } else {
+                // Also here when the keyguard is already going away: dismiss() ignores the call
+                // then, no bouncer ever comes, and waiting for it would hold the whole user switch
+                // (UserTracker never tells onUserChanged, #554). That is the SystemUI that starts
+                // in the middle of the switch from the login screen: it missed the before-switching
+                // callback that records the verified login.
                 resultCallback.run();
             }
         }
