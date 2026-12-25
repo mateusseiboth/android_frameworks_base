@@ -166,6 +166,8 @@ public final class KeyGestureEvent {
     public static final int KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB = 1006;
     // PC: save the last seconds of play that Games keeps (its instant replay).
     public static final int KEY_GESTURE_TYPE_PC_SAVE_REPLAY = 1007;
+    // PC: save the logs zip into Download with beeps for feedback, without the screen (#540).
+    public static final int KEY_GESTURE_TYPE_PC_SAVE_LOGS = 1008;
 
     public static final int FLAG_CANCELLED = 1 << 0;
     public static final int FLAG_LONG_PRESS = 1 << 1;
@@ -279,6 +281,7 @@ public final class KeyGestureEvent {
             KEY_GESTURE_TYPE_PC_LINUX_SHORTCUT,
             KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB,
             KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
+            KEY_GESTURE_TYPE_PC_SAVE_LOGS,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface KeyGestureType {
@@ -919,6 +922,8 @@ public final class KeyGestureEvent {
                 return "KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB";
             case KEY_GESTURE_TYPE_PC_SAVE_REPLAY:
                 return "KEY_GESTURE_TYPE_PC_SAVE_REPLAY";
+            case KEY_GESTURE_TYPE_PC_SAVE_LOGS:
+                return "KEY_GESTURE_TYPE_PC_SAVE_LOGS";
             default:
                 return Integer.toHexString(value);
         }

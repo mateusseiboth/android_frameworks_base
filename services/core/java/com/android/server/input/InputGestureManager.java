@@ -338,6 +338,16 @@ final class InputGestureManager {
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
                         /* allowCaptureByFocusedWindow = */false
                 ));
+        // PC: Ctrl+Alt+Shift+L saves the logs zip into Download with beeps, for a person who
+        // cannot see the screen, e.g. when the screen reader stopped speaking (#540). No Meta:
+        // TalkBack takes Meta combinations as its own.
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_L,
+                        KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_LOGS,
+                        /* allowCaptureByFocusedWindow = */false
+                ));
         // PC: Meta+Shift+T keeps the focused desktop window on top of its desk, or stops it.
         systemShortcuts.add(
                 createKeyGesture(
