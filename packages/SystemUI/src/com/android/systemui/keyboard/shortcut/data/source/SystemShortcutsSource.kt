@@ -251,6 +251,13 @@ constructor(
                 command(META_META_ON, KEYCODE_L)
             }
         )
+        // PC: save the logs zip into Download (#540):
+        //  - Ctrl + Alt + Shift + L
+        add(
+            shortcutInfo(resources.getString(R.string.group_system_save_logs)) {
+                command(META_CTRL_ON or META_ALT_ON or META_SHIFT_ON, KEYCODE_L)
+            }
+        )
     }
 
     private fun systemAppsShortcuts() = buildList {
