@@ -36,6 +36,7 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.SELinux;
 import android.os.ServiceManager;
+import android.os.SystemProperties;
 import android.os.incremental.IIncrementalService;
 import android.os.incremental.IncrementalManager;
 import android.os.incremental.IncrementalStorage;
@@ -206,6 +207,21 @@ public class NativeLibraryHelper {
     }
 
     /**
+     * Whether the native bridge runs the code of this ABI, the same test the package manager uses
+     * for an emulated ABI (ro.dalvik.vm.isa.<isa> is set only for translated instruction sets).
+     *
+     * Libraries of a translated ABI are always extracted, even when the app asks to load them
+     * from the APK (extractNativeLibs=false). Loaders bundled in apps, such as older SoLoader
+     * builds used by React Native, look inside the APK under the first ABI of Build.SUPPORTED_ABIS,
+     * x86_64 here, and miss the ARM libraries the app was installed with (#586). The extracted
+     * copy sits in nativeLibraryDir, the directory every loader also searches.
+     */
+    private static boolean isTranslatedAbi(String abi) {
+        return !SystemProperties.get("ro.dalvik.vm.isa." + VMRuntime.getInstructionSet(abi))
+                .isEmpty();
+    }
+
+    /**
      * Copies native binaries to a shared library directory.
      *
      * @param handle APK file to scan for native libraries
@@ -214,9 +230,10 @@ public class NativeLibraryHelper {
      *         error code from that class if not
      */
     public static int copyNativeBinaries(Handle handle, File sharedLibraryDir, String abi) {
+        final boolean extract = handle.extractNativeLibs || isTranslatedAbi(abi);
         for (long apkHandle : handle.apkHandles) {
             int res = nativeCopyNativeBinaries(apkHandle, sharedLibraryDir.getPath(), abi,
-                    handle.extractNativeLibs, handle.debuggable, handle.pageSizeCompatDisabled);
+                    extract, handle.debuggable, handle.pageSizeCompatDisabled);
             if (res != INSTALL_SUCCEEDED) {
                 return res;
             }
@@ -578,7 +595,7 @@ public class NativeLibraryHelper {
 
         for (int i = 0; i < apkPaths.length; i++) {
             if (!incrementalStorage.configureNativeBinaries(apkPaths[i], libRelativeDir, abi,
-                    handle.extractNativeLibs)) {
+                    handle.extractNativeLibs || isTranslatedAbi(abi))) {
                 return PackageManager.INSTALL_FAILED_INTERNAL_ERROR;
             }
         }
