@@ -43,7 +43,6 @@ import android.window.DesktopExperienceFlags;
 
 import com.android.server.policy.WindowManagerPolicy;
 import com.android.server.wm.DisplayContent.ForceScalingMode;
-import com.android.window.flags.Flags;
 
 import java.io.PrintWriter;
 import java.util.Objects;
@@ -156,8 +155,12 @@ class DisplayWindowSettings {
             return windowingModeFromDisplaySettings;
         }
         // No record is present so use default windowing mode policy.
+        // PC (#531): a PC's display is the desktop, so with no saved mode it is freeform (never
+        // fullscreen, the touch-first tablet layout). The upstream flag that drops this default
+        // left every user switch, which applies the new user's settings with no record, resetting
+        // the display to fullscreen. Tablet mode is an option, not the default.
         final boolean forceFreeForm = mService.mAtmService.mSupportsFreeformWindowManagement
-                && ((mService.mIsPc && !Flags.disableDisplayForceFreeformOnPc())
+                && (mService.mIsPc
                 || dc.isPublicSecondaryDisplayWithDesktopModeForceEnabled());
         if (forceFreeForm) {
             return WindowConfiguration.WINDOWING_MODE_FREEFORM;

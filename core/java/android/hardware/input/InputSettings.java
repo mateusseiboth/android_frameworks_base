@@ -283,6 +283,22 @@ public class InputSettings {
     public static final String PC_TABLET_MODE = "pc_tablet_mode";
 
     /**
+     * Settings.Global key of a PC's automatic tablet mode (1 on, 0 off, off by default): on, a
+     * 2-in-1 switches {@link #PC_TABLET_MODE} when its screen folds back and unfolds. Off, tablet
+     * mode only changes when the person turns it on or off.
+     * @hide
+     */
+    public static final String PC_TABLET_MODE_AUTO = "pc_tablet_mode_auto";
+
+    /**
+     * Whether a PC follows its tablet mode switch ({@link #PC_TABLET_MODE_AUTO}).
+     * @hide
+     */
+    public static boolean isPcTabletModeAutoEnabled(@NonNull Context context) {
+        return Settings.Global.getInt(context.getContentResolver(), PC_TABLET_MODE_AUTO, 0) != 0;
+    }
+
+    /**
      * Whether a PC can use tablet mode: it needs a touchscreen, the input that stays on. Any
      * touchscreen counts, built-in ones often sit on an internal USB bus that Android reports as
      * external.
