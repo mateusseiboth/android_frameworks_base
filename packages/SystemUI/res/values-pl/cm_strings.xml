@@ -50,8 +50,8 @@
     <string name="quick_settings_powershare_off_low_battery_label">Wyłączono ładowanie bezprzewodowe PowerShare\nZbyt niski poziom baterii</string>
     <string name="quick_settings_powershare_enabled_label">Włączono ładowanie bezprzewodowe PowerShare</string>
     <string name="quick_settings_reading_mode">Tryb czytania</string>
-    <string name="accessibility_quick_settings_reading_mode_on">Włącz tryb czytania.</string>
-    <string name="accessibility_quick_settings_reading_mode_off">Wyłącz tryb czytania.</string>
+    <string name="accessibility_quick_settings_reading_mode_on">Tryb czytania włączony.</string>
+    <string name="accessibility_quick_settings_reading_mode_off">Tryb czytania wyłączony.</string>
     <string name="quick_settings_sync_label">Synchronizacja</string>
     <string name="accessibility_quick_settings_sync_off">Synchronizacja wyłączona.</string>
     <string name="accessibility_quick_settings_sync_on">Synchronizacja włączona.</string>
@@ -80,7 +80,7 @@
     <string name="accessory_popup_connected">Połączono</string>
     <string name="accessory_popup_charging">Ładowanie</string>
     <string name="accessory_popup_fully_charged">Naładowano</string>
-    <string name="accessory_popup_battery_low">Niskim poziom baterii</string>
+    <string name="accessory_popup_battery_low">Niski poziom baterii</string>
     <string name="accessory_popup_connecting">Łączenie\u2026</string>
     <string name="accessory_popup_pairing_failed">Nie udało się nawiązać połączenia \u00b7 Dotknij, aby spróbować ponownie</string>
     <string name="accessory_popup_bluetooth_disabled">Dotknij, aby włączyć Bluetooth</string>
