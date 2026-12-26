@@ -52,6 +52,7 @@ import com.android.internal.R.color.materialColorSecondaryContainer
 import com.android.internal.R.color.materialColorSurfaceContainerHigh
 import com.android.internal.R.color.materialColorSurfaceContainerLow
 import com.android.internal.R.color.materialColorSurfaceDim
+import com.android.internal.graphics.ColorUtils
 import com.android.internal.util.FrameworkStatsLog
 import com.android.window.flags.Flags
 import com.android.wm.shell.R
@@ -819,66 +820,53 @@ class AppHeaderViewHolder(
     }
 
     private fun getHeaderForeground(header: Header): HeaderStyle.Foreground {
-        return when (header.type) {
-            Header.Type.DEFAULT -> {
-                when (header.appTheme) {
-                    Theme.LIGHT -> {
-                        if (header.isFocused) {
-                            HeaderStyle.Foreground(
-                                color = lightColors.onSecondaryContainer.toArgb(),
-                                opacity = OPACITY_100,
-                            )
-                        } else {
-                            HeaderStyle.Foreground(
-                                color = lightColors.onSecondaryContainer.toArgb(),
-                                opacity = OPACITY_65,
-                            )
-                        }
-                    }
-                    Theme.DARK -> {
-                        if (header.isFocused) {
-                            HeaderStyle.Foreground(
-                                color = darkColors.onSurface.toArgb(),
-                                opacity = OPACITY_100,
-                            )
-                        } else {
-                            HeaderStyle.Foreground(
-                                color = darkColors.onSurface.toArgb(),
-                                opacity = OPACITY_55,
-                            )
-                        }
-                    }
-                }
-            }
-            Header.Type.CUSTOM ->
-                when {
-                    header.isAppearanceCaptionLight && header.isFocused -> {
-                        HeaderStyle.Foreground(
-                            color = lightColors.onSecondaryContainer.toArgb(),
-                            opacity = OPACITY_100,
-                        )
-                    }
-                    header.isAppearanceCaptionLight && !header.isFocused -> {
-                        HeaderStyle.Foreground(
-                            color = lightColors.onSecondaryContainer.toArgb(),
-                            opacity = OPACITY_65,
-                        )
-                    }
-                    !header.isAppearanceCaptionLight && header.isFocused -> {
-                        HeaderStyle.Foreground(
-                            color = darkColors.onSurface.toArgb(),
-                            opacity = OPACITY_100,
-                        )
-                    }
-                    !header.isAppearanceCaptionLight && !header.isFocused -> {
-                        HeaderStyle.Foreground(
-                            color = darkColors.onSurface.toArgb(),
-                            opacity = OPACITY_55,
-                        )
-                    }
-                    else -> error("No other combination expected header=$header")
-                }
+        val opacity = if (header.isFocused) OPACITY_100 else getUnfocusedOpacity(header)
+        return HeaderStyle.Foreground(
+            color = legibleOn(getPreferredForeground(header), getHeaderSurfaceColor(header)),
+            opacity = opacity,
+        )
+    }
+
+    private fun getUnfocusedOpacity(header: Header): Int =
+        if (isLightHeader(header)) OPACITY_65 else OPACITY_55
+
+    private fun isLightHeader(header: Header): Boolean =
+        when (header.type) {
+            Header.Type.DEFAULT -> header.appTheme == Theme.LIGHT
+            Header.Type.CUSTOM -> header.isAppearanceCaptionLight
         }
+
+    private fun getPreferredForeground(header: Header): Int =
+        if (isLightHeader(header)) {
+            lightColors.onSecondaryContainer.toArgb()
+        } else {
+            darkColors.onSurface.toArgb()
+        }
+
+    /**
+     * The color the header sits on. A custom header is drawn by the app, so only its light or dark
+     * appearance is known.
+     */
+    private fun getHeaderSurfaceColor(header: Header): Int =
+        when (val background = getHeaderBackground(header)) {
+            is HeaderStyle.Background.Opaque -> background.color
+            HeaderStyle.Background.Transparent ->
+                if (header.isAppearanceCaptionLight) Color.WHITE else Color.BLACK
+        }
+
+    /**
+     * Keeps [preferred] when it can be read on [surface]. The dynamic scheme can produce a
+     * foreground that matches the surface (white on a pale unfocused bar), so fall back to the
+     * black or white that contrasts most.
+     */
+    @ColorInt
+    private fun legibleOn(@ColorInt preferred: Int, @ColorInt surface: Int): Int {
+        if (ColorUtils.calculateContrast(preferred, surface) >= MIN_FOREGROUND_CONTRAST) {
+            return preferred
+        }
+        val blackContrast = ColorUtils.calculateContrast(Color.BLACK, surface)
+        val whiteContrast = ColorUtils.calculateContrast(Color.WHITE, surface)
+        return if (blackContrast >= whiteContrast) Color.BLACK else Color.WHITE
     }
 
     private fun fillHeaderInfo(taskInfo: RunningTaskInfo, hasGlobalFocus: Boolean): Header {
@@ -1002,6 +990,7 @@ class AppHeaderViewHolder(
         private const val DARK_THEME_UNFOCUSED_OPACITY = 140 // 55%
         private const val LIGHT_THEME_UNFOCUSED_OPACITY = 166 // 65%
         private const val FOCUSED_OPACITY = 255
+        private const val MIN_FOREGROUND_CONTRAST = 3.0
         private const val CLICK_DELAY: Long = 500
         private const val WINDOW_CONTROLS_BUTTONS_COUNT = 3
     }
