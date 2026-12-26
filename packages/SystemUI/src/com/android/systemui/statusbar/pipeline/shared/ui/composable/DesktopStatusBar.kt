@@ -36,6 +36,7 @@ import com.android.systemui.statusbar.pipeline.shared.ui.model.StartNotification
 import com.android.systemui.statusbar.pipeline.shared.ui.model.StartNotificationIconsModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
@@ -771,7 +772,18 @@ private fun TwoLineClock(
     // The whole height of the bar takes the click; hover and press show on a pill around the time
     // and date, like the status pill next to it, instead of a sharp rectangle (#370).
     val interactionSource = remember { MutableInteractionSource() }
-    Box(
+    val timeStyle =
+        style.copy(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+    val dateStyle = style.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal)
+    // The two lines need the height of both line heights plus the pill's padding. That height grows
+    // with the density and the font scale, and the window can be shorter than that (the 36 px
+    // status bar on a dense 11.6 inch panel): then the date goes beside the time, in one line,
+    // instead of the second line being cut off by the bar (#531).
+    val density = LocalDensity.current
+    val twoLinesHeight =
+        with(density) { (timeStyle.lineHeight.toDp() + dateStyle.lineHeight.toDp()) } +
+            TwoLineClockVerticalPadding * 2
+    BoxWithConstraints(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier.fillMaxHeight()
@@ -782,29 +794,42 @@ private fun TwoLineClock(
                     onClick = viewModel::onClockClicked,
                 ),
     ) {
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.Center,
-            modifier =
-                Modifier.clip(CircleShape)
-                    .indication(interactionSource, LocalIndication.current)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            ClockText(
-                clockViewModel,
-                colors.text,
-                style.copy(fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-            )
-            Text(
-                text = clockViewModel.longerDateText,
-                color = colors.muted,
-                style =
-                    style.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal),
-                maxLines = 1,
-            )
+        val pill =
+            Modifier.clip(CircleShape)
+                .indication(interactionSource, LocalIndication.current)
+        if (maxHeight >= twoLinesHeight) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.Center,
+                modifier = pill.padding(horizontal = 8.dp, vertical = TwoLineClockVerticalPadding),
+            ) {
+                ClockText(clockViewModel, colors.text, timeStyle)
+                Text(
+                    text = clockViewModel.longerDateText,
+                    color = colors.muted,
+                    style = dateStyle,
+                    maxLines = 1,
+                )
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = pill.padding(horizontal = 8.dp),
+            ) {
+                ClockText(clockViewModel, colors.text, timeStyle)
+                Text(
+                    text = clockViewModel.longerDateText,
+                    color = colors.muted,
+                    style = dateStyle,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
+
+private val TwoLineClockVerticalPadding = 4.dp
 
 /**
  * The ongoing activity chips (timer, call, recording) and the quick action chips (media, unless
