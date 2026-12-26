@@ -231,8 +231,10 @@ final class PcTabletModeController implements InputManager.InputDeviceListener {
     }
 
     /**
-     * The focus moved to a window of this uid (-1: none). The key mapper's hiding ends when the
-     * game is no longer in front; the mapper switches it on again when the game returns.
+     * The focus moved to an app window of this uid (-1: none). The key mapper's hiding ends when
+     * the game is no longer in front; the mapper switches it on again when the game returns. A
+     * system window that takes the focus over the game (the taskbar's app list) is not reported:
+     * the game stays the focused task, which is what the mapper follows.
      */
     void onFocusedUidChanged(int uid) {
         if (mKeyMapperUid == 0 || UserHandle.getAppId(uid) == UserHandle.getAppId(mKeyMapperUid)) {

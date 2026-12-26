@@ -6222,7 +6222,13 @@ public class WindowManagerService extends IWindowManager.Stub
             mAnrController.onFocusChanged(newFocusedWindow);
             newFocusedWindow.reportFocusChangedSerialized(true);
             notifyFocusChanged(newTarget.getWindowToken());
-            mInputManager.onFocusedUidChanged(newFocusedWindow.getOwningUid());
+            // Only an app's window ends the key mapper's hiding. A system window over the game
+            // (the taskbar's app list, the shade) leaves the game the focused task, and the mapper
+            // follows the focused task and hides again at once: each flip changes the keyboard in
+            // the configuration, which makes the taskbar recreate itself with its app list.
+            if (newFocusedWindow.mActivityRecord != null) {
+                mInputManager.onFocusedUidChanged(newFocusedWindow.getOwningUid());
+            }
         }
 
         WindowState lastFocusedWindow = lastTarget != null ? lastTarget.getWindowState() : null;
