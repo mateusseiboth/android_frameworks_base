@@ -3100,7 +3100,17 @@ public class WallpaperManagerService extends IWallpaperManager.Stub
             }
         }
 
-        return getAdjustedWallpaperColorsOnDimming(wallpaperData);
+        final WallpaperColors colors = getAdjustedWallpaperColorsOnDimming(wallpaperData);
+        // Always logged for another user's colors: that is how SystemUI reads the palette of who
+        // signs in, and a restart that loses it (#554) shows here as null colors or the fallback.
+        if (userId != UserHandle.getCallingUserId()) {
+            Slog.i(TAG, "getWallpaperColors(which=" + which + ", user=" + userId + ", display="
+                    + displayId + ") from "
+                    + (wallpaperData == mFallbackWallpaper ? "the fallback wallpaper"
+                            : "the wallpaper of user " + wallpaperData.userId)
+                    + ": " + colors);
+        }
+        return colors;
     }
 
     /**

@@ -273,7 +273,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
 
             Log.i(TAG, "User changed to " + newUser + ", applying its theme setting: "
                     + mSecureSettings.getStringForUser(
-                            Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES, newUser));
+                            Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES, newUser)
+                    + " with wallpaper colors: " + mCurrentColors.get(newUser));
             reevaluateSystemTheme(true /* forceReload */);
         }
     };
@@ -680,6 +681,10 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             return;
         }
         mMainWallpaperColor = mainColor;
+        // Always logged: a palette that "resets" is only told apart from a lost wallpaper color
+        // by the seed that was actually used (#554).
+        Log.i(TAG, "Palette for user " + mUserTracker.getUserId() + " from seed 0x"
+                + Integer.toHexString(mainColor) + " (colors: " + currentColors + ")");
 
         if (mIsMonetEnabled) {
             mThemeStyle = fetchThemeStyleFromSetting();
