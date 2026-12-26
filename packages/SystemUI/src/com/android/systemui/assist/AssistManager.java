@@ -13,6 +13,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.metrics.LogMaker;
 import android.os.AsyncTask;
 import android.os.Bundle;
@@ -338,7 +339,8 @@ public class AssistManager {
             return;
         }
 
-        final boolean isService = assistComponent.equals(getVoiceInteractorComponentName());
+        final boolean isService = assistComponent.equals(getVoiceInteractorComponentName())
+                || isVoiceInteractionService(context, assistComponent);
 
         if (args == null) {
             args = new Bundle();
@@ -430,6 +432,25 @@ public class AssistManager {
         }
     }
 
+    /**
+     * SystemUI runs as the headless system user, so the service the system server reports as
+     * active can lag behind the assistant chosen by the person. A component that is a service for
+     * the selected user is a voice interactor and never an activity (#587).
+     */
+    private boolean isVoiceInteractionService(Context context, ComponentName component) {
+        try {
+            context.createContextAsUser(
+                            UserHandle.of(mSelectedUserInteractor.getSelectedUserId()), 0)
+                    .getPackageManager().getServiceInfo(component,
+                            PackageManager.MATCH_DIRECT_BOOT_AWARE
+                                    | PackageManager.MATCH_DIRECT_BOOT_UNAWARE
+                                    | PackageManager.MATCH_DISABLED_COMPONENTS);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     private void startAssistActivity(
             Context context, Bundle args, @NonNull ComponentName assistComponent) {
         if (!mDeviceProvisionedController.isDeviceProvisioned()) {
@@ -471,7 +492,7 @@ public class AssistManager {
                 @Override
                 public void run() {
                     context.startActivityAsUser(intent, opts.toBundle(),
-                            mUserTracker.getUserHandle());
+                            UserHandle.of(mSelectedUserInteractor.getSelectedUserId()));
                 }
             });
         } catch (ActivityNotFoundException e) {

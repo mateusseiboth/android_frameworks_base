@@ -2497,6 +2497,11 @@ public class VoiceInteractionManagerService extends SystemService {
 
             synchronized (this) {
                 if (mImpl == null) {
+                    // The service can be missing when the user's app was not ready at the switch
+                    // (#587), so sync with the settings once before giving up.
+                    switchImplementationIfNeededLocked(false);
+                }
+                if (mImpl == null) {
                     Slog.w(TAG, "showSessionForActiveService without running voice interaction"
                             + "service");
                     return false;
