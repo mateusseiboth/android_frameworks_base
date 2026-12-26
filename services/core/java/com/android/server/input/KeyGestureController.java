@@ -1107,18 +1107,27 @@ final class KeyGestureController {
     }
 
     /**
-     * PC (#573): F11 is the browsers' own full screen key (Chrome hides its tab strip and toolbar
-     * for it), so the app gets it first. The system's full screen takes it only when the app
+     * PC (#573): F11 goes to the app first in a window that has the whole screen, so a video player
+     * or a game keeps its own key. A desk window takes the system full screen at once (like the
+     * Immersive button of its header): an app that handles F11 without any visible effect there
+     * (Chrome) would otherwise leave the key dead, because the system only sees it when the app
      * leaves it unhandled.
      */
-    private static boolean isOfferedToAppFirst(@NonNull KeyEvent event) {
+    private boolean isOfferedToAppFirst(@Nullable IBinder focusedToken, @NonNull KeyEvent event) {
         return event.getKeyCode() == KeyEvent.KEYCODE_F11
-                && (event.getMetaState() & SHORTCUT_META_MASK) == 0;
+                && (event.getMetaState() & SHORTCUT_META_MASK) == 0
+                && !isFocusedWindowFreeform(focusedToken);
+    }
+
+    private boolean isFocusedWindowFreeform(@Nullable IBinder focusedToken) {
+        final KeyInterceptionInfo info =
+                mWindowManagerInternal.getKeyInterceptionInfoFromToken(focusedToken);
+        return info != null && info.isFreeform;
     }
 
     private boolean interceptCapturableShortcuts(@Nullable IBinder focusedToken,
             @NonNull KeyEvent event, boolean isAfterApp) {
-        if (!isAfterApp && isOfferedToAppFirst(event)) {
+        if (!isAfterApp && isOfferedToAppFirst(focusedToken, event)) {
             return false;
         }
         final int keyCode = event.getKeyCode();

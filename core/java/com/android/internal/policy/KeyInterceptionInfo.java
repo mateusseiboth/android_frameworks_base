@@ -28,12 +28,20 @@ public class KeyInterceptionInfo {
     // Debug friendly name to help identify the window
     public final String windowTitle;
     public final int windowOwnerUid;
+    // The window sits in a freeform (desk) task.
+    public final boolean isFreeform;
 
     public KeyInterceptionInfo(int type, int flags, int inputFeatures, String title, int uid) {
+        this(type, flags, inputFeatures, title, uid, /* isFreeform = */ false);
+    }
+
+    public KeyInterceptionInfo(int type, int flags, int inputFeatures, String title, int uid,
+            boolean isFreeform) {
         layoutParamsType = type;
         layoutParamsPrivateFlags = flags;
         layoutParamsInputFeatures = inputFeatures;
         windowTitle = title;
         windowOwnerUid = uid;
+        this.isFreeform = isFreeform;
     }
 }
