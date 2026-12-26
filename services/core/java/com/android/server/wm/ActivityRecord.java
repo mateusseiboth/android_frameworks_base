@@ -7823,7 +7823,33 @@ final class ActivityRecord extends WindowToken {
                 task);
         sandboxPolicy.resetTmpOverrides();
 
+        applyFullscreenModeIfFillingDisplay(newParentConfiguration, resolvedConfig);
         logAppCompatState();
+    }
+
+    /**
+     * An app in a desk window that fills the display's usable area is told it is in full screen
+     * (not in multi-window mode), like a window maximized on a phone. Apps such as video players
+     * refuse their full screen while Activity#isInMultiWindowMode() is true, and a maximized or
+     * immersive desk window is the whole screen to the user. The task itself stays freeform, so
+     * the desk, the header and the way back to a smaller window are untouched. This runs after the
+     * letterbox and size resolution so they keep working from the real windowing mode.
+     */
+    private void applyFullscreenModeIfFillingDisplay(Configuration newParentConfiguration,
+            Configuration resolvedConfig) {
+        if (mDisplayContent == null || task == null
+                || getActivityType() != ACTIVITY_TYPE_STANDARD
+                || newParentConfiguration.windowConfiguration.getWindowingMode()
+                        != WINDOWING_MODE_FREEFORM) {
+            return;
+        }
+        final Rect stableBounds = new Rect();
+        mDisplayContent.getStableRect(stableBounds);
+        if (stableBounds.isEmpty()
+                || !newParentConfiguration.windowConfiguration.getBounds().contains(stableBounds)) {
+            return;
+        }
+        resolvedConfig.windowConfiguration.setWindowingMode(WINDOWING_MODE_FULLSCREEN);
     }
 
     /**
