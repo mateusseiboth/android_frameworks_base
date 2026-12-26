@@ -2912,7 +2912,7 @@ public class InputManagerService extends IInputManager.Stub
         });
     }
 
-    /** The window that has the focus belongs to this uid (-1: none). Any thread. */
+    /** The app window that has the focus belongs to this uid (-1: none). Any thread. */
     public void onFocusedUidChanged(int uid) {
         mHandler.post(() -> mPcTabletModeController.onFocusedUidChanged(uid));
     }
