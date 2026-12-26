@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.systemui.common.shared.model.ContentDescription
@@ -340,33 +342,41 @@ private fun rememberSingleBarChipRoom(): SingleBarChipRoom {
             .collectAsState(initial = 0)
     // The chip's width and the status area's left end on the screen, from the last layout.
     var chipWidthPx by remember { mutableIntStateOf(0) }
-    var areaLeftPx by remember { mutableStateOf<Int?>(null) }
+    var areaFarEdgePx by remember { mutableStateOf<Int?>(null) }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val modifier = Modifier.onGloballyPositioned { coordinates ->
         chipWidthPx = coordinates.size.width
-        areaLeftPx = statusAreaLeftOnScreen(coordinates, view)
+        areaFarEdgePx = statusAreaFarEdgeOnScreen(coordinates, view, isRtl)
     }
-    val areaLeft = areaLeftPx
-    if (appsRight <= 0 || areaLeft == null) return SingleBarChipRoom(Dp.Infinity, modifier)
+    val areaFarEdge = areaFarEdgePx
+    if (appsRight <= 0 || areaFarEdge == null) return SingleBarChipRoom(Dp.Infinity, modifier)
     val gapPx = with(density) { AppsGap.roundToPx() }
-    val roomPx = (chipWidthPx + areaLeft - appsRight - gapPx).coerceAtLeast(0)
+    // The area sits at the left edge in RTL and grows to the right, toward the icons' left end.
+    val freePx = if (isRtl) appsRight - areaFarEdge else areaFarEdge - appsRight
+    val roomPx = (chipWidthPx + freePx - gapPx).coerceAtLeast(0)
     return SingleBarChipRoom(with(density) { roomPx.toDp() }, modifier)
 }
 
 /**
- * The screen x where the single bar's status area begins: its row is the nearest layout around
- * [chip] that reaches the window's right end (the area keeps its end there, and its start may be
- * out of the window while the window catches up with a wider area).
+ * The screen x where the single bar's status area ends on the side that faces the icons: its left
+ * end, or its right end in RTL, where the window sits at the left edge. Its row is the nearest
+ * layout around [chip] that reaches the window's end edge (the area keeps its end there, and its
+ * other end may be out of the window while the window catches up with a wider area).
  */
-private fun statusAreaLeftOnScreen(chip: LayoutCoordinates, view: View): Int {
+private fun statusAreaFarEdgeOnScreen(chip: LayoutCoordinates, view: View, isRtl: Boolean): Int {
     val root = chip.findRootCoordinates()
     val rootX = root.positionInWindow().x
     val windowRight = rootX + root.size.width - 1f
     var area = chip.parentLayoutCoordinates ?: root
-    while (area.positionInWindow().x + area.size.width < windowRight) {
+    while (
+        if (isRtl) area.positionInWindow().x > rootX + 1f
+        else area.positionInWindow().x + area.size.width < windowRight
+    ) {
         area = area.parentLayoutCoordinates ?: break
     }
     val origin = IntArray(2).also(view::getLocationOnScreen)
-    return (origin[0] + area.positionInWindow().x - rootX).roundToInt()
+    val edge = if (isRtl) area.positionInWindow().x + area.size.width else area.positionInWindow().x
+    return (origin[0] + edge - rootX).roundToInt()
 }
 
 /** Between the taskbar's app icons and the status area. */
