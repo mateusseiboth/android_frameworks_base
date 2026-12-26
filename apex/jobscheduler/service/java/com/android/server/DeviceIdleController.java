@@ -3583,7 +3583,7 @@ public class DeviceIdleController extends SystemService
                 // The user put the device to sleep: go into deep idle through quick doze right
                 // away instead of after the inactivity timeouts. On a PC every wake alarm
                 // resumes the whole machine from suspend to RAM with the screen off.
-                mIsUserSleep = true;
+                setUserSleepLocked(true);
                 updateQuickDozeFlagLocked();
             }
             if (!mForceIdle) {
@@ -3592,13 +3592,26 @@ public class DeviceIdleController extends SystemService
         } else if (screenOn) {
             mScreenOn = true;
             if (mIsUserSleep) {
-                mIsUserSleep = false;
+                setUserSleepLocked(false);
                 updateQuickDozeFlagLocked();
             }
             if (!mForceIdle && (!mScreenLocked || !mConstants.WAIT_FOR_UNLOCK)) {
                 mActiveReason = ACTIVE_REASON_SCREEN;
                 becomeActiveLocked("screen", Process.myUid());
             }
+        }
+    }
+
+    /**
+     * The user put the device to sleep, or turned the screen back on. AlarmManager learns it too:
+     * while idle in a user sleep only alarm clocks and the maintenance windows wake the device,
+     * since the core system uids and the allowlisted apps get every alarm allowed while idle.
+     */
+    @GuardedBy("this")
+    private void setUserSleepLocked(boolean userSleep) {
+        mIsUserSleep = userSleep;
+        if (mLocalAlarmManager != null) {
+            mLocalAlarmManager.setUserSleepIdle(userSleep);
         }
     }
 

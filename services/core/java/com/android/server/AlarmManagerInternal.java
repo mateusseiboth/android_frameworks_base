@@ -38,6 +38,15 @@ public interface AlarmManagerInternal {
     boolean isIdling();
 
     /**
+     * Tells AlarmManager that the user put the device to sleep with the power button, the lid or
+     * a sleep key and DeviceIdleController keeps it in deep idle for that
+     * (config_pcDeepIdleOnUserSleep). While device idle lasts, only alarm clocks and the idle
+     * maintenance alarm wake the device then: wake alarms that are allowed while idle wait for
+     * the next maintenance window like the others.
+     */
+    void setUserSleepIdle(boolean userSleep);
+
+    /**
      * Returns the time at which the next alarm for the given user is going to trigger, or 0 if
      * there is none.
      *
