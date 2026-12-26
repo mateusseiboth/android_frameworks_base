@@ -47,6 +47,16 @@ object PcSingleBar {
         Settings.Secure.getIntForUser(context.contentResolver, SETTING, 0, user) != 0
 
     /**
+     * The single bar and top bar auto hide values the status bar window of this process was made
+     * with, or null before it is made. The window reads them once, when SystemUI starts, which can
+     * be on the login screen (user 0) before the switch to the person; [PcSingleBarRestartStartable]
+     * compares the person's layout with these, not with a later read (#531).
+     */
+    @Volatile
+    @JvmStatic
+    var windowMadeWith: Pair<Boolean, Boolean>? = null
+
+    /**
      * Whether this is a PC (android.hardware.type.pc), whatever the bar layout. Not the screen
      * width: the display size setting moves smallestScreenWidthDp below 600 on a PC's own screen
      * (a Surface Pro 9 at a large display size), and the PC's panels stay where they are.

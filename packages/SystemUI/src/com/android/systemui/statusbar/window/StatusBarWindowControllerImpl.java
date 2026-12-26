@@ -156,6 +156,9 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         mContext = context;
         mIsSingleBar = PcSingleBar.isEnabled(context);
         mIsTopBarAutoHide = PcBarSettings.isTopBarAutoHide(context);
+        if (displayId == Display.DEFAULT_DISPLAY) {
+            PcSingleBar.setWindowMadeWith(new kotlin.Pair<>(mIsSingleBar, mIsTopBarAutoHide));
+        }
         mEdgeHeight = Math.max(2, Math.round(
                 EDGE_DP * context.getResources().getDisplayMetrics().density));
         mDisplayId = displayId;
