@@ -17,10 +17,11 @@
 <resources>
     <!-- Whether the device enters deep doze as soon as the user puts it to sleep with the power
          button, the lid or a sleep key, also while it is charging, instead of after the usual
-         inactivity timeouts. Only alarm clocks, the rate limited allow-while-idle alarms and the
-         doze maintenance windows wake it then. Meant for PCs, where every wake alarm resumes the
-         whole machine from suspend to RAM (S3) with the screen off. A sleep after the screen
-         timeout keeps the normal doze progression. Needs config_enableAutoPowerModes. -->
+         inactivity timeouts. Only alarm clocks and the doze maintenance windows wake it then:
+         wake alarms allowed while idle, which the core system uids and the power save allowlist
+         get for every alarm, wait for the next window too. Meant for PCs, where every wake alarm
+         resumes the whole machine from suspend to RAM (S3) with the screen off. A sleep after the
+         screen timeout keeps the normal doze progression. Needs config_enableAutoPowerModes. -->
     <bool name="config_pcDeepIdleOnUserSleep">false</bool>
     <java-symbol type="bool" name="config_pcDeepIdleOnUserSleep" />
 </resources>

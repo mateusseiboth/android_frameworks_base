@@ -1399,6 +1399,10 @@ public class AlarmManagerService extends SystemService {
     // to run during this time are rescehduled to go off after this alarm.
     Alarm mPendingIdleUntil = null;
     Alarm mNextWakeFromIdle = null;
+    // The user put the device to sleep and DeviceIdleController holds it in deep idle for that
+    // (config_pcDeepIdleOnUserSleep, set through AlarmManagerInternal.setUserSleepIdle). Read and
+    // written under mLock, like mPendingIdleUntil.
+    boolean mUserSleepIdle = false;
 
     @VisibleForTesting
     AlarmManagerService(Context context, Injector injector) {
@@ -2525,7 +2529,17 @@ public class AlarmManagerService extends SystemService {
         }
 
         final long deviceIdlePolicyTime;
-        if ((alarm.flags & (FLAG_ALLOW_WHILE_IDLE_UNRESTRICTED | FLAG_WAKE_FROM_IDLE)) != 0) {
+        if ((alarm.flags & FLAG_WAKE_FROM_IDLE) != 0) {
+            // Alarm clocks.
+            deviceIdlePolicyTime = nowElapsed;
+        } else if (mUserSleepIdle && alarm.wakeup) {
+            // The user put the device to sleep. On a PC every wake alarm resumes the whole
+            // machine from suspend to RAM with the screen off (fans, disks, network), and the
+            // core system uids and the power save allowlist get every alarm allowed while idle,
+            // so they would still wake it every few minutes. They wait for the maintenance
+            // window; alarms that do not wake the device keep the usual rules.
+            deviceIdlePolicyTime = mPendingIdleUntil.getWhenElapsed();
+        } else if ((alarm.flags & FLAG_ALLOW_WHILE_IDLE_UNRESTRICTED) != 0) {
             // Unrestricted.
             deviceIdlePolicyTime = nowElapsed;
         } else if (isAllowedWhileIdleRestricted(alarm)) {
@@ -2689,6 +2703,20 @@ public class AlarmManagerService extends SystemService {
         @Override
         public boolean isIdling() {
             return isIdlingImpl();
+        }
+
+        @Override
+        public void setUserSleepIdle(boolean userSleep) {
+            synchronized (mLock) {
+                if (mUserSleepIdle == userSleep) {
+                    return;
+                }
+                mUserSleepIdle = userSleep;
+                if (mPendingIdleUntil != null && mAlarmStore.updateAlarmDeliveries(
+                        alarm -> adjustDeliveryTimeBasedOnDeviceIdle(alarm))) {
+                    rescheduleKernelAlarmsLocked();
+                }
+            }
         }
 
         @Override
@@ -3365,6 +3393,8 @@ public class AlarmManagerService extends SystemService {
                 } else {
                     pw.println("null");
                 }
+                pw.print("User sleep (only alarm clocks wake): ");
+                pw.println(mUserSleepIdle);
                 pw.decreaseIndent();
             }
             if (mNextWakeFromIdle != null) {
