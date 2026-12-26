@@ -2359,6 +2359,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 (keycode) -> keycode == KeyEvent.KEYCODE_F23);
     }
 
+    private static boolean isMetaSpace(KeyGestureEvent event) {
+        return (event.getModifierState() & KeyEvent.META_META_ON) != 0
+                && Arrays.stream(event.getKeycodes()).anyMatch(
+                        (keycode) -> keycode == KeyEvent.KEYCODE_SPACE);
+    }
+
     /** The default digital assistant app setting of the current user. */
     private void showAssistantSettings(int displayId) {
         startActivityAsUser(new Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS)
@@ -4217,9 +4223,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 boolean isLongPress = event.isLongPress();
                 boolean isPowerLongPress = isLongPress && isPowerKeyPressed;
                 boolean shouldLaunchAssist = complete && (canLaunchApp || isLongPress);
-                if (shouldLaunchAssist && canLaunchApp && isCopilotKey(event) && !hasAssistant()) {
+                if (shouldLaunchAssist && canLaunchApp
+                        && (isCopilotKey(event) || isMetaSpace(event)) && !hasAssistant()) {
                     // PC: no assistant app is chosen (none comes preinstalled), and Android would
-                    // do nothing. The Copilot key opens the screen to choose one instead.
+                    // do nothing. The Copilot key and Win+Space open the screen to choose one
+                    // instead (#587).
                     showAssistantSettings(displayId);
                 } else if (shouldLaunchAssist) {
                     launchAssistAction(
