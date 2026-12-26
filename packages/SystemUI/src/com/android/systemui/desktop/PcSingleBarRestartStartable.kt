@@ -30,6 +30,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Process
 import android.os.UserHandle
+import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
 import android.window.WindowContainerTransaction
@@ -173,6 +174,17 @@ constructor(
             null,
             handler,
         )
+        // The unlock broadcast is not sticky: a process that started after the person's storage
+        // unlocked (the restart of the user switch itself, or a SystemUI that crashed) never
+        // hears it and would keep the defaults it read before the person's settings could be read.
+        handler.post {
+            val user = currentUser()
+            if (user == UserHandle.USER_SYSTEM) return@post
+            if (context.getSystemService(UserManager::class.java)?.isUserUnlocked(user) != true) {
+                return@post
+            }
+            restartIfNotLayoutOfCurrentUser(startedWith, "started after user $user unlocked", ::restartForSetting)
+        }
     }
 
     private fun restartIfNotLayoutOfCurrentUser(
