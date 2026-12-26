@@ -126,6 +126,20 @@ fun ContentScope.OverlayShade(
             else -> alignmentOnWideScreens
         }
     val panelStatusBarHeightPx = if (isSingleBar) 0 else statusBarHeightPx
+    // The single bar's room at the screen's bottom: its height and the gap it floats above the
+    // edge. The taskbar reports no navigation bar inset while it is transient (gesture navigation)
+    // or auto hides, and the panels then opened at the screen's bottom, behind the bar (#606). The
+    // room stays as the heads-up cards keep it (DesktopHeadsUpCardsWindow.findBarClearance).
+    val singleBarClearancePx =
+        if (isSingleBar && !isFullWidth) {
+            remember(context) {
+                val density = context.resources.displayMetrics.density
+                PcBarSettings.barHeightPx(context) +
+                    Math.round(PcBarSettings.bottomGapDp(context) * density)
+            }
+        } else {
+            0
+        }
     // The single bar has one button for the quick settings and the notifications: they open as one
     // column above the status icons, the notifications above the quick settings. The quick settings
     // panel tells how tall it is, and the notifications panel stands on top of it.
@@ -168,6 +182,7 @@ fun ContentScope.OverlayShade(
                         isFullWidth,
                         panelAlignmentOnWideScreens,
                         panelStatusBarHeightPx,
+                        singleBarClearancePx,
                     )
                     .absolutePadding(left = anchorStartPadding ?: 0.dp)
                     // With no status bar above it, a tall single bar panel reached the screen's top
@@ -322,6 +337,7 @@ private fun Modifier.panelContainerPadding(
     isFullWidthPanel: Boolean,
     alignment: Alignment.Horizontal,
     statusBarHeightPx: Int,
+    bottomBarHeightPx: Int = 0,
 ): Modifier {
     if (isFullWidthPanel) {
         return this
@@ -338,7 +354,7 @@ private fun Modifier.panelContainerPadding(
     val layoutDirection = LocalLayoutDirection.current
     return windowInsetsPadding(
         WindowInsets.safeDrawing
-            .union(WindowInsets(top = statusBarHeightPx))
+            .union(WindowInsets(top = statusBarHeightPx, bottom = bottomBarHeightPx))
             .union(
                 WindowInsets(
                     left = paddings.calculateLeftPadding(layoutDirection),
