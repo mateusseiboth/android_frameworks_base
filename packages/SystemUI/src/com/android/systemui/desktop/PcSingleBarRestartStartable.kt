@@ -83,7 +83,7 @@ constructor(
 ) : CoreStartable {
 
     override fun start() {
-        val startedWith = layout()
+        val startedWith = layoutOfWindow()
         Log.i(TAG, "Started for user ${userTracker.userId} (current ${currentUser()}) with $startedWith")
         taskbarAutoHide = PcBarSettings.isTaskbarAutoHide(context)
         val observer =
@@ -241,6 +241,21 @@ constructor(
      * of the top bar, the dock, the floating bar and the taskbar's size (the shell's maximize
      * bounds follow the taskbar's height).
      */
+    /**
+     * The layout this process draws: the status bar window keeps the single bar and top bar auto
+     * hide values it was made with, which can be user 0's when SystemUI started on the login
+     * screen and this startable only ran after the switch to the person (#531: a single bar
+     * person got a top bar window around single bar contents until the next restart).
+     */
+    private fun layoutOfWindow(): List<Any> {
+        val read = layout()
+        val (singleBar, topBarAutoHide) = PcSingleBar.windowMadeWith ?: return read
+        return read.toMutableList().also {
+            it[0] = singleBar
+            it[2] = topBarAutoHide
+        }
+    }
+
     private fun layout(user: Int = UserHandle.USER_CURRENT) =
         listOf(
             PcSingleBar.isEnabled(context, user),
