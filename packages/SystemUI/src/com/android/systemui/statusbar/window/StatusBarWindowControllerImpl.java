@@ -138,6 +138,8 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 @Override
                 public void onConfigChanged(Configuration newConfig) {
                     refreshStatusBarHeight();
+                    // A new language can mirror the bar: the window follows to its end.
+                    apply(mCurrentState);
                 }
             };
 
@@ -338,7 +340,7 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
                 PixelFormat.TRANSLUCENT);
         lp.privateFlags |= PRIVATE_FLAG_COLOR_SPACE_AGNOSTIC;
         lp.token = new Binder();
-        lp.gravity = mIsSingleBar ? Gravity.BOTTOM | Gravity.END : Gravity.TOP;
+        lp.gravity = getBarGravity();
         lp.x = mNavWidthPx;
         lp.y = mBottomGapPx;
         lp.setFitInsetsTypes(0 /* types */);
@@ -711,9 +713,31 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         }
     }
 
+    /**
+     * The window manager reads a window's gravity as absolute: Gravity.END is always the right
+     * edge, even in RTL. The single bar's status area belongs at the bar's end, which the launcher
+     * mirrors (the buttons sit at the start, the right edge in RTL), so it goes to the left edge
+     * in RTL. The dock is laid out in screen coordinates (its status end is a distance from the
+     * right edge), so it keeps the right edge.
+     */
+    private int getBarGravity() {
+        if (!mIsSingleBar) {
+            return Gravity.TOP;
+        }
+        boolean isRtl = mContext.getResources().getConfiguration().getLayoutDirection()
+                == View.LAYOUT_DIRECTION_RTL;
+        boolean isAtLeft = isRtl && !PcBarSettings.isDock(mContext);
+        return Gravity.BOTTOM | (isAtLeft ? Gravity.LEFT : Gravity.RIGHT);
+    }
+
     private void applyNavOffset(State state) {
         if (!mIsSingleBar) {
             return;
+        }
+        int gravity = getBarGravity();
+        mLpChanged.gravity = gravity;
+        for (int rot = Surface.ROTATION_0; rot <= Surface.ROTATION_270; rot++) {
+            mLpChanged.paramsForRotation[rot].gravity = gravity;
         }
         int x = state.mIsLaunchAnimationRunning ? 0 : mNavWidthPx;
         int y = state.mIsLaunchAnimationRunning ? 0 : mBottomGapPx;
