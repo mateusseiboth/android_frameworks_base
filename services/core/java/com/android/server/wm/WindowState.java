@@ -24,6 +24,7 @@ import static android.app.AppOpsManager.OP_NONE;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_DREAM;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
+import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.content.pm.ActivityInfo.CONFIG_WINDOW_CONFIGURATION;
 import static android.content.res.Configuration.ORIENTATION_LANDSCAPE;
@@ -5997,14 +5998,19 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
     }
 
     KeyInterceptionInfo getKeyInterceptionInfo() {
+        // The task's mode, not the window's: a desk window that fills the screen reports full screen
+        // to its app (#600) while it is still a desk window.
+        final Task task = getTask();
+        final boolean isFreeform = task != null && task.getWindowingMode() == WINDOWING_MODE_FREEFORM;
         if (mKeyInterceptionInfo == null
+                || mKeyInterceptionInfo.isFreeform != isFreeform
                 || mKeyInterceptionInfo.layoutParamsPrivateFlags != mAttrs.privateFlags
                 || mKeyInterceptionInfo.layoutParamsType != mAttrs.type
                 || mKeyInterceptionInfo.windowTitle != getWindowTag()
                 || mKeyInterceptionInfo.windowOwnerUid != getOwningUid()
                 || mKeyInterceptionInfo.layoutParamsInputFeatures != mAttrs.inputFeatures) {
             mKeyInterceptionInfo = new KeyInterceptionInfo(mAttrs.type, mAttrs.privateFlags,
-                    mAttrs.inputFeatures, getWindowTag().toString(), getOwningUid());
+                    mAttrs.inputFeatures, getWindowTag().toString(), getOwningUid(), isFreeform);
         }
         return mKeyInterceptionInfo;
     }
