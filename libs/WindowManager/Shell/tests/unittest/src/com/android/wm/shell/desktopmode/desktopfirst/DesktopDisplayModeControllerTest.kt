@@ -24,6 +24,7 @@ import android.content.ContentResolver
 import android.hardware.devicestate.DeviceState
 import android.hardware.devicestate.DeviceStateManager
 import android.hardware.input.InputManager
+import android.hardware.input.InputSettings
 import android.os.Binder
 import android.os.Handler
 import android.platform.test.annotations.DisableFlags
@@ -254,6 +255,32 @@ class DesktopDisplayModeControllerTest(
 
         assertThat(controller.getTargetWindowingModeForDefaultDisplay())
             .isEqualTo(WINDOWING_MODE_FREEFORM)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_DISPLAY_WINDOWING_MODE_SWITCHING)
+    fun pcTabletMode_optInSwitchesDefaultDisplayPolicy() {
+        desktopState.isPcDevice = true
+        desktopState.overrideDesktopModeSupportPerDisplay[DEFAULT_DISPLAY] = true
+        val resolver = context.contentResolver
+        val switchKey = "pc_tablet_mode_switch_ui"
+        val oldSwitch = Settings.Global.getString(resolver, switchKey)
+        val oldTabletMode = Settings.Global.getString(resolver, InputSettings.PC_TABLET_MODE)
+        try {
+            Settings.Global.putInt(resolver, InputSettings.PC_TABLET_MODE, 1)
+            Settings.Global.putInt(resolver, switchKey, 0)
+            assertThat(controller.getTargetWindowingModeForDefaultDisplay())
+                .isEqualTo(WINDOWING_MODE_FREEFORM)
+            Settings.Global.putInt(resolver, switchKey, 1)
+            assertThat(controller.getTargetWindowingModeForDefaultDisplay())
+                .isEqualTo(WINDOWING_MODE_FULLSCREEN)
+            Settings.Global.putInt(resolver, InputSettings.PC_TABLET_MODE, 0)
+            assertThat(controller.getTargetWindowingModeForDefaultDisplay())
+                .isEqualTo(WINDOWING_MODE_FREEFORM)
+        } finally {
+            Settings.Global.putString(resolver, switchKey, oldSwitch)
+            Settings.Global.putString(resolver, InputSettings.PC_TABLET_MODE, oldTabletMode)
+        }
     }
 
     @Test
