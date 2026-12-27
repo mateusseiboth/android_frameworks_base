@@ -474,6 +474,8 @@ constructor(
         // the theme and again on a configuration change, so the X follows light and dark.
         return LayoutInflater.from(themed).inflate(R.layout.notification_dismiss_button, null).apply {
             visibility = View.INVISIBLE
+            // The rows read their X through the row; the card's X is reached on its own.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             layoutParams =
                 FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
                     val margin = findDp(themed, CLOSE_MARGIN_DP)
