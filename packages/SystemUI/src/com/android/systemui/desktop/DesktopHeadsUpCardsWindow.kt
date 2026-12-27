@@ -30,13 +30,13 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RemoteViews
 import androidx.core.view.isInvisible
@@ -470,11 +470,9 @@ constructor(
 
     private fun buildCloseButton(themed: Context, entry: NotificationEntry): View {
         val size = findDp(themed, CLOSE_SIZE_DP)
-        return ImageButton(themed).apply {
-            // The same X as the notification rows' on hover.
-            setImageResource(R.drawable.notification_dismiss_button_icon)
-            setBackgroundResource(R.drawable.dismiss_button_bg)
-            contentDescription = themed.getString(R.string.notification_dismiss_button_text)
+        // Inflated like the rows' X: NotificationDismissButton tints the icon and the pill from
+        // the theme and again on a configuration change, so the X follows light and dark.
+        return LayoutInflater.from(themed).inflate(R.layout.notification_dismiss_button, null).apply {
             visibility = View.INVISIBLE
             layoutParams =
                 FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
