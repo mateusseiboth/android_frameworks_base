@@ -21,6 +21,7 @@ import android.os.Process;
 import android.util.Slog;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,8 +33,12 @@ import java.util.Map;
  * on the sound card, AMD and NVIDIA on a card of the GPU), on while a display that takes sound is
  * connected. The kernel has no switch or extcon for them, so nothing told AudioService. This
  * connects {@link AudioManager#DEVICE_OUT_HDMI} while a jack is on, with that jack's PCM as its
- * address ("CARD_n_DEV_m", which the audio HAL opens) and the display's name from its ELD. With
- * several jacks on, the display connected last plays, and the next one takes over when it goes.
+ * address ("CARD_n_DEV_m", which the audio HAL opens) and the display's name from its ELD.
+ *
+ * <p>Every display with sound is an output of its own, so each monitor can be picked by name in the
+ * output switcher and the sound panel. Android plays media on the wired output connected last, so
+ * the display plugged in last plays unless the person picks another one, and when it goes the one
+ * connected before it takes over.
  */
 final class HdmiAudioJackObserver implements Runnable {
     private static final String TAG = "HdmiAudioJackObserver";
@@ -43,10 +48,8 @@ final class HdmiAudioJackObserver implements Runnable {
     private static final int SETTLE_MS = 1500;
 
     private final AudioManager mAudioManager;
-    // The addresses of the jacks that are on, in the order they came on.
-    private final List<String> mJacksOn = new ArrayList<>();
-    private String mConnectedAddress;
-    private String mConnectedName;
+    // The displays connected to AudioService, by address, with the name they were connected with.
+    private final Map<String, String> mConnected = new LinkedHashMap<>();
 
     /**
      * Waits until the jacks that are on differ from {@code jacks}, or until {@code timeoutMs} has
@@ -90,24 +93,24 @@ final class HdmiAudioJackObserver implements Runnable {
     }
 
     private void update(Map<String, String> jacks) {
-        mJacksOn.retainAll(jacks.keySet());
+        // A display that went away, or another monitor on the same output (a new name), goes first.
+        Iterator<Map.Entry<String, String>> connected = mConnected.entrySet().iterator();
+        while (connected.hasNext()) {
+            Map.Entry<String, String> display = connected.next();
+            if (!display.getValue().equals(jacks.get(display.getKey()))) {
+                setConnectionState(0, display.getKey(), display.getValue());
+                connected.remove();
+            }
+        }
         List<String> newJacks = new ArrayList<>(jacks.keySet());
-        newJacks.removeAll(mJacksOn);
-        // Of the jacks that came on together (at boot), the first card's first one plays.
+        newJacks.removeAll(mConnected.keySet());
+        // Of the jacks that came on together (at boot), the first card's first one is connected last,
+        // so it is the one that plays, as when only one display was connected at a time.
         for (int i = newJacks.size() - 1; i >= 0; i--) {
-            mJacksOn.add(newJacks.get(i));
-        }
-        String address = mJacksOn.isEmpty() ? null : mJacksOn.get(mJacksOn.size() - 1);
-        if (address == null ? mConnectedAddress == null : address.equals(mConnectedAddress)) {
-            return;
-        }
-        if (mConnectedAddress != null) {
-            setConnectionState(0, mConnectedAddress, mConnectedName);
-        }
-        mConnectedAddress = address;
-        mConnectedName = address == null ? null : jacks.get(address);
-        if (address != null) {
-            setConnectionState(1, address, mConnectedName);
+            String address = newJacks.get(i);
+            String name = jacks.get(address);
+            mConnected.put(address, name);
+            setConnectionState(1, address, name);
         }
     }
 
