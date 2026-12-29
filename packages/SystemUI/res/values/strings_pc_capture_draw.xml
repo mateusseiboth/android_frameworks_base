@@ -47,4 +47,7 @@
     <string name="capture_draw_undo">Undo</string>
     <string name="capture_draw_clear">Clear drawing</string>
     <string name="capture_draw_move">Move toolbar</string>
+
+    <!-- Screen capture drawing toolbar: takes the screenshot, drawing included. The capture UI adds the keyboard shortcut after the name, like "Take screenshot (Enter)". [CHAR LIMIT=NONE] -->
+    <string name="capture_draw_capture">Take screenshot</string>
 </resources>

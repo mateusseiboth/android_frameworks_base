@@ -158,7 +158,11 @@ private fun PointerCatcher(viewModel: CaptureDrawViewModel) {
  * offset is clamped so the whole toolbar stays on the screen.
  */
 @Composable
-fun CaptureDrawToolbarHost(viewModel: CaptureDrawViewModel, modifier: Modifier = Modifier) {
+fun CaptureDrawToolbarHost(
+    viewModel: CaptureDrawViewModel,
+    onCapture: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var hostSize by remember { mutableStateOf(IntSize.Zero) }
     var toolbarSize by remember { mutableStateOf(IntSize.Zero) }
     val homeTopPx = with(LocalDensity.current) { TOOLBAR_HOME_TOP.toPx() }
@@ -178,6 +182,7 @@ fun CaptureDrawToolbarHost(viewModel: CaptureDrawViewModel, modifier: Modifier =
                         ),
                 )
             },
+            onCapture = onCapture,
             modifier =
                 Modifier.align(Alignment.TopCenter)
                     .padding(top = TOOLBAR_HOME_TOP)

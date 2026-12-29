@@ -358,7 +358,10 @@ fun PreCaptureUI(viewModel: PreCaptureViewModel) {
             exit = fadeOut(),
             modifier = Modifier.zIndex(2f),
         ) {
-            CaptureDrawToolbarHost(viewModel = viewModel.drawViewModel)
+            CaptureDrawToolbarHost(
+                viewModel = viewModel.drawViewModel,
+                onCapture = viewModel::beginCapture,
+            )
         }
     }
 }

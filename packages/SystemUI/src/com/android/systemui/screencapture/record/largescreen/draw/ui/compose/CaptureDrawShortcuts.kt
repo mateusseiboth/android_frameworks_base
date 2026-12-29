@@ -33,17 +33,26 @@ private val PLAIN_SHORTCUTS: Map<Key, ShortcutAction> =
         entry.key to { viewModel: CaptureDrawViewModel -> viewModel.toolbox.selectTool(entry.tool) }
     } + (Key.F to { viewModel: CaptureDrawViewModel -> viewModel.toolbox.toggleFill() })
 
+// Enter (or Ctrl+Enter) takes the shot while a drawing tool is chosen. With Select area the key
+// goes on to the area selection, which captures on Enter by itself.
+private val CAPTURE_KEYS: Set<Key> = setOf(Key.Enter, Key.NumPadEnter)
+
 private val CONTROL_SHORTCUTS: Map<Key, ShortcutAction> =
     mapOf(Key.Z to { viewModel: CaptureDrawViewModel -> viewModel.board.undo() })
 
 /**
  * Keyboard shortcuts of the drawing toolbar: X, D, H, L, A, R, E and T pick a tool, F toggles the
- * fill and Ctrl+Z undoes. Returns whether the key was used. The capture screen's own keys (Enter,
- * Space, arrows) are not in these tables and keep working.
+ * fill, Ctrl+Z undoes, and Enter or Ctrl+Enter call [onCapture] while a drawing tool is chosen.
+ * Returns whether the key was used. The capture screen's own keys (Enter with Select area, Space,
+ * arrows) keep working.
  */
-fun CaptureDrawViewModel.onShortcut(event: KeyEvent): Boolean {
+fun CaptureDrawViewModel.onShortcut(event: KeyEvent, onCapture: () -> Unit): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     if (event.isAltPressed || event.isMetaPressed) return false
+    if (event.key in CAPTURE_KEYS && toolbox.tool.isDrawing) {
+        onCapture()
+        return true
+    }
 
     val table = CONTROL_SHORTCUTS.takeIf { event.isCtrlPressed } ?: PLAIN_SHORTCUTS
     val action = table[event.key] ?: return false

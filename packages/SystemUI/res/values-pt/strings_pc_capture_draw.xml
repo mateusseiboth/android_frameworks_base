@@ -42,4 +42,6 @@
     <string name="capture_draw_undo">Desfazer</string>
     <string name="capture_draw_clear">Limpar desenho</string>
     <string name="capture_draw_move">Mover a barra</string>
+
+    <string name="capture_draw_capture">Capturar tela</string>
 </resources>

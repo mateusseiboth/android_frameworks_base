@@ -63,7 +63,7 @@ import com.android.systemui.screencapture.record.largescreen.draw.ui.viewmodel.C
 
 private val ButtonShape = RoundedCornerShape(12.dp)
 
-// Sized so the whole toolbar fits a 960dp wide screen.
+// Sized so the whole toolbar, capture button included, fits a 960dp wide screen.
 private val ButtonSize = 36.dp
 private val SwatchButtonSize = 32.dp
 private const val DISABLED_ALPHA = 0.38f
@@ -76,6 +76,7 @@ private const val DISABLED_ALPHA = 0.38f
 fun CaptureDrawToolbar(
     viewModel: CaptureDrawViewModel,
     onDrag: (Offset) -> Unit,
+    onCapture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -113,6 +114,37 @@ fun CaptureDrawToolbar(
                 icon = R.drawable.ic_capture_draw_clear,
                 isEnabled = !viewModel.board.isEmpty,
                 onClick = viewModel.board::clear,
+            )
+            ToolbarSeparator()
+            CaptureButton(onCapture = onCapture)
+        }
+    }
+}
+
+/**
+ * Takes the shot for the current mode, drawing included. The original capture button sits under
+ * the drawing layer while a drawing tool is chosen, so the toolbar carries its own.
+ */
+@Composable
+private fun CaptureButton(onCapture: () -> Unit) {
+    val label = "${stringResource(R.string.capture_draw_capture)} (Enter)"
+    val colors = MaterialTheme.colorScheme
+
+    StyledTooltip(tooltipText = label) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier.size(ButtonSize)
+                    .clip(CircleShape)
+                    .background(colors.primary)
+                    .clickable(role = Role.Button, onClick = onCapture)
+                    .semantics { contentDescription = label },
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_capture_draw_shutter),
+                contentDescription = null,
+                tint = colors.onPrimary,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
