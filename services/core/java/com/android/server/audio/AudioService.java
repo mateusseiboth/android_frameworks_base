@@ -3147,6 +3147,20 @@ public class AudioService extends IAudioService.Stub
         AudioSystem.setMasterMono(masterMono);
     }
 
+    // The desktop effects' Studio mic (SystemUI: Settings.Secure "desktop-effects-studio-mic" of the
+    // current user). The audio HAL runs RNNoise on recordings while it is on; it cannot read the setting,
+    // so it reads this property (LineageOS for PCs, pc_audio_settings_prop).
+    private static final String DESKTOP_EFFECTS_STUDIO_MIC = "desktop-effects-studio-mic";
+    private static final String STUDIO_MIC_PROPERTY = "persist.sys.pc.audio.studio_mic";
+
+    private void updateStudioMic(ContentResolver cr) {
+        final String value = mSettings.getSecureIntForUser(cr, DESKTOP_EFFECTS_STUDIO_MIC,
+                0 /* default */, UserHandle.USER_CURRENT) == 1 ? "1" : "0";
+        if (!value.equals(SystemProperties.get(STUDIO_MIC_PROPERTY, "0"))) {
+            SystemProperties.set(STUDIO_MIC_PROPERTY, value);
+        }
+    }
+
     private void updateMasterBalance(ContentResolver cr) {
         final float masterBalance = System.getFloatForUser(
                 cr, System.MASTER_BALANCE, 0.f /* default */, UserHandle.USER_CURRENT);
@@ -3577,6 +3591,8 @@ public class AudioService extends IAudioService.Stub
         updateMasterMono(cr);
 
         updateMasterBalance(cr);
+
+        updateStudioMic(cr);
 
         // Each stream will read its own persisted settings
 
@@ -12156,6 +12172,8 @@ public class AudioService extends IAudioService.Stub
                     Settings.System.MASTER_MONO), false, this, UserHandle.USER_ALL);
             mContentResolver.registerContentObserver(Settings.System.getUriFor(
                     Settings.System.MASTER_BALANCE), false, this, UserHandle.USER_ALL);
+            mContentResolver.registerContentObserver(Settings.Secure.getUriFor(
+                    DESKTOP_EFFECTS_STUDIO_MIC), false, this, UserHandle.USER_ALL);
 
             mEncodedSurroundMode = mSettings.getGlobalInt(
                     mContentResolver, Settings.Global.ENCODED_SURROUND_OUTPUT,
@@ -12189,6 +12207,7 @@ public class AudioService extends IAudioService.Stub
                 readDockAudioSettings(mContentResolver);
                 updateMasterMono(mContentResolver);
                 updateMasterBalance(mContentResolver);
+                updateStudioMic(mContentResolver);
             }
 
             synchronized (mSurroundLock) {
