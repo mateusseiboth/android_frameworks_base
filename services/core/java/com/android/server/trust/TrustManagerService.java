@@ -65,6 +65,7 @@ import android.os.PersistableBundle;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.os.SystemClock;
+import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings;
@@ -1963,8 +1964,11 @@ public class TrustManagerService extends SystemService {
                 // Virtual devices are considered insecure.
                 return;
             }
-            mDeviceLockedStateListeners.register(listener,
-                    Integer.valueOf(UserHandle.getUserId(Binder.getCallingUid())));
+            // A listener of system_server itself (App Lock) follows every user. With a headless
+            // system user the person is never user 0, so a cookie of user 0 would never fire.
+            final int userId = Binder.getCallingPid() == Process.myPid()
+                    ? UserHandle.USER_ALL : UserHandle.getUserId(Binder.getCallingUid());
+            mDeviceLockedStateListeners.register(listener, Integer.valueOf(userId));
         }
 
         @EnforcePermission(Manifest.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE)
@@ -2580,7 +2584,7 @@ public class TrustManagerService extends SystemService {
                 IntStream.range(0, numListeners).forEach(i -> {
                     try {
                         Integer uid = (Integer) mDeviceLockedStateListeners.getBroadcastCookie(i);
-                        if (userId == uid.intValue()) {
+                        if (userId == uid.intValue() || uid.intValue() == UserHandle.USER_ALL) {
                             mDeviceLockedStateListeners.getBroadcastItem(i)
                                     .onDeviceLockedStateChanged(locked);
                         }
