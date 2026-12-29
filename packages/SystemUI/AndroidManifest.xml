@@ -217,6 +217,11 @@
     <permission android:name="android.permission.CUSTOMIZE_SYSTEM_UI"
         android:protectionLevel="signature|privileged" />
 
+    <!-- PC: lets Google's Magic Pointer (Gemini add-on, a privileged app) bind to
+         ContextualCursorService. Same name and protection as the Googlebook's SystemUI. -->
+    <permission android:name="com.google.android.systemui.contextualcursor.BIND_STATUS_SERVICE"
+        android:protectionLevel="signature|privileged" />
+
     <!-- Adding Quick Settings tiles -->
     <uses-permission android:name="android.permission.BIND_QUICK_SETTINGS_TILE" />
 
@@ -1316,6 +1321,14 @@
                 android:name="android.service.dream"
                 android:resource="@xml/low_light_clock_dream_metadata" />
         </service>
+
+        <!-- PC: Google's Magic Pointer reports its status here for the Magic Pointer chip. It binds
+             by this exact class name, from any user, so the name, singleUser and the permission
+             match the Googlebook's SystemUI. -->
+        <service android:name="com.google.android.systemui.contextualcursor.ui.app.ContextualCursorService"
+            android:exported="true"
+            android:singleUser="true"
+            android:permission="com.google.android.systemui.contextualcursor.BIND_STATUS_SERVICE" />
 
         <service android:name=".selectiontoolbar.app.service.SysUiSelectionToolbarRenderService"
             android:permission="android.permission.BIND_SELECTION_TOOLBAR_RENDER_SERVICE"

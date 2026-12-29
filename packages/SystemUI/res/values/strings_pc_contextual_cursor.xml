@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The LineageOS Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<resources>
+    <!-- PC Magic Pointer chip: status bar chip text while Google's Magic Pointer is open.
+         [CHAR LIMIT=20] -->
+    <string name="pc_contextual_cursor_chip_active">Magic Pointer</string>
+    <!-- PC Magic Pointer chip: status bar chip text while Magic Pointer keeps a draft the person
+         has not sent. [CHAR LIMIT=20] -->
+    <string name="pc_contextual_cursor_chip_draft">Draft</string>
+    <!-- PC Magic Pointer chip: accessibility label of the chip icon. -->
+    <string name="pc_contextual_cursor_chip_description">Open Magic Pointer</string>
+</resources>

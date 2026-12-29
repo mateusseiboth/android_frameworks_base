@@ -16,8 +16,10 @@
 
 package com.android.systemui.contextualcursor
 
+import android.app.Service
 import com.android.systemui.CoreStartable
 import com.android.systemui.contextualcursor.domain.interactor.ContextualCursorInteractor
+import com.google.android.systemui.contextualcursor.ui.app.ContextualCursorService
 import dagger.Binds
 import dagger.Module
 import dagger.multibindings.ClassKey
@@ -31,4 +33,10 @@ abstract class ContextualCursorModule {
     abstract fun bindContextualCursorInteractorStartable(
         interactor: ContextualCursorInteractor
     ): CoreStartable
+
+    /** PC: the status service Google's Magic Pointer binds to (Magic Pointer chip). */
+    @Binds
+    @IntoMap
+    @ClassKey(ContextualCursorService::class)
+    abstract fun bindContextualCursorService(service: ContextualCursorService): Service
 }
