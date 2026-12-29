@@ -23,9 +23,14 @@ import android.app.contextualsearch.ContextualSearchManager
  *
  * The names are the ones Google's Magic Pointer reads from its launch intent (extra_entry_point),
  * so they must not change. [contextualSearchEntrypoint] is what Smart pointer receives.
+ * [isRefusedOverGames]: ignored while a game fills the display, as the Googlebook does for the
+ * shake (moving the mouse fast is part of playing).
  */
-enum class ContextualCursorEntryPoint(val contextualSearchEntrypoint: Int) {
-    CURSOR_SHAKE(ContextualSearchManager.ENTRYPOINT_SYSTEM_ACTION),
+enum class ContextualCursorEntryPoint(
+    val contextualSearchEntrypoint: Int,
+    val isRefusedOverGames: Boolean = false,
+) {
+    CURSOR_SHAKE(ContextualSearchManager.ENTRYPOINT_SYSTEM_ACTION, isRefusedOverGames = true),
     KEYBOARD_SHORTCUT(ContextualSearchManager.ENTRYPOINT_KEYBOARD_SHORTCUT),
     STATUS_BAR_ICON(ContextualSearchManager.ENTRYPOINT_SYSTEM_ACTION),
 }

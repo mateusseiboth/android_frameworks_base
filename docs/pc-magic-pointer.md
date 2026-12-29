@@ -21,6 +21,16 @@ and the Magic Pointer chip. Google's Magic Pointer goes first when a system app 
 
 Magic Pointer reads the position only for `CURSOR_SHAKE`, `KEYBOARD_SHORTCUT` and `HID_EVENT`.
 
+`ContextualCursorInteractor` listens to the pointer shake while the person is in and either pointer wants it:
+Smart pointer with `pc_smart_pointer_enabled` and `pc_smart_pointer_shake` on, or Magic Pointer installed for the
+current user (system app, Google-signed, the same check as the status service, read again when the package changes)
+with its own `use_contextual_cursor` on (default on). So the Google apps edition opens Magic Pointer on a shake
+without the Smart pointer switch.
+
+A shake over a game that fills its display does nothing (`MaximizedGameDetector`, the Googlebook's rule): a visible
+task on the cursor's display that is fullscreen, or freeform with the display's stable bounds (minus the status and
+navigation bars), whose app has `android:appCategory="game"` or `android:isGame`. Meta+G and the chip still open.
+
 ## Status service and chip
 
 Magic Pointer binds to `com.android.systemui/com.google.android.systemui.contextualcursor.ui.app.ContextualCursorService`

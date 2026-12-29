@@ -37,11 +37,25 @@ constructor(private val packageManager: PackageManager) {
         packageManager.getPackagesForUid(uid)?.contains(GOOGLE_POINTER_PACKAGE) == true &&
             packageManager.hasSigningCertificate(uid, certificate, PackageManager.CERT_INPUT_SHA256)
 
-    private companion object {
+    /** Whether [userId] has Google's Magic Pointer as a system app, signed by Google. */
+    fun isMagicPointerInstalled(userId: Int): Boolean =
+        try {
+            isMagicPointer(
+                packageManager.getPackageUidAsUser(
+                    GOOGLE_POINTER_PACKAGE,
+                    PackageManager.MATCH_SYSTEM_ONLY,
+                    userId,
+                )
+            )
+        } catch (e: PackageManager.NameNotFoundException) {
+            false
+        }
+
+    companion object {
         const val GOOGLE_POINTER_PACKAGE = "com.google.android.desktop.gpointer.app"
 
         /** SHA-256 of the certificate ContextualCursorPrebuilt.apk (Googlebook) is signed with. */
-        const val GOOGLE_POINTER_CERTIFICATE =
+        private const val GOOGLE_POINTER_CERTIFICATE =
             "1333EA8C324F6005ECCAE8CA291FE3386185E01519E9D20C20120ADADB5CEC7B"
     }
 }
