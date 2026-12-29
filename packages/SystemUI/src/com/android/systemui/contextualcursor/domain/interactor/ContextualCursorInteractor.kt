@@ -17,12 +17,11 @@
 package com.android.systemui.contextualcursor.domain.interactor
 
 import android.app.contextualsearch.ContextualSearchManager
-import com.android.hardware.input.Flags.enableContextualCursorDesktopEntrypoints
 import com.android.systemui.CoreStartable
-import com.android.systemui.LauncherProxyService
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
+import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import com.android.systemui.statusbar.policy.domain.interactor.DeviceProvisioningInteractor
 import com.android.systemui.statusbar.policy.domain.interactor.UserSetupInteractor
 import com.android.systemui.user.domain.interactor.UserLogoutInteractor
@@ -41,25 +40,32 @@ constructor(
     private val userLogoutInteractor: UserLogoutInteractor,
     private val userSetupInteractor: UserSetupInteractor,
     private val gestureDetectionInteractor: GestureDetectionInteractor,
-    launcherProxyService: LauncherProxyService,
+    private val secureSettingsRepository: SecureSettingsRepository,
+    contextualCursorLauncher: ContextualCursorLauncher,
     @param:Background private val backgroundScope: CoroutineScope,
 ) : CoreStartable {
-    private val shakeGestureListener = ShakeGestureListener(launcherProxyService)
+    private val shakeGestureListener = ShakeGestureListener(contextualCursorLauncher)
 
+    // PC: no flag check. The shake is listened to only while the person is in (as in AOSP) and has
+    // switched on the pointer actions and their shake (Settings, Mouse and touchpad, Smart pointer).
     override fun start() {
-        if (!enableContextualCursorDesktopEntrypoints()) {
-            return
-        }
-
         backgroundScope.launch {
             /** The combination indicates user has been in a proper logged-in status */
-            combine(
+            val isUserIn =
+                combine(
                     userSetupInteractor.isUserSetUp,
                     userLogoutInteractor.isLogoutEnabled,
                     deviceProvisioningInteractor.isDeviceProvisioned,
                     deviceEntryInteractor.isDeviceEntered,
                 ) { isUserSetup, isLoggedIn, isDeviceProvisioned, isDeviceEntered ->
                     isUserSetup && isLoggedIn && isDeviceProvisioned && isDeviceEntered
+                }
+            combine(
+                    isUserIn,
+                    secureSettingsRepository.boolSetting(SETTING_ENABLED, false),
+                    secureSettingsRepository.boolSetting(SETTING_SHAKE, true),
+                ) { isIn, isEnabled, isShakeEnabled ->
+                    isIn && isEnabled && isShakeEnabled
                 }
                 .distinctUntilChanged()
                 .collect { shouldListen ->
@@ -70,17 +76,25 @@ constructor(
                     }
                 }
         }
+        backgroundScope.launch {
+            secureSettingsRepository
+                .intSetting(SETTING_SHAKE_SENSITIVITY, DEFAULT_SENSITIVITY)
+                .collect { gestureDetectionInteractor.setSensitivity(it) }
+        }
     }
 
-    private class ShakeGestureListener(private val launcherProxyService: LauncherProxyService) :
+    private class ShakeGestureListener(private val launcher: ContextualCursorLauncher) :
         GestureDetectionInteractor.OnShakeGestureListener {
         override fun onShakeGestureDetected() {
-            // TODO: b/484184229 - temporarily invoke contextual search before the actual
-            //  launch method is landed.]
-            launcherProxyService.proxy?.invokeContextualSearch(
-                ContextualSearchManager.ENTRYPOINT_SYSTEM_ACTION,
-                /* config= */ null,
-            )
+            launcher.launch(ContextualSearchManager.ENTRYPOINT_SYSTEM_ACTION)
         }
+    }
+
+    private companion object {
+        /** packages/apps/PcSmartPointer PointerSettings: the names must match. */
+        const val SETTING_ENABLED = "pc_smart_pointer_enabled"
+        const val SETTING_SHAKE = "pc_smart_pointer_shake"
+        const val SETTING_SHAKE_SENSITIVITY = "pc_smart_pointer_shake_sensitivity"
+        const val DEFAULT_SENSITIVITY = 1
     }
 }

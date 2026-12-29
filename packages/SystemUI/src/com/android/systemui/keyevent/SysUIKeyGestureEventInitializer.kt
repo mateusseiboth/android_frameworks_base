@@ -28,12 +28,12 @@ import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_NOTIFICATION_PANEL
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_QUICK_SETTINGS_PANEL
 import android.util.Slog
-import com.android.hardware.input.Flags.enableContextualCursorDesktopEntrypoints
 import com.android.hardware.input.Flags.enableContextualSearchDesktopEntrypoints
 import com.android.hardware.input.Flags.enablePartialScreenshotKeyboardShortcut
 import com.android.hardware.input.Flags.enableQuickSettingsPanelShortcut
 import com.android.systemui.CoreStartable
 import com.android.systemui.LauncherProxyService
+import com.android.systemui.contextualcursor.domain.interactor.ContextualCursorLauncher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.res.R
@@ -64,6 +64,7 @@ constructor(
     private val screenCaptureKeyboardShortcutInteractor: ScreenCaptureKeyboardShortcutInteractor,
     private val launcherProxyService: LauncherProxyService,
     private val keyguardStateController: KeyguardStateController,
+    private val contextualCursorLauncher: ContextualCursorLauncher,
 ) : CoreStartable {
     override fun start() {
         registerKeyGestureEventHandlers()
@@ -85,16 +86,16 @@ constructor(
         if (enableContextualSearchDesktopEntrypoints()) {
             supportedGestures.add(KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_SEARCH)
         }
-        if (enableContextualCursorDesktopEntrypoints()) {
-            supportedGestures.add(KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR)
-        }
+        // PC: Meta+G opens the pointer actions (ContextualCursorLauncher), without the flag.
+        supportedGestures.add(KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR)
         supportedGestures.add(KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY)
         if (supportedGestures.isEmpty()) {
             return
         }
         inputManager.registerKeyGestureEventHandler(supportedGestures) { event, _ ->
             // The panels show what is behind the lock (notifications, quick settings, copied
-            // text): their shortcuts do nothing while the keyguard shows.
+            // text, the screen under the pointer actions): their shortcuts do nothing while the
+            // keyguard shows.
             if (event.keyGestureType in PANEL_GESTURES && keyguardStateController.isShowing) {
                 return@registerKeyGestureEventHandler
             }
@@ -126,10 +127,14 @@ constructor(
                     val displayId = event.displayId
                     mainExecutor.execute { ClipboardHistoryShortcut.toggle(displayId) }
                 }
-                // TODO: b/484184229 - Temporarily mapping the contextual cursor
-                // shortcut to contextual search. A dedicated implementation for
-                // the contextual cursor will follow in a later iteration.
-                KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR,
+                // PC: the contextual cursor opens the pointer actions (Smart pointer or Google's
+                // Magic Pointer), not contextual search (AOSP's temporary mapping, b/484184229).
+                KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR -> {
+                    contextualCursorLauncher.launch(
+                        ContextualSearchManager.ENTRYPOINT_KEYBOARD_SHORTCUT,
+                        event.displayId,
+                    )
+                }
                 KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_SEARCH -> {
                     launcherProxyService.proxy?.invokeContextualSearch(
                         ContextualSearchManager.ENTRYPOINT_KEYBOARD_SHORTCUT,
@@ -162,6 +167,7 @@ constructor(
                 KEY_GESTURE_TYPE_TOGGLE_NOTIFICATION_PANEL,
                 KEY_GESTURE_TYPE_TOGGLE_QUICK_SETTINGS_PANEL,
                 KEY_GESTURE_TYPE_TOGGLE_CLIPBOARD_HISTORY,
+                KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR,
             )
     }
 }
