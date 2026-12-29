@@ -511,6 +511,22 @@ public class ComputerEngine implements Computer {
             boolean allowDynamicSplits) {
         if (!mUserManager.exists(userId)) return Collections.emptyList();
 
+        // LineageOS for PCs: Google Antigravity names the disabled AOSP terminal for its two
+        // terminal intents and PcTerminal answers them instead (owner: "não tem problema
+        // redirecionar no framework"; docs/pc-antigravity.md). The system uid resolves the copy
+        // because PcTerminal is not in Antigravity's package visibility; the caller's signing
+        // certificate was checked before. Without an answer, the original intent goes on as usual.
+        final Intent pcRedirected =
+                PcAntigravityRedirect.buildRedirectedIntent(this, intent, filterCallingUid);
+        if (pcRedirected != null) {
+            final List<ResolveInfo> pcResolved = queryIntentActivitiesInternal(pcRedirected,
+                    resolvedType, flags, privateResolveFlags, Process.SYSTEM_UID, callingPid,
+                    userId, resolveForStart, allowDynamicSplits);
+            if (!pcResolved.isEmpty()) {
+                return pcResolved;
+            }
+        }
+
         // Allow to match activities of quarantined packages.
         flags |= PackageManager.MATCH_QUARANTINED_COMPONENTS;
 
@@ -987,7 +1003,13 @@ public class ComputerEngine implements Computer {
 
     public final ApplicationInfo getApplicationInfo(String packageName,
             @PackageManager.ApplicationInfoFlagsBits long flags, int userId) {
-        return getApplicationInfoInternal(packageName, flags, Binder.getCallingUid(), userId);
+        final int callingUid = Binder.getCallingUid();
+        final ApplicationInfo info =
+                getApplicationInfoInternal(packageName, flags, callingUid, userId);
+        // LineageOS for PCs: Antigravity checks getApplicationInfo(AOSP terminal).enabled before
+        // it sends the intents PcTerminal answers (see queryIntentActivitiesInternal above).
+        PcAntigravityRedirect.applyTerminalEnabled(this, info, callingUid, userId);
+        return info;
     }
 
     /**
