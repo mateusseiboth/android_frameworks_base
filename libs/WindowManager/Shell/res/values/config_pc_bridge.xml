@@ -23,4 +23,8 @@
     <!-- Whether the layout menu of a window header shows the row of windowing mode icons
          (fullscreen, split screen, desktop) under its Immersive, Maximize and Resize options. -->
     <bool name="config_layoutMenuShowsWindowingPill">false</bool>
+
+    <!-- Whether the layout menu of a desktop window shows the snap layouts row (thirds, two
+         thirds and quarters of the screen) under its Immersive, Maximize and Resize options. -->
+    <bool name="config_layoutMenuShowsSnapLayouts">true</bool>
 </resources>

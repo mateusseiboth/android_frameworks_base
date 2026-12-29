@@ -27,11 +27,19 @@
         android:id="@+id/container"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:paddingHorizontal="12dp"
         android:paddingVertical="16dp"
-        android:measureWithLargestChild="true"
         android:gravity="center">
-        <include layout="@layout/desktop_mode_window_decor_resize_controls"/>
+        <!-- PC: the resize controls keep their row; the snap layouts row goes under it. -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:measureWithLargestChild="true"
+            android:gravity="center">
+            <include layout="@layout/desktop_mode_window_decor_resize_controls"/>
+        </LinearLayout>
+        <include layout="@layout/desktop_mode_window_decor_snap_layouts"/>
     </LinearLayout>
 </com.android.wm.shell.windowdecor.CaptionMenuLayout>

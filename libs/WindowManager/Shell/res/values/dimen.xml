@@ -545,6 +545,19 @@
     <!-- The padding between the outline and fill of the layout menu immersive button. -->
     <dimen name="desktop_mode_layout_menu_immersive_button_fill_padding">0dp</dimen>
 
+    <!-- PC: the space between the layout menu's resize controls and its snap layouts row. -->
+    <dimen name="desktop_mode_layout_menu_snap_layouts_top_margin">12dp</dimen>
+    <!-- PC: the width of one snap layout group, a small screen split into its layouts. -->
+    <dimen name="desktop_mode_layout_menu_snap_layout_group_width">76dp</dimen>
+    <!-- PC: the height of one snap layout group. -->
+    <dimen name="desktop_mode_layout_menu_snap_layout_group_height">48dp</dimen>
+    <!-- PC: the horizontal margin on each side of a snap layout group. -->
+    <dimen name="desktop_mode_layout_menu_snap_layout_group_margin">4dp</dimen>
+    <!-- PC: the padding between a snap layout group's outline and its tiles. -->
+    <dimen name="desktop_mode_layout_menu_snap_layout_group_padding">4dp</dimen>
+    <!-- PC: the gap between two tiles of a snap layout group. -->
+    <dimen name="desktop_mode_layout_menu_snap_layout_tile_gap">3dp</dimen>
+
     <!-- The corner radius of the layout menu. -->
     <dimen name="desktop_mode_layout_menu_corner_radius">16dp</dimen>
 

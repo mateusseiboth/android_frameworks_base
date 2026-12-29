@@ -120,6 +120,7 @@ import com.android.wm.shell.desktopmode.DesktopTasksController.SnapPosition;
 import com.android.wm.shell.desktopmode.DesktopUserRepositories;
 import com.android.wm.shell.desktopmode.ShellDesktopState;
 import com.android.wm.shell.desktopmode.SnapController;
+import com.android.wm.shell.desktopmode.SnapLayout;
 import com.android.wm.shell.desktopmode.WindowDecorCaptionRepository;
 import com.android.wm.shell.desktopmode.common.ToggleTaskSizeInteraction;
 import com.android.wm.shell.desktopmode.common.ToggleTaskSizeUtilsKt;
@@ -2309,6 +2310,13 @@ public class DesktopModeWindowDecorViewModel implements WindowDecorViewModel,
                 @NonNull DesktopModeEventLogger.Companion.InputMethod inputMethod) {
             WdLog.logD(TAG, "Using DefaultWindowDecorationActions to snap right task=%d", taskId);
             mViewModel.onSnapResize(taskId, /* isLeft= */ false, inputMethod, /* fromMenu= */ true);
+        }
+
+        @Override
+        public void onSnapToLayout(@NonNull RunningTaskInfo taskInfo, @NonNull SnapLayout layout) {
+            WdLog.logD(TAG, "Using DefaultWindowDecorationActions to snap task=%d to layout=%s",
+                    taskInfo.taskId, layout.name());
+            mDesktopTasksController.snapToLayout(taskInfo, layout);
         }
 
         @Override

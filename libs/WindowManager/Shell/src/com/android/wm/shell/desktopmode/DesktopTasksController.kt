@@ -3739,6 +3739,34 @@ class DesktopTasksController(
         )
     }
 
+    /**
+     * PC: moves and resizes a desktop window to a [SnapLayout] of its display's stable bounds, the
+     * same area the snap left and right halves use, from the snap layouts of the layout menu. The
+     * window leaves tiling first, like a maximize, and its bounds before the snap are kept so that
+     * dragging it out brings them back.
+     */
+    fun snapToLayout(taskInfo: RunningTaskInfo, layout: SnapLayout) {
+        if (!taskInfo.isFreeform || !taskInfo.isResizeable) return
+        val displayLayout = displayController.getDisplayLayout(taskInfo.displayId) ?: return
+        val stableBounds = Rect().also { displayLayout.getStableBounds(it) }
+        val destinationBounds = layout.getBoundsIn(stableBounds)
+        val currentBounds = Rect(taskInfo.configuration.windowConfiguration.bounds)
+        if (currentBounds == destinationBounds) return
+        logV("snapToLayout taskId=%d layout=%s", taskInfo.taskId, layout.name)
+        snapController.removeTaskIfTiled(taskInfo.displayId, taskInfo.taskId)
+        if (DesktopExperienceFlags.ENABLE_BOUNDS_RESTORING_ON_DRAG_EXIT.isTrue) {
+            userRepositories
+                .getProfile(taskInfo.userId)
+                .saveBoundsBeforeSnapOrMaximize(taskInfo.taskId, currentBounds)
+        }
+        val wct = WindowContainerTransaction().setBounds(taskInfo.token, destinationBounds)
+        toggleResizeDesktopTaskTransitionHandler.startTransition(
+            wct,
+            currentBounds,
+            isUserResize = true,
+        )
+    }
+
     @VisibleForTesting
     fun handleSnapResizingTaskOnDrag(
         taskInfo: RunningTaskInfo,

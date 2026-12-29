@@ -355,6 +355,26 @@
     <string name="desktop_mode_layout_menu_snap_left_button_text">Snap left</string>
     <!-- Accessibility text for the Layout Menu's snap right button [CHAR LIMIT=NONE] -->
     <string name="desktop_mode_layout_menu_snap_right_button_text">Snap right</string>
+    <!-- PC: label under the snap layouts row of the layout menu. [CHAR LIMIT=20] -->
+    <string name="desktop_mode_layout_menu_snap_layouts_text">More layouts</string>
+    <!-- PC: snap layout tile, the window goes to the left third. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_left_third">Left third</string>
+    <!-- PC: snap layout tile, the window goes to the center third. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_center_third">Center third</string>
+    <!-- PC: snap layout tile, the window goes to the right third. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_right_third">Right third</string>
+    <!-- PC: snap layout tile, the window goes to the left two thirds. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_left_two_thirds">Left two thirds</string>
+    <!-- PC: snap layout tile, the window goes to the right two thirds. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_right_two_thirds">Right two thirds</string>
+    <!-- PC: snap layout tile, the window goes to the top left quarter. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_top_left_quarter">Top left quarter</string>
+    <!-- PC: snap layout tile, the window goes to the top right quarter. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_top_right_quarter">Top right quarter</string>
+    <!-- PC: snap layout tile, the window goes to the bottom left quarter. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_bottom_left_quarter">Bottom left quarter</string>
+    <!-- PC: snap layout tile, the window goes to the bottom right quarter. [CHAR LIMIT=NONE] -->
+    <string name="desktop_mode_snap_layout_bottom_right_quarter">Bottom right quarter</string>
 
     <!-- Accessibility text for the Layout Menu's snap left button [CHAR LIMIT=NONE] -->
     <string name="desktop_mode_a11y_action_snap_left">Resize app window left</string>
