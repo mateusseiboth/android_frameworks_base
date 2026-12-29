@@ -26677,7 +26677,8 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
     private void switchDefaultFocusHighlight() {
         if (isFocused()) {
             final boolean needed = isDefaultFocusHighlightNeeded(mBackground,
-                    mForegroundInfo == null ? null : mForegroundInfo.mDrawable);
+                    mForegroundInfo == null ? null : mForegroundInfo.mDrawable)
+                    && !isDefaultFocusHighlightOverContent();
             final boolean active = mDefaultFocusHighlight != null;
             if (needed && !active) {
                 setDefaultFocusHighlight(getDefaultFocusHighlightDrawable());
@@ -26686,6 +26687,54 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
                 setDefaultFocusHighlight(null);
             }
         }
+    }
+
+    /**
+     * Whether a default focus highlight on this container would tint content rather than mark
+     * a control (LineageOS for PCs, #706). The highlight is drawn after the children, so on a
+     * focused container that fills its window, or that holds a SurfaceView or TextureView
+     * filling it (games and video draw there), it grays out the whole picture until focus moves.
+     * Leaf views and smaller containers keep the highlight. Only called on a focus change that
+     * would show the highlight, so the walk stays off the draw path.
+     */
+    private boolean isDefaultFocusHighlightOverContent() {
+        if (!(this instanceof ViewGroup)) {
+            return false;
+        }
+        final int width = mRight - mLeft;
+        final int height = mBottom - mTop;
+        if (width <= 0 || height <= 0) {
+            return false;
+        }
+        final View root = getRootView();
+        if (width >= root.getWidth() && height >= root.getHeight()) {
+            return true;
+        }
+        return hasSurfaceDescendantFilling((ViewGroup) this, width, height);
+    }
+
+    /**
+     * Looks for a visible SurfaceView or TextureView at least {@code width} x {@code height}
+     * under {@code group}. Only children at least that large are walked: a smaller one cannot
+     * hold a descendant that fills the container.
+     */
+    private static boolean hasSurfaceDescendantFilling(ViewGroup group, int width, int height) {
+        final int count = group.getChildCount();
+        for (int i = 0; i < count; i++) {
+            final View child = group.getChildAt(i);
+            if (child == null || child.getVisibility() != VISIBLE
+                    || child.getWidth() < width || child.getHeight() < height) {
+                continue;
+            }
+            if (child instanceof SurfaceView || child instanceof TextureView) {
+                return true;
+            }
+            if (child instanceof ViewGroup
+                    && hasSurfaceDescendantFilling((ViewGroup) child, width, height)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
