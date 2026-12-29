@@ -427,6 +427,12 @@ class SnapshotController {
                                 + " not found or not visible");
                         return null;
                     }
+                    // A real-content capture would show an App Lock app; the cached kind below is
+                    // an app-theme snapshot for it (ActivityRecord#shouldUseAppThemeSnapshot).
+                    if (!updateCache && android.security.Flags.appLockCore()
+                            && task.mRealActivityAppLockEnabled) {
+                        return null;
+                    }
                     // Note that if updateCache is true, ActivityRecord#shouldUseAppThemeSnapshot
                     // will be used to decide whether the task is allowed to be captured because
                     // that may be retrieved by recents. While if updateCache is false, the real

@@ -43,6 +43,7 @@ import com.android.internal.app.AppLockActivity;
 import com.android.internal.pm.pkg.component.ParsedActivity;
 import com.android.server.LocalServices;
 import com.android.server.SystemConfig;
+import com.android.server.applock.AppLockCredentialInternal;
 import com.android.server.pm.pkg.AndroidPackage;
 import com.android.server.pm.pkg.PackageStateInternal;
 import com.android.server.pm.pkg.PackageUserStateInternal;
@@ -410,8 +411,18 @@ public final class AppLockPackageHelper {
     }
 
     private static final class InjectorImpl implements Injector {
+        /**
+         * Whether a credential can protect the user's locked apps: the screen lock or, on
+         * LineageOS for PCs, the App Lock password of
+         * {@link com.android.server.applock.AppLockCredentialService}.
+         */
         @Override
         public boolean isDeviceSecure(Context context, int userId) {
+            final AppLockCredentialInternal appLockCredential =
+                    LocalServices.getService(AppLockCredentialInternal.class);
+            if (appLockCredential != null && appLockCredential.hasPassword(userId)) {
+                return true;
+            }
             final KeyguardManager keyguardManager = context.getSystemService(KeyguardManager.class);
             return keyguardManager != null && keyguardManager.isDeviceSecure(userId);
         }

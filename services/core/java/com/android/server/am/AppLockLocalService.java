@@ -23,7 +23,10 @@ import android.annotation.Nullable;
 import android.app.ActivityManager.ProcessState;
 import android.app.AppLockInternal;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
@@ -42,9 +45,11 @@ import android.util.SparseArray;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.app.IAppLockCredentialService;
 import com.android.internal.content.PackageMonitor;
 import com.android.internal.os.BackgroundThread;
 import com.android.server.LocalServices;
+import com.android.server.applock.AppLockCredentialInternal;
 import com.android.server.pm.UserManagerInternal;
 import com.android.server.wm.ActivityAssistInfo;
 import com.android.server.wm.ActivityTaskManagerInternal;
@@ -133,6 +138,15 @@ public final class AppLockLocalService implements AppLockInternal,
             final KeyguardManager keyguardManager = context.getSystemService(KeyguardManager.class);
             keyguardManager.addDeviceLockedStateListener(BackgroundThread.getExecutor(),
                     /* listener= */ this);
+            // The screen turning off locks every app too: the App Lock password of LineageOS for
+            // PCs protects apps even when there is no screen lock, so no device lock may follow.
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context receiverContext, Intent intent) {
+                    onDeviceLockedStateChanged(/* isDeviceLocked= */ true);
+                }
+            }, new IntentFilter(Intent.ACTION_SCREEN_OFF), /* broadcastPermission= */ null,
+                    BackgroundThread.getHandler());
         } finally {
             Trace.endSection();
         }
@@ -285,6 +299,16 @@ public final class AppLockLocalService implements AppLockInternal,
                 return false;
             }
 
+            // 3b. With "only when the screen turns off", an app the user unlocked stays unlocked
+            //     after it leaves the screen: no job was queued to lock it.
+            if (respectGracePeriod && isUnlockedUntilScreenOff(packageName, userId)) {
+                if (DEBUG) {
+                    Slog.d(TAG, "isPackageLocked: unlocked until the screen turns off,"
+                            + " returning false");
+                }
+                return false;
+            }
+
             // 4. Check if the package has any visible tasks.
             // TODO(b/462423789): Move the visible tasks logic in isPackageLocked into
             //  WindowManager's AppLockController.
@@ -336,6 +360,27 @@ public final class AppLockLocalService implements AppLockInternal,
             return isPackageInBackground;
         } finally {
             Trace.endSection();
+        }
+    }
+
+    /**
+     * How long an app stays unlocked after it leaves the screen: the user's choice in the App Lock
+     * settings, AOSP's grace period otherwise. Reads memory only, safe under the AMS lock.
+     */
+    private long getRelockDelayMs(int userId) {
+        final AppLockCredentialInternal credential =
+                LocalServices.getService(AppLockCredentialInternal.class);
+        return credential == null ? DEFAULT_APP_LOCK_GRACE_PERIOD_MS.toMillis()
+                : credential.getRelockDelayMs(userId);
+    }
+
+    private boolean isUnlockedUntilScreenOff(String packageName, int userId) {
+        if (getRelockDelayMs(userId) != IAppLockCredentialService.RELOCK_ON_SCREEN_OFF_ONLY) {
+            return false;
+        }
+        synchronized (mLock) {
+            return Boolean.FALSE.equals(
+                    getOrCreateAppLockLockedStateLocked(packageName, userId).mLastSentLockedState);
         }
     }
 
@@ -633,12 +678,17 @@ public final class AppLockLocalService implements AppLockInternal,
             return;
         }
 
+        final long relockDelayMs = getRelockDelayMs(userId);
+        if (relockDelayMs == IAppLockCredentialService.RELOCK_ON_SCREEN_OFF_ONLY) {
+            // Locked again only by onDeviceLockedStateChanged (device lock or screen off).
+            return;
+        }
+
         final Runnable setPackageLocked = new SetPackageLockedRunnable(this, packageName, userId);
 
         getOrCreateAppLockLockedStateLocked(packageName, userId).mLockedUpdateRunnable =
                 setPackageLocked;
-        mInjector.getHandler().postDelayed(setPackageLocked,
-                DEFAULT_APP_LOCK_GRACE_PERIOD_MS.toMillis());
+        mInjector.getHandler().postDelayed(setPackageLocked, relockDelayMs);
     }
 
     @Override

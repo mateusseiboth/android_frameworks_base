@@ -133,6 +133,7 @@ import com.android.server.app.GameManagerService;
 import com.android.server.appbinding.AppBindingService;
 import com.android.server.appfunctions.AppFunctionManagerService;
 import com.android.server.apphibernation.AppHibernationService;
+import com.android.server.applock.AppLockCredentialService;
 import com.android.server.appop.AppOpMigrationHelper;
 import com.android.server.appop.AppOpMigrationHelperImpl;
 import com.android.server.appprediction.AppPredictionManagerService;
@@ -2595,6 +2596,12 @@ public final class SystemServer implements Dumpable {
             t.traceBegin("StartTrustManager");
             mSystemServiceManager.startService(TrustManagerService.class);
             t.traceEnd();
+
+            if (android.security.Flags.appLockApis() && android.security.Flags.appLockCore()) {
+                t.traceBegin("StartAppLockCredentialService");
+                mSystemServiceManager.startService(AppLockCredentialService.class);
+                t.traceEnd();
+            }
 
             if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_BACKUP)) {
                 t.traceBegin("StartBackupManager");

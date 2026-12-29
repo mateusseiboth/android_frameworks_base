@@ -127,16 +127,7 @@ public final class LockedAppActivity extends Activity {
                         Slog.d(TAG, "Authentication succeeded");
                     }
                     mIsBiometricPromptShowing = false;
-                    if (mIsUninstall) {
-                        mInjector.getPackageManager(LockedAppActivity.this).getPackageInstaller()
-                                .uninstall(mUninstallVersionedPackage, mUninstallFlags,
-                                mUninstallStatusReceiver);
-                        finish();
-                        return;
-                    }
-                    mAppLockInternal.setAppLockEnabledPackageSuccessfullyAuthenticated(
-                            mPackageName, mUserId);
-                    completeUnlockAndFinish();
+                    onUserAuthenticated();
                 }
 
                 @Override
@@ -144,17 +135,30 @@ public final class LockedAppActivity extends Activity {
                     super.onAuthenticationError(errorCode, errString);
                     Slog.w(TAG, "Authentication error: " + errorCode + " " + errString);
                     mIsBiometricPromptShowing = false;
-                    // In uninstall mode, send uninstall aborted status and finish.
-                    if (mIsUninstall) {
-                        sendUninstallFailure(PackageInstaller.STATUS_FAILURE_ABORTED,
-                                "App lock user authentication failed");
-                        finish();
-                    }
+                    onUserAuthenticationAborted();
+                }
+            };
 
-                    // In intercept mode, finish the activity to unblock the UI.
-                    if (isInterceptMode()) {
-                        finish();
-                    }
+    /**
+     * The App Lock password prompt of LineageOS for PCs, shown instead of the BiometricPrompt when
+     * the user has set an App Lock password.
+     */
+    @Nullable
+    private AppLockPasswordDialog mPasswordDialog;
+    private final AppLockPasswordDialog.Callback mPasswordCallback =
+            new AppLockPasswordDialog.Callback() {
+                @Override
+                public void onPasswordAccepted() {
+                    mIsBiometricPromptShowing = false;
+                    mPasswordDialog = null;
+                    onUserAuthenticated();
+                }
+
+                @Override
+                public void onPasswordCancelled() {
+                    mIsBiometricPromptShowing = false;
+                    mPasswordDialog = null;
+                    onUserAuthenticationAborted();
                 }
             };
 
@@ -484,6 +488,10 @@ public final class LockedAppActivity extends Activity {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (mPasswordDialog != null) {
+            mPasswordDialog.dismiss();
+            mPasswordDialog = null;
+        }
         // Clean up listeners to prevent memory leaks.
         if (mPackageLockedStateListener != null) {
             mAppLockInternal.unregisterPackageLockedStateListener(mPackageLockedStateListener);
@@ -576,6 +584,10 @@ public final class LockedAppActivity extends Activity {
      * <p>The {@link BiometricPrompt} is configured with the application's label and icon.
      */
     private void showBiometricPrompt() {
+        if (AppLockPasswordDialog.hasPassword(mUserId)) {
+            showAppLockPasswordDialog();
+            return;
+        }
         // TODO(b/459376236): Handle coexistence with Identity Check.
         final BiometricPrompt.Builder biometricPromptBuilder = mInjector.getBiometricPromptBuilder(
                         this)
@@ -593,6 +605,44 @@ public final class LockedAppActivity extends Activity {
         biometricPrompt.authenticate(mCancellationSignal, getMainExecutor(),
                 mAuthenticationCallback);
         mIsBiometricPromptShowing = true;
+    }
+
+    /** Shows the App Lock password prompt, the user's own credential for App Lock. */
+    private void showAppLockPasswordDialog() {
+        mPasswordDialog = new AppLockPasswordDialog(this, mUserId, mPasswordCallback);
+        mPasswordDialog.show(mPackageLabel,
+                mPackageLogo == null ? null : new BitmapDrawable(getResources(), mPackageLogo),
+                mIsUninstall);
+        mIsBiometricPromptShowing = true;
+    }
+
+    /** The user proved who they are: uninstall, or unlock the package and open the target. */
+    private void onUserAuthenticated() {
+        if (mIsUninstall) {
+            mInjector.getPackageManager(LockedAppActivity.this).getPackageInstaller()
+                    .uninstall(mUninstallVersionedPackage, mUninstallFlags,
+                    mUninstallStatusReceiver);
+            finish();
+            return;
+        }
+        mAppLockInternal.setAppLockEnabledPackageSuccessfullyAuthenticated(
+                mPackageName, mUserId);
+        completeUnlockAndFinish();
+    }
+
+    /** The prompt closed without authentication. */
+    private void onUserAuthenticationAborted() {
+        // In uninstall mode, send uninstall aborted status and finish.
+        if (mIsUninstall) {
+            sendUninstallFailure(PackageInstaller.STATUS_FAILURE_ABORTED,
+                    "App lock user authentication failed");
+            finish();
+        }
+
+        // In intercept mode, finish the activity to unblock the UI.
+        if (isInterceptMode()) {
+            finish();
+        }
     }
 
     /**
