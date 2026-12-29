@@ -815,6 +815,13 @@ class RecentTasks {
                         && task.mRealActivityAppLockEnabled != enabled) {
                     task.mRealActivityAppLockEnabled = enabled;
                     notifyTaskPersisterLocked(task, /* flush= */ false);
+                    if (enabled) {
+                        // The stored snapshot was taken before App Lock and shows the content.
+                        mService.mWindowManager.mSnapshotController.mTaskSnapshotController
+                                .removeAndDeleteSnapshot(task.mTaskId, userId);
+                        mService.mWindowManager.mSnapshotController.notifySnapshotReleased(
+                                task.mTaskId);
+                    }
                 }
             }
         }

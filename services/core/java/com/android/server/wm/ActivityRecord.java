@@ -5703,12 +5703,18 @@ final class ActivityRecord extends WindowToken {
     /**
      * Retrieves whether we'd like to generate a snapshot that's based solely on the theme. This is
      * the case when preview screenshots are disabled {@link #setRecentsScreenshotEnabled} or when
-     * we can't take a snapshot for other reasons, for example, if we have a secure window.
+     * we can't take a snapshot for other reasons, for example, if we have a secure window, or if
+     * the app of the task has App Lock enabled (its content must not show in Overview, the taskbar
+     * preview, Alt+Tab or a starting window, locked or not).
      *
      * @return True if we need to generate an app theme snapshot, false if we'd like to take a real
      *         screenshot.
      */
     boolean shouldUseAppThemeSnapshot() {
+        if (android.security.Flags.appLockCore() && task != null
+                && task.mRealActivityAppLockEnabled) {
+            return true;
+        }
         return !mEnableRecentsScreenshot || forAllWindows(WindowState::isSecureLocked,
                 true /* topToBottom */);
     }
