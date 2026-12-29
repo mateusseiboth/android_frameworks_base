@@ -148,6 +148,7 @@ import com.android.systemui.display.shared.model.DisplayWindowProperties;
 import com.android.systemui.globalactions.domain.interactor.GlobalActionsInteractor;
 import com.android.systemui.globalactions.shared.model.GlobalActionType;
 import com.android.systemui.globalactions.shared.model.GlobalActionsEvent;
+import com.android.systemui.globalactions.shared.model.RestartToWindows;
 import com.android.systemui.plugins.ActivityStarter;
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor;
 import com.android.systemui.plugins.GlobalActions.GlobalActionsManager;
@@ -780,6 +781,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         ShutDownAction shutdownAction = new ShutDownAction();
         RestartAction restartAction = new RestartAction();
+        RestartWindowsAction restartWindowsAction = new RestartWindowsAction();
         RestartSystemAction sysAction = new RestartSystemAction();
         RestartRecoveryAction recAction = new RestartRecoveryAction();
         RestartBootloaderAction blAction = new RestartBootloaderAction();
@@ -864,6 +866,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                     break;
                 case RESTART:
                     addIfShouldShowAction(tempActions, restartAction);
+                    addIfShouldShowAction(tempActions, restartWindowsAction);
                     break;
                 case SCREENSHOT:
                     UiModeManager uiModeManager =
@@ -916,6 +919,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             tempActions.remove(restartAction);
             mPowerItems.add(shutdownAction);
             mPowerItems.add(restartAction);
+            // Restart to Windows stays next to Restart.
+            if (tempActions.remove(restartWindowsAction)) {
+                mPowerItems.add(restartWindowsAction);
+            }
 
             // add the PowerOptionsAction after Emergency, if present
             tempActions.add(powerOptionsIndex, new PowerOptionsAction());
@@ -1259,6 +1266,28 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             } else {
                 mWindowManagerFuncs.reboot(false, null);
             }
+        }
+    }
+
+    /**
+     * Starts Windows once on a PC that also has it (RestartToWindows): PcInstaller's dialog asks and
+     * restarts. Shown only where the startup menu can start Windows once, and not on the lock screen
+     * because the dialog opens in the person's session.
+     */
+    private final class RestartWindowsAction extends SinglePressAction {
+        RestartWindowsAction() {
+            super(com.android.systemui.res.R.drawable.ic_global_actions_restart,
+                    com.android.systemui.res.R.string.global_action_restart_windows);
+        }
+
+        @Override public boolean shouldShow() { return RestartToWindows.isAvailable(mContext); }
+        @Override public boolean showDuringKeyguard() { return false; }
+        @Override public boolean showBeforeProvisioning() { return false; }
+
+        @Override
+        public void onPress() {
+            mActivityStarter.postStartActivityDismissingKeyguard(
+                    RestartToWindows.buildIntent(), 0);
         }
     }
 

@@ -20,6 +20,7 @@ import com.android.systemui.globalactions.domain.interactor.globalActionsInterac
 import com.android.systemui.globalactions.ui.viewmodel.lockGlobalActionViewModelFactory
 import com.android.systemui.globalactions.ui.viewmodel.logoutGlobalActionViewModelFactory
 import com.android.systemui.globalactions.ui.viewmodel.restartGlobalActionViewModelFactory
+import com.android.systemui.globalactions.ui.viewmodel.restartWindowsGlobalActionViewModelFactory
 import com.android.systemui.globalactions.ui.viewmodel.shutdownGlobalActionViewModelFactory
 import com.android.systemui.globalactions.ui.viewmodel.switchUserGlobalActionViewModelFactory
 import com.android.systemui.kosmos.Kosmos
@@ -37,6 +38,7 @@ val Kosmos.powerMenuViewModelFactory by
                     logoutFactory = logoutGlobalActionViewModelFactory,
                     shutdownFactory = shutdownGlobalActionViewModelFactory,
                     restartFactory = restartGlobalActionViewModelFactory,
+                    restartWindowsFactory = restartWindowsGlobalActionViewModelFactory,
                 )
         }
     }

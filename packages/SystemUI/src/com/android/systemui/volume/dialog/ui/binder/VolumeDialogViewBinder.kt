@@ -306,7 +306,7 @@ constructor(
         VolumeDialogHorizontalSliderSize.find(
             isCaptionsToggleVisible =
                 Flags.captionsToggleInVolumeDialogV1() && captionsButtonViewModel.isVisible.value,
-            isWithoutButtons = horizontalButtonsInteractor.isWithoutButtons,
+            isWithoutButtons = horizontalButtonsInteractor.isWithoutSettingsButton,
         )
 
     private class Accessibility(private val viewModel: VolumeDialogViewModel) :

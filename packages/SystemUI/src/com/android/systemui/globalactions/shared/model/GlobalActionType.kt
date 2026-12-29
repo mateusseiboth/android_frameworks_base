@@ -29,6 +29,8 @@ enum class GlobalActionType(val configKey: String) {
     VOICEASSIST("voiceassist"),
     ASSIST("assist"),
     RESTART("restart"),
+    /** Starts Windows once (PC dual boot); follows RESTART when [RestartToWindows] is available. */
+    RESTART_WINDOWS("restart_windows"),
     LOGOUT("logout"),
     /** Shows the login screen and keeps the user signed in (headless system user as login). */
     SWITCH_USER("switch_user"),

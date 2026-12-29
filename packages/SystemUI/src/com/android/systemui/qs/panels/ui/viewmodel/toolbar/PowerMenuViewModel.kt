@@ -23,6 +23,7 @@ import com.android.systemui.globalactions.ui.viewmodel.LockGlobalActionViewModel
 import com.android.systemui.globalactions.ui.viewmodel.LogoutGlobalActionViewModel
 import com.android.systemui.globalactions.ui.viewmodel.SwitchUserGlobalActionViewModel
 import com.android.systemui.globalactions.ui.viewmodel.RestartGlobalActionViewModel
+import com.android.systemui.globalactions.ui.viewmodel.RestartWindowsGlobalActionViewModel
 import com.android.systemui.globalactions.ui.viewmodel.ShutdownGlobalActionViewModel
 import com.android.systemui.lifecycle.HydratedActivatable
 import com.android.systemui.log.LogBuffer
@@ -46,6 +47,7 @@ constructor(
     switchUserFactory: SwitchUserGlobalActionViewModel.Factory,
     logoutFactory: LogoutGlobalActionViewModel.Factory,
     restartFactory: RestartGlobalActionViewModel.Factory,
+    restartWindowsFactory: RestartWindowsGlobalActionViewModel.Factory,
     shutdownFactory: ShutdownGlobalActionViewModel.Factory,
     interactor: GlobalActionsInteractor,
     @PowerMenuLog logBuffer: LogBuffer,
@@ -63,6 +65,7 @@ constructor(
             switchUserFactory.create(),
             logoutFactory.create(),
             restartFactory.create(),
+            restartWindowsFactory.create(),
             shutdownFactory.create(),
         )
 

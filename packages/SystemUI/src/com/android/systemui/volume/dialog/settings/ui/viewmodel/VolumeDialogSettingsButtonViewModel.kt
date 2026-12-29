@@ -167,7 +167,7 @@ constructor(
 
     fun onButtonClicked() {
         interactor.onButtonClicked()
-        if (interactor.isExpandedAudioTileDetailsEnabled()) {
+        if (interactor.isOpeningAudioDetails()) {
             detailsViewModel.onVolumeSettingsButtonClicked(audioDetailsViewModelFactory.create())
         }
         uiEventLogger.log(VolumeDialogUiEvent.VOLUME_DIALOG_SETTINGS_CLICK)
