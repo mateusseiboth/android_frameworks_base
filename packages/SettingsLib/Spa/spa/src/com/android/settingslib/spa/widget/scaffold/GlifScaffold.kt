@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -54,6 +53,7 @@ import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.framework.theme.settingsBackground
 import com.android.settingslib.spa.framework.theme.toMediumWeight
 import com.android.settingslib.spa.widget.ui.SettingsIntro
+import org.lineageos.pcui.scroll.desktopVerticalScroll
 
 data class BottomAppBarButton(
     val text: String,
@@ -83,7 +83,7 @@ fun GlifScaffold(
             val useSingleColumn = maxWidth < maxHeight
             if (useSingleColumn) {
                 Column {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.weight(1f).desktopVerticalScroll(rememberScrollState())) {
                         Header(imageVector, title, description)
                         movableContent()
                     }
@@ -93,7 +93,7 @@ fun GlifScaffold(
                 Column(Modifier.padding(horizontal = SettingsSpace.extraSmall4)) {
                     Row((Modifier.weight(1f))) {
                         Box(Modifier.weight(1f)) { Header(imageVector, title, description) }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        Column(Modifier.weight(1f).desktopVerticalScroll(rememberScrollState())) {
                             movableContent()
                         }
                     }

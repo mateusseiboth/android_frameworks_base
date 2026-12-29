@@ -22,13 +22,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.settingsBackground
+import org.lineageos.pcui.scroll.desktopVerticalScroll
 
 @Composable
 fun HomeScaffold(title: String, content: @Composable () -> Unit) {
@@ -37,7 +37,7 @@ fun HomeScaffold(title: String, content: @Composable () -> Unit) {
             .fillMaxSize()
             .background(color = MaterialTheme.colorScheme.settingsBackground)
             .systemBarsPadding()
-            .verticalScroll(rememberScrollState()),
+            .desktopVerticalScroll(rememberScrollState()),
     ) {
         Text(
             text = title,
