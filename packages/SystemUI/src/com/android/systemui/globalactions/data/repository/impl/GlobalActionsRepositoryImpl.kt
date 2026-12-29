@@ -23,6 +23,7 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.globalactions.data.repository.GlobalActionsRepository
 import com.android.systemui.globalactions.shared.model.GlobalActionType
+import com.android.systemui.globalactions.shared.model.RestartToWindows
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,13 +44,24 @@ constructor(@param:Application private val context: Context) : GlobalActionsRepo
 
     /** The list of available global actions. */
     override val possibleGlobalActions: List<GlobalActionType> =
-        context.resources.getStringArray(R.array.config_globalActionsList).mapNotNull { key ->
-            val actionType = GlobalActionType.fromConfigKey(key)
-            if (actionType == null) {
-                Log.e(TAG, "Invalid global action key in config_globalActionsList: $key")
+        context.resources
+            .getStringArray(R.array.config_globalActionsList)
+            .mapNotNull { key ->
+                val actionType = GlobalActionType.fromConfigKey(key)
+                if (actionType == null) {
+                    Log.e(TAG, "Invalid global action key in config_globalActionsList: $key")
+                }
+                actionType
             }
-            actionType
-        }
+            .withRestartToWindows()
+
+    /** "Restart to Windows" right after Restart, only where the startup menu can start Windows. */
+    private fun List<GlobalActionType>.withRestartToWindows(): List<GlobalActionType> {
+        val restartIndex = indexOf(GlobalActionType.RESTART)
+        if (restartIndex < 0 || GlobalActionType.RESTART_WINDOWS in this) return this
+        if (!RestartToWindows.isAvailable(context)) return this
+        return toMutableList().apply { add(restartIndex + 1, GlobalActionType.RESTART_WINDOWS) }
+    }
 
     /** Actions not available when device is unprovisioned */
     override val unprovisionedDeviceStateBlockList: List<GlobalActionType> =
@@ -64,10 +76,15 @@ constructor(@param:Application private val context: Context) : GlobalActionsRepo
             GlobalActionType.LOGOUT,
             GlobalActionType.SWITCH_USER,
             GlobalActionType.SYSTEM_UPDATE,
+            GlobalActionType.RESTART_WINDOWS,
         )
 
-    /** Actions not available when device is locked. */
-    override val lockedDeviceStateBlockList: List<GlobalActionType> = listOf(GlobalActionType.LOCK)
+    /**
+     * Actions not available when device is locked. Restart to Windows opens a dialog in the
+     * person's session, so it waits for the unlock.
+     */
+    override val lockedDeviceStateBlockList: List<GlobalActionType> =
+        listOf(GlobalActionType.LOCK, GlobalActionType.RESTART_WINDOWS)
 
     companion object {
         private const val TAG = "GlobalActionsRepositoryImpl"

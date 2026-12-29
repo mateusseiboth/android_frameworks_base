@@ -27,4 +27,7 @@
     <string name="pc_status_power_options_description">Power options</string>
     <string name="pc_app_volume_title">App volume</string>
     <string name="pc_app_volume_toggle_mute">Mute or unmute %1$s</string>
+    <!-- Power menu: restarts the PC into Windows once, shown when the startup menu has a Windows
+         entry. [CHAR LIMIT=30] -->
+    <string name="global_action_restart_windows">Restart to Windows</string>
 </resources>
