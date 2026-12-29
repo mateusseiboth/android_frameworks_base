@@ -19,7 +19,6 @@ package com.android.settingslib.spaprivileged.template.app
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.UserHandle
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,6 +61,8 @@ import com.android.settingslib.spaprivileged.model.app.AppRecord
 import com.android.settingslib.spaprivileged.model.app.IAppListViewModel
 import com.android.settingslib.spaprivileged.model.app.userId
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.lineageos.pcui.scroll.desktopScroll
+import org.lineageos.pcui.scroll.desktopVerticalScroll
 
 private const val TAG = "AppList"
 private const val CONTENT_TYPE_HEADER = "header"
@@ -153,7 +154,7 @@ private fun <T : AppRecord> AppListModel<T>.AppListWidget(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(bottom = bottomPadding)
-                    .verticalScroll(rememberScrollState())
+                    .desktopVerticalScroll(rememberScrollState())
             ) {
                 header()
 
@@ -189,9 +190,11 @@ private fun <T : AppRecord> AppListModel<T>.AppListWidget(
                     .AppItem()
             }
         } else {
+            // LineageOS for PCs: a mouse or touchpad drag scrolls the list, with a scrollbar (PcUiCompose).
+            val listState = rememberLazyListStateAndHideKeyboardWhenStartScroll()
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = rememberLazyListStateAndHideKeyboardWhenStartScroll(),
+                modifier = Modifier.fillMaxSize().desktopScroll(listState),
+                state = listState,
                 contentPadding = PaddingValues(bottom = bottomPadding),
             ) {
                 item(contentType = CONTENT_TYPE_HEADER) { header() }

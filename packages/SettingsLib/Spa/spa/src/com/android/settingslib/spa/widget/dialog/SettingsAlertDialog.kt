@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+import org.lineageos.pcui.scroll.desktopVerticalScroll
 
 data class AlertDialogButton(
     val text: String,
@@ -134,7 +134,7 @@ internal fun SettingsAlertDialogTitle(title: String) {
 
 @Composable
 internal fun SettingsAlertDialogText(text: @Composable (() -> Unit)) {
-    Column(Modifier.verticalScroll(rememberScrollState())) { text() }
+    Column(Modifier.desktopVerticalScroll(rememberScrollState())) { text() }
 }
 
 @Composable

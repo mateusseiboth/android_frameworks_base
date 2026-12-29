@@ -36,6 +36,7 @@ import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.widget.preference.Preference
 import com.android.settingslib.spa.widget.preference.PreferenceModel
+import org.lineageos.pcui.scroll.desktopScroll
 
 /**
  * A container that is used to group items with lazy loading.
@@ -64,7 +65,8 @@ fun LazyCategory(
     content: @Composable (index: Int) -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        // LineageOS for PCs: a mouse or touchpad drag scrolls the list, with a scrollbar (PcUiCompose).
+        modifier = Modifier.fillMaxSize().desktopScroll(state),
         contentPadding =
             PaddingValues(
                 start = SettingsSpace.small1,

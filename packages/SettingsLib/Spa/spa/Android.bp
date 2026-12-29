@@ -25,6 +25,9 @@ android_library {
     use_resource_processor: true,
     static_libs: [
         "MPAndroidChart",
+        // LineageOS for PCs: mouse drag scrolling and scrollbars for the scaffolds and lists
+        // (vendor/pc/ui/compose).
+        "PcUiCompose",
         "SettingsLibColor",
         "androidx.compose.animation_animation",
         "androidx.compose.foundation_foundation",

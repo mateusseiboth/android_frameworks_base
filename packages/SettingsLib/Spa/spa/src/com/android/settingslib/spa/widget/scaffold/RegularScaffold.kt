@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.widget.preference.Preference
 import com.android.settingslib.spa.widget.preference.PreferenceModel
+import org.lineageos.pcui.scroll.desktopVerticalScroll
 
 /**
  * A [Scaffold] which content is scrollable and wrapped in a [Column].
@@ -44,7 +44,8 @@ fun RegularScaffold(
     content: @Composable () -> Unit,
 ) {
     SettingsScaffold(title, isFirstLayerPageWhenEmbedded, actions) { paddingValues ->
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        // LineageOS for PCs: a mouse or touchpad drag scrolls the page, with a scrollbar (PcUiCompose).
+        Column(Modifier.desktopVerticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(paddingValues.calculateTopPadding()))
             content()
             Spacer(Modifier.height(paddingValues.calculateBottomPadding()))

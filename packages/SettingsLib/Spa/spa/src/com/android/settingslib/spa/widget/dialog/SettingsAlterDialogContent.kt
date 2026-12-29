@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialogDefaults
@@ -52,6 +51,7 @@ import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import kotlin.math.max
+import org.lineageos.pcui.scroll.desktopVerticalScroll
 
 @Composable
 fun SettingsAlertDialogContent(
@@ -81,7 +81,7 @@ fun SettingsAlertDialogContent(
             },
         text =
             text?.let {
-                { CenterRow { Column(Modifier.verticalScroll(rememberScrollState())) { text() } } }
+                { CenterRow { Column(Modifier.desktopVerticalScroll(rememberScrollState())) { text() } } }
             },
     )
 }

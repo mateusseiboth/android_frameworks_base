@@ -26,6 +26,8 @@ android_library {
     static_libs: [
         "SpaLib",
         "SettingsLib",
+        // LineageOS for PCs: AppList's mouse drag scrolling and scrollbar (vendor/pc/ui/compose).
+        "PcUiCompose",
         "androidx.compose.runtime_runtime",
     ],
     kotlincflags: [
