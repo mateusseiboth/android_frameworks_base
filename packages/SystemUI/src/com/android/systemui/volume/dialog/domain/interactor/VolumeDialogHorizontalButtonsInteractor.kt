@@ -20,6 +20,7 @@ import android.content.Context
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.res.R
+import com.android.systemui.volume.shared.PcSoundPanel
 import javax.inject.Inject
 
 /** Decides whether the horizontal volume dialog shows the ringer drawer and the settings button. */
@@ -38,4 +39,13 @@ constructor(
     val isWithoutButtons: Boolean =
         expandedAudioTileDetailsFeatureInteractor.isEnabled() &&
             context.resources.getBoolean(R.bool.config_volumeDialogHorizontalWithoutButtons)
+
+    /**
+     * Whether a dialog without buttons keeps the settings button anyway, to open the PC's Sound
+     * panel ([PcSoundPanel]). Only the ringer drawer stays out.
+     */
+    val isSoundPanelButton: Boolean = isWithoutButtons && PcSoundPanel.isAvailable(context)
+
+    /** Whether the settings button is left out and the slider takes its room. */
+    val isWithoutSettingsButton: Boolean = isWithoutButtons && !isSoundPanelButton
 }

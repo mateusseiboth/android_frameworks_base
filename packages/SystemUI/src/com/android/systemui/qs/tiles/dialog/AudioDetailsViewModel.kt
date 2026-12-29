@@ -16,15 +16,18 @@
 
 package com.android.systemui.qs.tiles.dialog
 
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.lifecycle.Activatable
 import com.android.systemui.lifecycle.ExclusiveActivatable
 import com.android.systemui.plugins.qs.TileDetailsViewModel
 import com.android.systemui.qs.tiles.base.domain.actions.QSTileIntentUserInputHandler
+import com.android.systemui.volume.shared.PcSoundPanel
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.coroutineScope
@@ -33,6 +36,7 @@ import kotlinx.coroutines.launch
 class AudioDetailsViewModel
 @AssistedInject
 constructor(
+    @param:Application private val context: Context,
     private val qsTileIntentUserActionHandler: QSTileIntentUserInputHandler,
     defaultPageViewModelFactory: AudioDetailsDefaultPageViewModel.Factory,
 ) : TileDetailsViewModel, ExclusiveActivatable() {
@@ -50,11 +54,13 @@ constructor(
         get() = ""
 
     override fun clickOnSettingsButton() {
-        qsTileIntentUserActionHandler.handle(
-            /* expandable= */ null,
-            Intent(Settings.ACTION_SOUND_SETTINGS),
-        )
+        qsTileIntentUserActionHandler.handle(/* expandable= */ null, buildSettingsIntent())
     }
+
+    /** The PC's Sound panel where PcSound is installed, else Sound settings. */
+    private fun buildSettingsIntent(): Intent =
+        PcSoundPanel.buildIntent().takeIf { PcSoundPanel.isAvailable(context) }
+            ?: Intent(Settings.ACTION_SOUND_SETTINGS)
 
     override suspend fun onActivated() {
         coroutineScope { launch { (contentViewModel as Activatable).activate() } }

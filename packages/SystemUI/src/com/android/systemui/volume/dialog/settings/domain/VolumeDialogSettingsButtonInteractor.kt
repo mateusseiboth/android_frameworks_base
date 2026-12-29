@@ -18,6 +18,7 @@ package com.android.systemui.volume.dialog.settings.domain
 
 import android.app.ActivityManager
 import com.android.app.tracing.coroutines.flow.flowName
+import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.statusbar.policy.DeviceProvisionedController
 import com.android.systemui.volume.Events
@@ -28,6 +29,7 @@ import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogHorizont
 import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogVisibilityInteractor
 import com.android.systemui.volume.dialog.shared.model.VolumeDialogVisibilityModel
 import com.android.systemui.volume.panel.domain.interactor.VolumePanelGlobalStateInteractor
+import com.android.systemui.volume.shared.PcSoundPanel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,13 +49,14 @@ constructor(
     private val shadeInteractor: ShadeInteractor,
     private val expandedAudioTileDetailsFeatureInteractor: ExpandedAudioTileDetailsFeatureInteractor,
     private val horizontalButtonsInteractor: VolumeDialogHorizontalButtonsInteractor,
+    private val activityStarter: ActivityStarter,
 ) {
 
     val isVisible: StateFlow<Boolean> =
         visibilityInteractor.dialogVisibility
             .filterIsInstance(VolumeDialogVisibilityModel.Visible::class)
             .map { model ->
-                !horizontalButtonsInteractor.isWithoutButtons &&
+                !horizontalButtonsInteractor.isWithoutSettingsButton &&
                     deviceProvisionedController.isCurrentUserSetup() &&
                     model.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE
             }
@@ -64,11 +67,20 @@ constructor(
         return expandedAudioTileDetailsFeatureInteractor.isEnabled()
     }
 
+    /** Whether a click opens the audio details of the quick settings. */
+    fun isOpeningAudioDetails(): Boolean =
+        !horizontalButtonsInteractor.isSoundPanelButton && isExpandedAudioTileDetailsEnabled()
+
     fun onButtonClicked() {
-        if (isExpandedAudioTileDetailsEnabled()) {
-            shadeInteractor.expandQuickSettingsShade(QS_SHADE_EXPAND_REASON)
-        } else {
-            volumePanelGlobalStateInteractor.setVisible(true)
+        when {
+            horizontalButtonsInteractor.isSoundPanelButton ->
+                activityStarter.postStartActivityDismissingKeyguard(
+                    PcSoundPanel.buildIntent(),
+                    /* delay= */ 0,
+                )
+            isExpandedAudioTileDetailsEnabled() ->
+                shadeInteractor.expandQuickSettingsShade(QS_SHADE_EXPAND_REASON)
+            else -> volumePanelGlobalStateInteractor.setVisible(true)
         }
         visibilityInteractor.dismissDialog(Events.DISMISS_REASON_SETTINGS_CLICKED)
     }
