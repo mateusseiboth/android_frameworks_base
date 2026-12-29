@@ -39,6 +39,9 @@ import com.android.systemui.screencapture.domain.interactor.ScreenCaptureUiInter
 import com.android.systemui.screencapture.record.largescreen.domain.interactor.AppWindowInteractor
 import com.android.systemui.screencapture.record.largescreen.domain.interactor.LargeScreenCaptureParametersInteractor
 import com.android.systemui.screencapture.record.largescreen.domain.interactor.ScreenshotInteractor
+import com.android.systemui.screencapture.record.largescreen.draw.data.repository.CaptureDrawToolbarPositionRepository
+import com.android.systemui.screencapture.record.largescreen.draw.shared.model.CaptureDrawing
+import com.android.systemui.screencapture.record.largescreen.draw.ui.viewmodel.CaptureDrawViewModel
 import com.android.systemui.screencapture.record.largescreen.shared.model.AppWindowModel
 import com.android.systemui.screencapture.record.largescreen.shared.model.ScreenCaptureRegion
 import com.android.systemui.screencapture.record.largescreen.shared.model.ScreenCaptureType
@@ -75,6 +78,7 @@ constructor(
     toolbarViewModelFactory: PreCaptureToolbarViewModel.Factory,
     private val appWindowInteractor: AppWindowInteractor,
     private val context: Context,
+    drawToolbarPositionRepository: CaptureDrawToolbarPositionRepository,
 ) : HydratedActivatable(), DrawableLoaderViewModel by drawableLoaderViewModel {
 
     private val recordingParameters = screenCaptureUiParams as ScreenCaptureUiParameters.Record
@@ -99,6 +103,10 @@ constructor(
 
     val toolbarViewModel = toolbarViewModelFactory.create()
 
+    /** Drawing on the capture screen before the shot (Selection and Screen modes only). */
+    val drawViewModel =
+        CaptureDrawViewModel(drawToolbarPositionRepository, readDisplaysKey = { readDisplaysKey() })
+
     val isShowingUi: Boolean by isShowingUiFlow.hydratedStateOf()
 
     val captureType: ScreenCaptureType by captureTypeSource.hydratedStateOf()
@@ -110,6 +118,21 @@ constructor(
     val regionBox: Rect? by regionBoxSource.hydratedStateOf()
 
     val snackbarHostState = SnackbarHostState()
+
+    /** The drawing toolbar shows for screenshots of an area or of the screen, never for videos. */
+    val isDrawingAvailable: Boolean
+        get() = isDrawable(captureType, captureRegion)
+
+    private fun isDrawable(type: ScreenCaptureType, region: ScreenCaptureRegion): Boolean =
+        type == ScreenCaptureType.SCREENSHOT && region in DRAWABLE_REGIONS
+
+    private fun drawingForCapture(): CaptureDrawing =
+        drawViewModel.snapshot().takeIf {
+            isDrawable(captureTypeSource.value, captureRegionSource.value)
+        } ?: CaptureDrawing.EMPTY
+
+    private fun readDisplaysKey(): String =
+        displayManager.displays.map { it.displayId }.sorted().joinToString(separator = ",")
 
     private fun isValidCaptureOptions(
         captureType: ScreenCaptureType,
@@ -280,6 +303,7 @@ constructor(
     }
 
     private fun beginFullscreenScreenshot() {
+        val drawing = drawingForCapture()
         // Hide the UI to avoid the parent window closing animation.
         hideUi()
         backgroundScope.launch {
@@ -289,6 +313,7 @@ constructor(
             screenshotInteractor.requestFullscreenScreenshot(
                 displayId = displayId,
                 customSaveUri = toolbarViewModel.currentSaveLocationUri,
+                drawing = drawing,
             )
         }
         closeUi()
@@ -296,6 +321,7 @@ constructor(
 
     private fun beginPartialScreenshot() {
         val regionBoxRect = requireNotNull(regionBoxSource.value)
+        val drawing = drawingForCapture()
 
         // Hide the UI to avoid the parent window closing animation.
         hideUi()
@@ -307,6 +333,7 @@ constructor(
                 regionBounds = regionBoxRect,
                 displayId = displayId,
                 customSaveUri = toolbarViewModel.currentSaveLocationUri,
+                drawing = drawing,
             )
         }
         closeUi()
@@ -474,5 +501,9 @@ constructor(
     @AssistedFactory
     interface Factory {
         fun create(displayId: Int): PreCaptureViewModel
+    }
+
+    private companion object {
+        val DRAWABLE_REGIONS = setOf(ScreenCaptureRegion.PARTIAL, ScreenCaptureRegion.FULLSCREEN)
     }
 }

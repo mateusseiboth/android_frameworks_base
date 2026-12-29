@@ -75,6 +75,8 @@ import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ui.compose.PrimaryButton
 import com.android.systemui.screencapture.common.ui.compose.ScreenCaptureColors
 import com.android.systemui.screencapture.common.ui.compose.loadIcon
+import com.android.systemui.screencapture.record.largescreen.draw.ui.compose.CaptureDrawOverlay
+import com.android.systemui.screencapture.record.largescreen.draw.ui.compose.CaptureDrawToolbarHost
 import com.android.systemui.screencapture.record.largescreen.shared.model.ScreenCaptureRegion
 import com.android.systemui.screencapture.record.largescreen.shared.model.ScreenCaptureType
 import com.android.systemui.screencapture.record.largescreen.ui.viewmodel.PreCaptureViewModel
@@ -327,6 +329,36 @@ fun PreCaptureUI(viewModel: PreCaptureViewModel) {
                     }
                 }
             }
+        }
+    }
+
+    // Drawing on the capture screen before the shot, above the area selection and below the
+    // toolbars. With a drawing tool chosen it takes the pointer; with Select area it lets the
+    // pointer through to the selection.
+    AnimatedVisibility(
+        visibleState = uiVisibilityState,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.zIndex(0.5f),
+    ) {
+        CaptureDrawOverlay(
+            viewModel = viewModel.drawViewModel,
+            isAvailable = viewModel.isDrawingAvailable,
+            selectedArea =
+                viewModel.regionBox.takeIf {
+                    viewModel.captureRegion == ScreenCaptureRegion.PARTIAL
+                },
+        )
+    }
+
+    if (viewModel.isDrawingAvailable) {
+        AnimatedVisibility(
+            visibleState = uiVisibilityState,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.zIndex(2f),
+        ) {
+            CaptureDrawToolbarHost(viewModel = viewModel.drawViewModel)
         }
     }
 }
