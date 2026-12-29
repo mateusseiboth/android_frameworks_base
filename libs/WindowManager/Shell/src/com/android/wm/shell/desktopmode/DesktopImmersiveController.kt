@@ -505,21 +505,17 @@ class DesktopImmersiveController(
     }
 
     /**
-     * Whether the app's own request to hide its bars filled the screen with this task, rather than
-     * the person (F11, the header). Set by [DesktopTasksController], which tracks those requests.
-     */
-    var isFilledByAppRequest: (taskId: Int) -> Boolean = { false }
-
-    /**
      * Hides the status bar and the taskbar while the window of the display that is in full screen
      * is on screen and focused, and shows them again otherwise. The header comes back with the
      * pointer at the top edge, and the taskbar stays hidden until the window leaves full screen
      * (#606).
      *
-     * A window that the person took to full screen keeps them hidden even while its app asks to
-     * hide its bars: the app then held them, and showing them again for its controls, or for the
-     * pointer at the bottom edge, drew the taskbar for a frame before this hid it again (#606). A
-     * window that its app's request filled leaves them to the app while it asks.
+     * They stay hidden even while the app asks to hide its bars, whoever filled the screen: the
+     * person (F11, the header) or the app's own request (a video's or an image viewer's full screen
+     * button). Left to the app, showing them again for its controls, or for the pointer at the
+     * bottom edge, drew the taskbar at once, before this hid it a frame later, and over a video that
+     * stays full screen with its controls ([DesktopImmersiveRequestRule.shouldKeepScreenFilled]) the
+     * taskbar stayed on top of it (#606).
      *
      * @param info of the transition that is ready, whose closing or hidden tasks do not count
      */
@@ -545,8 +541,7 @@ class DesktopImmersiveController(
                     taskInfo.isFocused &&
                     !isLeaving &&
                     !isCoveredByTransition &&
-                    !isRecentsRunning &&
-                    (!taskInfo.requestingImmersive || !isFilledByAppRequest(taskInfo.taskId))
+                    !isRecentsRunning
             bars.update(id, shouldHide)
             onBarsHiddenFor?.accept(id, if (shouldHide) taskId else null)
         }
