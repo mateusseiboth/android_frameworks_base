@@ -286,6 +286,17 @@ class DesktopModeLaunchParamsModifier extends DefaultLaunchParamsModifier {
             return RESULT_DONE;
         }
 
+        if ((options == null || options.getLaunchBounds() == null)
+                && isExistingTaskFillingDisplay(task, display)) {
+            // A desk window in full screen (F11, the header, an app's own request to hide its
+            // bars) has no bounds of its own, so the check below let an activity it starts, or the
+            // app launched again into it, give it the initial desktop size while the shell kept it
+            // in full screen: a game redrew at 72% of the screen in a corner (#606). It keeps the
+            // display; the shell restores its window size when it leaves full screen.
+            appendLog("task-fills-display, keeping its bounds");
+            return RESULT_DONE;
+        }
+
         if ((options == null || options.getLaunchBounds() == null) && task.hasOverrideBounds()) {
             final Rect overrideTaskBounds = task.getRequestedOverrideBounds();
             if (areTaskBoundsValidForDisplay(overrideTaskBounds, display)) {
@@ -535,6 +546,22 @@ class DesktopModeLaunchParamsModifier extends DefaultLaunchParamsModifier {
                  WINDOWING_MODE_FREEFORM -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Whether the task already runs in a desk window that fills the display with no bounds of its
+     * own, as a window in full screen does: the shell clears its bounds and it takes the desk's.
+     */
+    private boolean isExistingTaskFillingDisplay(@NonNull Task task,
+            @NonNull DisplayContent displayContent) {
+        if (task.hasOverrideBounds() || !task.inFreeformWindowingMode()
+                || task.getDisplayContent() != displayContent
+                || task.getTopNonFinishingActivity() == null) {
+            return false;
+        }
+        final Rect displayStableBounds = new Rect();
+        displayContent.getStableRect(displayStableBounds);
+        return !displayStableBounds.isEmpty() && task.getBounds().contains(displayStableBounds);
     }
 
     /**
