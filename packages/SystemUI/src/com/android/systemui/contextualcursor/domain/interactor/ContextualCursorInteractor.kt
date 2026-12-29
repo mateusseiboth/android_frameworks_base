@@ -16,7 +16,9 @@
 
 package com.android.systemui.contextualcursor.domain.interactor
 
+import android.os.UserHandle
 import com.android.systemui.CoreStartable
+import com.android.systemui.common.domain.interactor.PackageChangeInteractor
 import com.android.systemui.contextualcursor.shared.model.ContextualCursorEntryPoint
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
@@ -24,11 +26,16 @@ import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
 import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import com.android.systemui.statusbar.policy.domain.interactor.DeviceProvisioningInteractor
 import com.android.systemui.statusbar.policy.domain.interactor.UserSetupInteractor
+import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 import com.android.systemui.user.domain.interactor.UserLogoutInteractor
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 @SysUISingleton
@@ -41,13 +48,17 @@ constructor(
     private val userSetupInteractor: UserSetupInteractor,
     private val gestureDetectionInteractor: GestureDetectionInteractor,
     private val secureSettingsRepository: SecureSettingsRepository,
+    private val selectedUserInteractor: SelectedUserInteractor,
+    private val packageChangeInteractor: PackageChangeInteractor,
+    private val callerVerifier: ContextualCursorCallerVerifier,
     contextualCursorLauncher: ContextualCursorLauncher,
     @param:Background private val backgroundScope: CoroutineScope,
 ) : CoreStartable {
     private val shakeGestureListener = ShakeGestureListener(contextualCursorLauncher)
 
-    // PC: no flag check. The shake is listened to only while the person is in (as in AOSP) and has
-    // switched on the pointer actions and their shake (Settings, Mouse and touchpad, Smart pointer).
+    // PC: no flag check. The shake is listened to only while the person is in (as in AOSP) and one
+    // pointer wants it: Smart pointer with its shake on (Settings, Mouse and touchpad, Smart
+    // pointer), or Google's Magic Pointer installed and not switched off in its own settings.
     override fun start() {
         backgroundScope.launch {
             /** The combination indicates user has been in a proper logged-in status */
@@ -60,12 +71,25 @@ constructor(
                 ) { isUserSetup, isLoggedIn, isDeviceProvisioned, isDeviceEntered ->
                     isUserSetup && isLoggedIn && isDeviceProvisioned && isDeviceEntered
                 }
-            combine(
-                    isUserIn,
+            val isSmartPointerShakeOn =
+                combine(
                     secureSettingsRepository.boolSetting(SETTING_ENABLED, false),
                     secureSettingsRepository.boolSetting(SETTING_SHAKE, true),
-                ) { isIn, isEnabled, isShakeEnabled ->
-                    isIn && isEnabled && isShakeEnabled
+                ) { isEnabled, isShakeEnabled ->
+                    isEnabled && isShakeEnabled
+                }
+            val isMagicPointerShakeOn =
+                combine(
+                    secureSettingsRepository.boolSetting(SETTING_MAGIC_POINTER_ENABLED, true),
+                    isMagicPointerInstalled(),
+                ) { isEnabled, isInstalled ->
+                    isEnabled && isInstalled
+                }
+            combine(isUserIn, isSmartPointerShakeOn, isMagicPointerShakeOn) {
+                    isIn,
+                    isSmartPointerOn,
+                    isMagicPointerOn ->
+                    isIn && (isSmartPointerOn || isMagicPointerOn)
                 }
                 .distinctUntilChanged()
                 .collect { shouldListen ->
@@ -83,6 +107,19 @@ constructor(
         }
     }
 
+    /** Google's Magic Pointer, Google-signed, in the current user; checked again on its updates. */
+    private fun isMagicPointerInstalled(): Flow<Boolean> =
+        selectedUserInteractor.selectedUser.flatMapLatest { userId ->
+            packageChangeInteractor
+                .packageChanged(
+                    UserHandle.of(userId),
+                    ContextualCursorCallerVerifier.GOOGLE_POINTER_PACKAGE,
+                )
+                .map {}
+                .onStart { emit(Unit) }
+                .map { callerVerifier.isMagicPointerInstalled(userId) }
+        }
+
     private class ShakeGestureListener(private val launcher: ContextualCursorLauncher) :
         GestureDetectionInteractor.OnShakeGestureListener {
         override fun onShakeGestureDetected() {
@@ -95,6 +132,9 @@ constructor(
         const val SETTING_ENABLED = "pc_smart_pointer_enabled"
         const val SETTING_SHAKE = "pc_smart_pointer_shake"
         const val SETTING_SHAKE_SENSITIVITY = "pc_smart_pointer_shake_sensitivity"
+
+        /** Google's Magic Pointer: its own on/off switch, on unless it was turned off there. */
+        const val SETTING_MAGIC_POINTER_ENABLED = "use_contextual_cursor"
         const val DEFAULT_SENSITIVITY = 1
     }
 }

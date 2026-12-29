@@ -57,6 +57,7 @@ constructor(
     private val broadcastSender: BroadcastSender,
     private val inputManager: InputManager,
     private val displayManager: DisplayManager,
+    private val maximizedGameDetector: MaximizedGameDetector,
 ) {
     private interface Strategy {
         fun isAvailable(userId: Int): Boolean
@@ -68,9 +69,14 @@ constructor(
 
     /**
      * Opens the first available pointer. [displayId] is where the shortcut was pressed; without it
-     * the display holding the cursor is used.
+     * the display holding the cursor is used. A shake over a game that fills its display does
+     * nothing.
      */
     fun launch(entryPoint: ContextualCursorEntryPoint, displayId: Int = Display.INVALID_DISPLAY) {
+        if (entryPoint.isRefusedOverGames && isGameUnderCursor(displayId)) {
+            Log.i(TAG, "Ignoring $entryPoint: a game fills the display")
+            return
+        }
         val user = userTracker.userHandle
         strategies
             .firstOrNull { it.isAvailable(user.identifier) }
@@ -136,6 +142,9 @@ constructor(
             broadcastSender.sendBroadcastAsUser(trigger, user)
         }
     }
+
+    private fun isGameUnderCursor(displayId: Int): Boolean =
+        maximizedGameDetector.isGameMaximized(findCursor(displayId).first)
 
     /** The display and place of the cursor: on [displayId] when given, else wherever it is. */
     private fun findCursor(displayId: Int): Pair<Int, PointF?> {
