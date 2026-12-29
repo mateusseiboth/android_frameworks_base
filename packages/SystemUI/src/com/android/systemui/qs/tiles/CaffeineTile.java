@@ -60,13 +60,15 @@ public class CaffeineTile extends QSTileImpl<BooleanState> {
     private final PowerManager.WakeLock mWakeLock;
     private int mSecondsRemaining;
     private int mDuration;
+    // The first click keeps the PC awake with no time limit, as Caffeine does on a desktop; more
+    // clicks within 5 seconds go through the timed choices and then turn it off (owner's choice).
     private static int[] DURATIONS = new int[] {
+        -1,       // infinity
         5 * 60,   // 5 min
         10 * 60,  // 10 min
         30 * 60,  // 30 min
-        -1,       // infinity
     };
-    private static final int INFINITE_DURATION_INDEX = DURATIONS.length - 1;
+    private static final int INFINITE_DURATION_INDEX = 0;
     private CountDownTimer mCountdownTimer = null;
     public long mLastClickTime = -1;
     private final Receiver mReceiver = new Receiver();
