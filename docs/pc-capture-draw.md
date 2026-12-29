@@ -15,6 +15,7 @@ uma segunda barra com:
 - **Cores**: vermelho, laranja, amarelo, verde, azul, roxo, branco e preto.
 - **Espessuras**: fina, média e grossa.
 - **Desfazer** e **Limpar desenho** (limpar também se desfaz).
+- **Capturar tela**: tira o print do modo atual com o desenho, como o botão original da captura.
 
 A barra se move pela alça na ponta esquerda. Ela fica onde foi deixada nas próximas aberturas e volta
 ao lugar de origem quando os monitores mudam (um a mais ou a menos, ou outra resolução). A posição
@@ -24,8 +25,8 @@ O desenho vale nos modos **Seleção** e **Tela**. No modo **Janela** e na grava
 e o desenho somem e a captura segue o caminho original. Fechar a tela de captura apaga o desenho.
 
 Com uma ferramenta de desenho escolhida, o ponteiro desenha e não mexe na área selecionada nem no
-botão de captura: para ajustar a área ou clicar em Capturar, volte para **Seleção de área** (`X`).
-No modo Seleção, `Enter` ou `Espaço` capturam mesmo com uma ferramenta de desenho escolhida.
+botão de captura original, que fica sob o desenho. Para capturar, use o botão **Capturar tela** da
+barra, ou `Enter` (também `Ctrl+Enter`). Para ajustar a área, volte para **Seleção de área** (`X`).
 Formas fora da área selecionada aparecem esmaecidas, porque ficam fora do print.
 
 ## Atalhos
@@ -42,11 +43,14 @@ Formas fora da área selecionada aparecem esmaecidas, porque ficam fora do print
 | `T` | Triângulo |
 | `F` | Liga e desliga o preenchimento |
 | `Ctrl+Z` | Desfazer |
+| `Enter`, `Ctrl+Enter` | Captura, com uma ferramenta de desenho escolhida |
 
 ## Onde o desenho entra no print
 
 - `PreCaptureUI` ganha duas camadas: `CaptureDrawOverlay` (desenho e captador do ponteiro, acima da
   seleção de área e abaixo das barras) e `CaptureDrawToolbarHost` (a barra).
+- O botão Capturar tela da barra e o `Enter` chamam `PreCaptureViewModel.beginCapture`, o mesmo do
+  botão original: `beginPartialScreenshot` na Seleção, `beginFullscreenScreenshot` na Tela.
 - `LargeScreenCaptureContent` envolve a tela num `DrawShortcutsBox`, que recebe os atalhos antes da
   parte focada (`onPreviewKeyEvent`).
 - `PreCaptureViewModel.beginPartialScreenshot` e `beginFullscreenScreenshot` tiram uma cópia do
@@ -70,7 +74,8 @@ grava. As coordenadas são pixels da tela: a janela da captura cobre a tela toda
 1. Print Screen, modo Seleção: desenhar com cada ferramenta, trocar cor, espessura e preenchimento;
    desfazer; limpar e desfazer o limpar. Voltar para Seleção de área, ajustar a área e capturar.
    Conferir o arquivo salvo e colar a cópia num app: o desenho está lá, recortado na área.
-2. Modo Tela: desenhar e capturar com o botão do meio (depois de `X`). O print inteiro tem o desenho.
+2. Modo Tela: desenhar e capturar com o botão Capturar tela da barra, sem voltar para `X`; repetir
+   com `Enter`. O print inteiro tem o desenho. No modo Seleção, o mesmo botão captura a área.
 3. Modo Janela e Gravar: a barra some; o print da janela sai sem desenho.
 4. Arrastar a barra, fechar e abrir de novo: ela está no mesmo lugar. Ligar ou desligar um monitor:
    ela volta ao topo.

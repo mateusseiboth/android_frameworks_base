@@ -79,7 +79,8 @@ private fun DrawShortcutsBox(viewModel: PreCaptureViewModel, content: @Composabl
     Box(
         modifier =
             Modifier.onPreviewKeyEvent { event ->
-                    viewModel.isDrawingAvailable && viewModel.drawViewModel.onShortcut(event)
+                    viewModel.isDrawingAvailable &&
+                        viewModel.drawViewModel.onShortcut(event, viewModel::beginCapture)
                 }
                 .focusRequester(focusRequester)
                 .focusable()
