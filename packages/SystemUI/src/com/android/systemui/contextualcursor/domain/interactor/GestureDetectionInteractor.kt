@@ -17,7 +17,6 @@
 package com.android.systemui.contextualcursor.domain.interactor
 
 import android.util.Log
-import com.android.hardware.input.Flags.enableContextualCursorDesktopEntrypoints
 import com.android.systemui.cursorposition.data.model.CursorPosition
 import com.android.systemui.cursorposition.domain.interactor.MultiDisplayCursorPositionInteractor
 import com.android.systemui.dagger.qualifiers.Background
@@ -51,6 +50,14 @@ constructor(
     private val listeners = ConcurrentHashMap.newKeySet<OnShakeGestureListener>()
     private var detectionJob: Job? = null
 
+    /** PC: the person's shake sensitivity (pc_smart_pointer_shake_sensitivity), see [SENSITIVITIES]. */
+    @Volatile private var thresholds = SENSITIVITIES[DEFAULT_SENSITIVITY]
+
+    /** PC: sets the shake sensitivity, an index in [SENSITIVITIES]; unknown values are medium. */
+    fun setSensitivity(index: Int) {
+        thresholds = SENSITIVITIES.getOrElse(index) { SENSITIVITIES[DEFAULT_SENSITIVITY] }
+    }
+
     fun addShakeGestureListener(listener: OnShakeGestureListener) {
         val wasEmpty = listeners.isEmpty()
         listeners.add(listener)
@@ -64,11 +71,9 @@ constructor(
         if (listeners.isEmpty()) stopDetection()
     }
 
+    // PC: no flag check; ContextualCursorInteractor adds a listener only while the person has the
+    // pointer actions and their shake switched on.
     private fun startDetection() {
-        if (!enableContextualCursorDesktopEntrypoints()) {
-            return
-        }
-
         if (detectionJob != null) {
             Log.w(TAG, "startDetection is called when the detection is running.")
             return
@@ -84,7 +89,7 @@ constructor(
                     .scan(emptyList<TimedPosition>()) { recentPositions, newTimedPosition ->
                         val currentTime = newTimedPosition.timestamp
                         (recentPositions.filter {
-                            currentTime - it.timestamp <= MAX_SHAKE_DURATION_MS
+                            currentTime - it.timestamp <= thresholds.durationMs
                         } + newTimedPosition)
                     }
                     .map(::isCursorShaking)
@@ -126,7 +131,8 @@ constructor(
                 ?: return false
         val windowDensity = windowProperties.windowManager.currentWindowMetrics.density
 
-        val rangeThresholdPx = SHAKE_RANGE_THRESHOLD_DP * windowDensity
+        val limits = thresholds
+        val rangeThresholdPx = limits.rangeDp * windowDensity
         val inRange = (maxX - minX) < rangeThresholdPx && (maxY - minY) < rangeThresholdPx
         if (!inRange) return false
 
@@ -137,18 +143,33 @@ constructor(
                 .zipWithNext()
                 .count { (currentDelta, nextDelta) -> sign(currentDelta) != sign(nextDelta) }
 
-        return directionChanges >= SHAKE_COUNT_THRESHOLD
+        return directionChanges >= limits.directionChanges
     }
 
     private data class TimedPosition(val pos: CursorPosition, val timestamp: Long)
 
+    /** How fast, how tight and how many back and forth moves make a shake. */
+    private data class ShakeThresholds(
+        val durationMs: Long,
+        val rangeDp: Float,
+        val directionChanges: Int,
+    )
+
     private data class CooldownState(val lastShakeTime: Long, val isShaking: Boolean)
 
     companion object {
-        private const val MAX_SHAKE_DURATION_MS = 500L
-
-        private const val SHAKE_RANGE_THRESHOLD_DP = 100f
-        private const val SHAKE_COUNT_THRESHOLD = 3
+        /**
+         * PC: low, medium and high sensitivity. Medium is AOSP's values (3 direction changes within
+         * 500 ms inside 100 dp); low asks for one more change in less time, high allows a slower and
+         * wider shake.
+         */
+        private val SENSITIVITIES =
+            listOf(
+                ShakeThresholds(durationMs = 400L, rangeDp = 80f, directionChanges = 4),
+                ShakeThresholds(durationMs = 500L, rangeDp = 100f, directionChanges = 3),
+                ShakeThresholds(durationMs = 700L, rangeDp = 160f, directionChanges = 3),
+            )
+        private const val DEFAULT_SENSITIVITY = 1
 
         private const val COOLDOWN_MS = 3000L
 

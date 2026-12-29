@@ -20,7 +20,6 @@ import static android.hardware.input.InputGestureData.createKeyTrigger;
 
 import static com.android.hardware.input.Flags.enableContextualInputTrigger;
 import static com.android.hardware.input.Flags.enableColorInversionKeyGestures;
-import static com.android.hardware.input.Flags.enableContextualCursorDesktopEntrypoints;
 import static com.android.hardware.input.Flags.enableNoteTakingKeyboardShortcut;
 import static com.android.hardware.input.Flags.enablePartialScreenshotKeyboardShortcut;
 import static com.android.hardware.input.Flags.enableQuickSettingsPanelShortcut;
@@ -501,14 +500,15 @@ final class InputGestureManager {
                             /* allowCaptureByFocusedWindow = */false
                     ));
         }
-        if (enableContextualCursorDesktopEntrypoints()) {
-            systemShortcuts.add(
-                    createKeyGesture(
-                            KeyEvent.KEYCODE_G,
-                            KeyEvent.META_META_ON,
-                            KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR,
-                            /* allowCaptureByFocusedWindow= */ true));
-        }
+        // PC: Meta+G opens the pointer actions (SystemUI's ContextualCursorLauncher: Smart pointer
+        // while it is switched on, Google's Magic Pointer where the Google apps add-on brought it),
+        // without the flag, which would also send the shake to contextual search.
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_G,
+                        KeyEvent.META_META_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR,
+                        /* allowCaptureByFocusedWindow= */ true));
         synchronized (mGestureLock) {
             for (InputGestureData systemShortcut : systemShortcuts) {
                 mSystemShortcuts.put(systemShortcut.getTrigger(), systemShortcut);
