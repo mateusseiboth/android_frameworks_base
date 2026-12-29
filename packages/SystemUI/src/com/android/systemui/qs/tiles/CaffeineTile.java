@@ -29,6 +29,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.service.quicksettings.Tile;
+import android.view.Display;
 
 import androidx.annotation.Nullable;
 
@@ -84,8 +85,17 @@ public class CaffeineTile extends QSTileImpl<BooleanState> {
     ) {
         super(host, uiEventLogger, backgroundLooper, mainHandler, falsingManager, metricsLogger,
                 statusBarStateController, activityStarter, qsLogger);
+        // ON_AFTER_RELEASE: the durations count from the click, and so does the screen timeout,
+        // which on a PC (10 to 30 minutes) is longer than the 5 and 10 minute choices. Released
+        // without it, the lock ended before the timeout did and kept nothing awake, and the
+        // screen went off, locked and slept on the usual timeout. With it, the release counts
+        // as user activity, so the screen timeout starts again when the chosen time is over.
+        // Display.INVALID_DISPLAY: the lock applies to every display group, not only the one of
+        // the shade window context (which follows the focused display on a PC), and it is not
+        // ignored once the display it was made on goes away.
         mWakeLock = mContext.getSystemService(PowerManager.class).newWakeLock(
-                PowerManager.FULL_WAKE_LOCK, "CaffeineTile");
+                PowerManager.FULL_WAKE_LOCK | PowerManager.ON_AFTER_RELEASE, "CaffeineTile",
+                Display.INVALID_DISPLAY);
         mReceiver.init();
     }
 
