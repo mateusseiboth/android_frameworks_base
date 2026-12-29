@@ -28,6 +28,8 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.display.data.repository.FocusedDisplayRepository
 import com.android.systemui.screencapture.ScreenCaptureEvent
+import com.android.systemui.screencapture.record.largescreen.draw.domain.CaptureDrawingComposer
+import com.android.systemui.screencapture.record.largescreen.draw.shared.model.CaptureDrawing
 import com.android.systemui.screenshot.ImageCapture
 import com.android.systemui.user.data.repository.UserRepository
 import javax.inject.Inject
@@ -50,7 +52,12 @@ constructor(
     suspend fun requestFullscreenScreenshot(
         displayId: Int = focusedDisplayRepository.focusedDisplayId.value,
         customSaveUri: Uri? = null,
+        drawing: CaptureDrawing = CaptureDrawing.EMPTY,
     ) {
+        if (!drawing.isEmpty) {
+            requestDrawnFullscreenScreenshot(displayId, customSaveUri, drawing)
+            return
+        }
         val request =
             ScreenshotRequest.Builder(
                     WindowManager.TAKE_SCREENSHOT_FULLSCREEN,
@@ -67,10 +74,16 @@ constructor(
         )
     }
 
-    suspend fun requestPartialScreenshot(regionBounds: Rect, displayId: Int, customSaveUri: Uri?) {
+    suspend fun requestPartialScreenshot(
+        regionBounds: Rect,
+        displayId: Int,
+        customSaveUri: Uri?,
+        drawing: CaptureDrawing = CaptureDrawing.EMPTY,
+    ) {
         val bitmap =
             withContext(backgroundContext) {
-                requireNotNull(imageCapture.captureDisplay(displayId, regionBounds))
+                val captured = requireNotNull(imageCapture.captureDisplay(displayId, regionBounds))
+                CaptureDrawingComposer.burnInto(captured, drawing, regionBounds)
             }
         val request =
             ScreenshotRequest.Builder(
@@ -88,6 +101,41 @@ constructor(
 
         uiEventLogger.log(
             ScreenCaptureEvent.SCREEN_CAPTURE_LARGE_SCREEN_PARTIAL_SCREENSHOT_REQUESTED
+        )
+    }
+
+    /**
+     * Fullscreen screenshot with the drawing of the capture screen burned in. The display is
+     * captured here, instead of by the screenshot service, so the drawing can be added before the
+     * image is saved and copied. No bounds are given, so the flash shows like a plain fullscreen
+     * screenshot.
+     */
+    private suspend fun requestDrawnFullscreenScreenshot(
+        displayId: Int,
+        customSaveUri: Uri?,
+        drawing: CaptureDrawing,
+    ) {
+        val canvasBounds = Rect(0, 0, drawing.canvasWidth, drawing.canvasHeight)
+        val bitmap =
+            withContext(backgroundContext) {
+                val captured = requireNotNull(imageCapture.captureDisplay(displayId))
+                CaptureDrawingComposer.burnInto(captured, drawing, canvasBounds)
+            }
+        val request =
+            ScreenshotRequest.Builder(
+                    WindowManager.TAKE_SCREENSHOT_PROVIDED_IMAGE,
+                    WindowManager.ScreenshotSource.SCREENSHOT_SCREEN_CAPTURE_UI,
+                )
+                .setBitmap(bitmap)
+                .setDisplayId(displayId)
+                .setUserId(userRepository.getSelectedUserInfo().id)
+                .setCustomSaveUri(customSaveUri)
+                .build()
+
+        takeScreenshot(request)
+
+        uiEventLogger.log(
+            ScreenCaptureEvent.SCREEN_CAPTURE_LARGE_SCREEN_FULLSCREEN_SCREENSHOT_REQUESTED
         )
     }
 

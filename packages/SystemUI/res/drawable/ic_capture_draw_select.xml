@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The LineageOS Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<!-- Drawing on the capture screen; drawn after the GNOME Screenshot Draw extension. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.5,14.5L7.25,14.5C7.66,14.5 8,14.84 8,15.25C8,15.66 7.66,16 7.25,16L4.75,16C4.34,16 4,15.66 4,15.25L4,12.75C4,12.34 4.34,12 4.75,12C5.16,12 5.5,12.34 5.5,12.75L5.5,14.5ZM5.5,5.5V7.25C5.5,7.66 5.16,8 4.75,8C4.34,8 4,7.66 4,7.25V4.75C4,4.34 4.34,4 4.75,4L7.25,4C7.66,4 8,4.34 8,4.75C8,5.16 7.66,5.5 7.25,5.5H5.5ZM14.5,5.5L12.75,5.5C12.34,5.5 12,5.16 12,4.75C12,4.34 12.34,4 12.75,4L15.25,4C15.66,4 16,4.34 16,4.75V7.25C16,7.66 15.66,8 15.25,8C14.84,8 14.5,7.66 14.5,7.25L14.5,5.5ZM14.5,16H13C12.59,16 12.25,15.66 12.25,15.25C12.25,14.84 12.59,14.5 13,14.5H14.5V13C14.5,12.59 14.84,12.25 15.25,12.25C15.66,12.25 16,12.59 16,13V14.5L17.5,14.5C17.91,14.5 18.25,14.84 18.25,15.25C18.25,15.66 17.91,16 17.5,16L16,16V17.5C16,17.91 15.66,18.25 15.25,18.25C14.84,18.25 14.5,17.91 14.5,17.5L14.5,16Z" />
+</vector>

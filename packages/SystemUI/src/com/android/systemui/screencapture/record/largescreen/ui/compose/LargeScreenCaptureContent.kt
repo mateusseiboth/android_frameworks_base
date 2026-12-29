@@ -16,11 +16,21 @@
 
 package com.android.systemui.screencapture.record.largescreen.ui.compose
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.screencapture.common.ScreenCaptureUiScope
 import com.android.systemui.screencapture.common.ui.compose.ScreenCaptureContent
+import com.android.systemui.screencapture.record.largescreen.draw.ui.compose.onShortcut
+import com.android.systemui.screencapture.record.largescreen.shared.model.ScreenCaptureRegion
 import com.android.systemui.screencapture.record.largescreen.ui.viewmodel.PreCaptureViewModel
 import javax.inject.Inject
 
@@ -40,8 +50,40 @@ constructor(private val preCaptureViewModelFactory: PreCaptureViewModel.Factory)
 
         when {
             preCaptureViewModel.isShowingUi && preCaptureViewModel.recordingIsNotStarted == true ->
-                PreCaptureUI(viewModel = preCaptureViewModel)
+                DrawShortcutsBox(preCaptureViewModel) {
+                    PreCaptureUI(viewModel = preCaptureViewModel)
+                }
             else -> {}
         }
+    }
+}
+
+/**
+ * Takes the keyboard shortcuts of the drawing toolbar before the focused part of the capture screen
+ * does. In Selection mode the area selection holds the focus; in Screen mode nothing else asks for
+ * it, so this box takes it for the shortcuts to work.
+ */
+@Composable
+private fun DrawShortcutsBox(viewModel: PreCaptureViewModel, content: @Composable () -> Unit) {
+    val focusRequester = remember { FocusRequester() }
+
+    val isScreenModeDrawing =
+        viewModel.isDrawingAvailable && viewModel.captureRegion == ScreenCaptureRegion.FULLSCREEN
+
+    LaunchedEffect(isScreenModeDrawing) {
+        if (isScreenModeDrawing) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    Box(
+        modifier =
+            Modifier.onPreviewKeyEvent { event ->
+                    viewModel.isDrawingAvailable && viewModel.drawViewModel.onShortcut(event)
+                }
+                .focusRequester(focusRequester)
+                .focusable()
+    ) {
+        content()
     }
 }

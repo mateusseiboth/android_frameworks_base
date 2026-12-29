@@ -2,6 +2,8 @@
 
 Recurso da ROM LineageOS for PCs, no SystemUI (`packages/SystemUI/src/com/android/systemui/screenshot`).
 
+Para desenhar antes de tirar o print, na própria tela de captura, veja `docs/pc-capture-draw.md`.
+
 ## Editor
 
 Logo depois da captura, o botão **Editar** da prévia abre o editor do próprio SystemUI

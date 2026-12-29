@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The LineageOS Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="capture_draw_tool_select">Selecionar área</string>
+    <string name="capture_draw_tool_pen">Caneta</string>
+    <string name="capture_draw_tool_highlighter">Marca-texto</string>
+    <string name="capture_draw_tool_line">Linha</string>
+    <string name="capture_draw_tool_arrow">Seta</string>
+    <string name="capture_draw_tool_rectangle">Retângulo</string>
+    <string name="capture_draw_tool_ellipse">Elipse</string>
+    <string name="capture_draw_tool_triangle">Triângulo</string>
+
+    <string name="capture_draw_fill">Preencher formas</string>
+
+    <string name="capture_draw_color_red">Vermelho</string>
+    <string name="capture_draw_color_orange">Laranja</string>
+    <string name="capture_draw_color_yellow">Amarelo</string>
+    <string name="capture_draw_color_green">Verde</string>
+    <string name="capture_draw_color_blue">Azul</string>
+    <string name="capture_draw_color_purple">Roxo</string>
+    <string name="capture_draw_color_white">Branco</string>
+    <string name="capture_draw_color_black">Preto</string>
+
+    <string name="capture_draw_thin">Fino</string>
+    <string name="capture_draw_medium">Médio</string>
+    <string name="capture_draw_thick">Grosso</string>
+
+    <string name="capture_draw_undo">Desfazer</string>
+    <string name="capture_draw_clear">Limpar desenho</string>
+    <string name="capture_draw_move">Mover a barra</string>
+</resources>

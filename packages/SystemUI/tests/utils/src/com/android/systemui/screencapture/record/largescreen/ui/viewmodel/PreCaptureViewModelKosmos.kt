@@ -28,6 +28,7 @@ import com.android.systemui.screencapture.domain.interactor.screenCaptureUiInter
 import com.android.systemui.screencapture.record.largescreen.domain.interactor.appWindowInteractor
 import com.android.systemui.screencapture.record.largescreen.domain.interactor.largeScreenCaptureParametersInteractor
 import com.android.systemui.screencapture.record.largescreen.domain.interactor.screenshotInteractor
+import com.android.systemui.screencapture.record.largescreen.draw.data.repository.CaptureDrawToolbarPositionRepository
 import com.android.systemui.screenrecord.domain.interactor.screenRecordingServiceInteractor
 
 val Kosmos.preCaptureViewModelFactory by Fixture {
@@ -47,6 +48,7 @@ val Kosmos.preCaptureViewModelFactory by Fixture {
                 toolbarViewModelFactory = preCaptureToolbarViewModelFactory,
                 appWindowInteractor = appWindowInteractor,
                 context = applicationContext,
+                drawToolbarPositionRepository = CaptureDrawToolbarPositionRepository(),
             )
         }
     }
