@@ -516,9 +516,11 @@ private constructor(
 
     /**
      * Shows the header of a window in full screen while [isPointerOver] (#531, see
-     * [ImmersiveCornerReveal]). Only the desktop window decoration reacts.
+     * [ImmersiveCornerReveal]). The default window decoration (the one in use while
+     * enable_window_decoration_refactor is on, as on our builds) and the desktop one react.
      */
     fun setRevealedByPointer(isPointerOver: Boolean) {
+        defaultWindowDecor?.setRevealedByPointer(isPointerOver)
         desktopWindowDecor?.setRevealedByPointer(isPointerOver)
     }
 
@@ -528,6 +530,7 @@ private constructor(
 
     /** Hides the header that [setRevealedByPointer] showed. */
     fun clearRevealedByPointer() {
+        defaultWindowDecor?.clearRevealedByPointer()
         desktopWindowDecor?.clearRevealedByPointer()
     }
 

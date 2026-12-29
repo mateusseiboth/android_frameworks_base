@@ -209,6 +209,10 @@ constructor(
     // Where the pointer hovers the status bar of the task's display, null when it does not.
     private var statusBarHoverX: Float? = null
 
+    // Whether the header of the window in full screen shows because the pointer reached it from
+    // the top right corner of the display (#531, ImmersiveCornerReveal).
+    private var isRevealedByPointer = false
+
     private val taskWidth
         get() = taskBounds.width()
 
@@ -785,6 +789,11 @@ constructor(
                 // Always show the caption when status bar is visible, regardless of the mode
                 true
             }
+            inFullImmersive && isRevealedByPointer && !isKeyguardVisibleAndOccluded -> {
+                // The pointer in the top right corner of the display shows the header of a window
+                // in full screen, with pc_immersive_corner_buttons on (#531).
+                true
+            }
             inFullImmersive || taskInfo.isFullscreen -> {
                 // The status bar is not visible, so fullscreen windows, whether due to a task being
                 // in
@@ -817,6 +826,29 @@ constructor(
         val wasHidden = isHiddenByStatusBarHover(taskInfo, captionType)
         statusBarHoverX = hoverX
         if (wasHidden == isHiddenByStatusBarHover(taskInfo, captionType)) return
+        relayout(taskInfo, hasGlobalFocus, exclusionRegion)
+    }
+
+    /**
+     * Shows the header of the window in full screen while [isPointerOver], the pointer being in
+     * the top right corner of the display or on the header it revealed (#531). A menu opened from
+     * the header keeps it until the menu closes.
+     */
+    fun setRevealedByPointer(isPointerOver: Boolean) {
+        updateRevealedByPointer(
+            isPointerOver ||
+                (isRevealedByPointer && handleMenuController?.isHandleMenuActive == true)
+        )
+    }
+
+    /** Hides the header that [setRevealedByPointer] showed, menu or not. */
+    fun clearRevealedByPointer() = updateRevealedByPointer(false)
+
+    private fun updateRevealedByPointer(isRevealed: Boolean) {
+        if (isRevealedByPointer == isRevealed) return
+        isRevealedByPointer = isRevealed
+        // Out of full screen the header shows anyway, and the transition lays it out.
+        if (!inFullImmersive) return
         relayout(taskInfo, hasGlobalFocus, exclusionRegion)
     }
 
@@ -859,7 +891,9 @@ constructor(
             // receiving input
             showCaption = true
         } else if (inFullImmersive) {
-            showCaption = isStatusBarVisible && !isKeyguardVisibleAndOccluded
+            // With the status bar, and with the pointer in the top right corner (#531).
+            showCaption =
+                (isStatusBarVisible || isRevealedByPointer) && !isKeyguardVisibleAndOccluded
 
             if (!taskInfo.isFreeform) {
                 showCaption = showCaption && !isTaskLocked
