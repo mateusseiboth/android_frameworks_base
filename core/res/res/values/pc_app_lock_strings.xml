@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 The LineageOS Project
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+         http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- App Lock password prompt (LockedAppActivity), shown instead of the screen lock prompt when
+         the user has set an app lock password in Settings > Privacy > App lock. -->
+    <string name="app_lock_password_message">Enter the app lock password.</string>
+    <string name="app_lock_password_uninstall_message">Enter the app lock password to uninstall this app.</string>
+    <string name="app_lock_password_hint">App lock password</string>
+    <string name="app_lock_password_unlock">Unlock</string>
+    <string name="app_lock_password_uninstall">Uninstall</string>
+    <string name="app_lock_password_wrong">Wrong password. Try again.</string>
+    <plurals name="app_lock_password_wait">
+        <item quantity="one">Too many tries. Try again in <xliff:g id="count">%d</xliff:g> second.</item>
+        <item quantity="other">Too many tries. Try again in <xliff:g id="count">%d</xliff:g> seconds.</item>
+    </plurals>
+
+    <java-symbol type="string" name="app_lock_password_message" />
+    <java-symbol type="string" name="app_lock_password_uninstall_message" />
+    <java-symbol type="string" name="app_lock_password_hint" />
+    <java-symbol type="string" name="app_lock_password_unlock" />
+    <java-symbol type="string" name="app_lock_password_uninstall" />
+    <java-symbol type="string" name="app_lock_password_wrong" />
+    <java-symbol type="plurals" name="app_lock_password_wait" />
+</resources>
