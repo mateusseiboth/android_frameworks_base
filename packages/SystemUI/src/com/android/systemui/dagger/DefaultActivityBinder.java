@@ -28,6 +28,7 @@ import com.android.systemui.people.widget.LaunchConversationActivity;
 import com.android.systemui.personalcontext.attribution.AttributionActivity;
 import com.android.systemui.screenshot.appclips.AppClipsActivity;
 import com.android.systemui.screenshot.appclips.AppClipsTrampolineActivity;
+import com.android.systemui.screenshot.editor.ScreenshotEditorActivity;
 import com.android.systemui.screenshot.scroll.LongScreenshotActivity;
 import com.android.systemui.sensorprivacy.SensorUseStartedActivity;
 import com.android.systemui.settings.brightness.BrightnessDialog;
@@ -122,6 +123,12 @@ public abstract class DefaultActivityBinder {
     @IntoMap
     @ClassKey(LongScreenshotActivity.class)
     public abstract Activity bindLongScreenshotActivity(LongScreenshotActivity activity);
+
+    /** Inject into ScreenshotEditorActivity. */
+    @Binds
+    @IntoMap
+    @ClassKey(ScreenshotEditorActivity.class)
+    public abstract Activity bindScreenshotEditorActivity(ScreenshotEditorActivity activity);
 
     /** Inject into AppClipsTrampolineActivity. */
     @Binds

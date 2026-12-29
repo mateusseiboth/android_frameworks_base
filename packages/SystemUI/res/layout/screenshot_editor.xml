@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The LineageOS Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<!-- The screenshot editor (ScreenshotEditorActivity): actions on top, the picture in the middle,
+     the tools at the bottom. The crop handles sit over the picture only while cropping. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/editor_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/materialColorSurfaceContainer"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="8dp">
+
+        <Button
+            android:id="@+id/editor_save"
+            style="@android:style/Widget.DeviceDefault.Button.Colored"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:text="@string/save"
+            android:background="@drawable/overlay_button_background"
+            android:backgroundTint="@color/materialColorPrimary"
+            android:textColor="@color/materialColorOnPrimary" />
+
+        <Button
+            android:id="@+id/editor_cancel"
+            style="@android:style/Widget.DeviceDefault.Button.Colored"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:text="@android:string/cancel"
+            android:background="@drawable/overlay_button_outline"
+            android:backgroundTint="@color/materialColorPrimary"
+            android:textColor="@color/materialColorOnSurface" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/editor_undo"
+            style="@style/ScreenshotEditorIconButton"
+            android:src="@drawable/ic_screenshot_editor_undo"
+            android:contentDescription="@string/screenshot_editor_undo"
+            android:tooltipText="@string/screenshot_editor_undo" />
+
+        <ImageButton
+            android:id="@+id/editor_redo"
+            style="@style/ScreenshotEditorIconButton"
+            android:src="@drawable/ic_screenshot_editor_redo"
+            android:contentDescription="@string/screenshot_editor_redo"
+            android:tooltipText="@string/screenshot_editor_redo" />
+
+        <ImageButton
+            android:id="@+id/editor_share"
+            style="@style/ScreenshotEditorIconButton"
+            android:src="@drawable/ic_screenshot_share"
+            android:contentDescription="@*android:string/share"
+            android:tooltipText="@*android:string/share" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <com.android.systemui.screenshot.editor.MarkupView
+            android:id="@+id/editor_markup"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.android.systemui.screenshot.scroll.CropView
+            android:id="@+id/editor_crop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone"
+            app:handleThickness="@dimen/screenshot_crop_handle_thickness"
+            app:handleColor="@color/materialColorSecondary"
+            app:scrimColor="@color/materialColorSurfaceContainer"
+            app:scrimAlpha="128"
+            app:containerBackgroundColor="@color/materialColorSurfaceContainer" />
+    </FrameLayout>
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="8dp">
+
+            <ImageButton
+                android:id="@+id/editor_tool_pen"
+                style="@style/ScreenshotEditorToolButton"
+                android:src="@drawable/ic_screenshot_edit"
+                android:contentDescription="@string/screenshot_editor_pen"
+                android:tooltipText="@string/screenshot_editor_pen" />
+
+            <ImageButton
+                android:id="@+id/editor_tool_highlighter"
+                style="@style/ScreenshotEditorToolButton"
+                android:src="@drawable/ic_screenshot_editor_highlighter"
+                android:contentDescription="@string/screenshot_editor_highlighter"
+                android:tooltipText="@string/screenshot_editor_highlighter" />
+
+            <ImageButton
+                android:id="@+id/editor_tool_text"
+                style="@style/ScreenshotEditorToolButton"
+                android:src="@drawable/ic_screenshot_editor_text"
+                android:contentDescription="@string/screenshot_editor_text"
+                android:tooltipText="@string/screenshot_editor_text" />
+
+            <ImageButton
+                android:id="@+id/editor_tool_crop"
+                style="@style/ScreenshotEditorToolButton"
+                android:src="@drawable/ic_screenshot_editor_crop"
+                android:contentDescription="@string/screenshot_editor_crop"
+                android:tooltipText="@string/screenshot_editor_crop" />
+
+            <LinearLayout
+                android:id="@+id/editor_style_controls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View style="@style/ScreenshotEditorDivider" />
+
+                <LinearLayout
+                    android:id="@+id/editor_swatches"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+
+                <View style="@style/ScreenshotEditorDivider" />
+
+                <ImageButton
+                    android:id="@+id/editor_width_thin"
+                    style="@style/ScreenshotEditorToolButton"
+                    android:src="@drawable/screenshot_editor_width_thin"
+                    android:contentDescription="@string/screenshot_editor_thin"
+                    android:tooltipText="@string/screenshot_editor_thin" />
+
+                <ImageButton
+                    android:id="@+id/editor_width_thick"
+                    style="@style/ScreenshotEditorToolButton"
+                    android:src="@drawable/screenshot_editor_width_thick"
+                    android:contentDescription="@string/screenshot_editor_thick"
+                    android:tooltipText="@string/screenshot_editor_thick" />
+            </LinearLayout>
+        </LinearLayout>
+    </HorizontalScrollView>
+</LinearLayout>

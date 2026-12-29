@@ -519,9 +519,15 @@
 
     <!-- Screenshot editing activity used if config_preferredScreenshotEditor is not available.
      Must handle ACTION_EDIT image/png intents.
-         Blank sends the user to the Chooser first.
+         PC: blank, or not installed, opens the built-in editor (ScreenshotEditorActivity).
          This name is in the ComponentName flattened format (package/class)  -->
     <string name="config_screenshotEditor" translatable="false"></string>
+
+    <!-- PC: activity that opens a screenshot with its text ready to select and copy (the "Copy
+         text" button of the screenshot preview). It gets the action
+         org.lineageos.pcviewer.action.SELECT_TEXT with the screenshot as data. The button is
+         hidden when this is blank or the activity is not installed. -->
+    <string name="config_screenshotTextSelector" translatable="false">org.lineageos.pcviewer/org.lineageos.pcviewer.MainActivity</string>
 
     <!-- ComponentName for the file browsing app that the system would expect to be used for
          screenshots. The icon for this app will be shown to the user when informing them that a

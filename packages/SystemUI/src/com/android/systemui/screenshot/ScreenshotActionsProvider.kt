@@ -150,25 +150,44 @@ constructor(
                     actionExecutor.copyScreenshotToClipboard(result.uri)
                 }
             }
-        } else {
-            // The edit button is intentionally hidden on large-screen devices since the screenshot
-            // thumbnail serves the same action.
+        }
+
+        // PC: Edit stays on large screens too. The thumbnail opens the picture viewer there, and
+        // Edit opens the built-in editor (draw, highlight, text, crop) when no other is set up.
+        actionsCallback.provideActionButton(
+            ActionButtonAppearance(
+                AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_edit),
+                null,
+                context.resources.getString(R.string.screenshot_edit_description),
+            ),
+            showDuringEntrance = true,
+        ) {
+            debugLog(LogConfig.DEBUG_ACTIONS) { "Edit tapped" }
+            uiEventLogger.log(SCREENSHOT_EDIT_TAPPED, 0, request.packageNameString)
+            onDeferrableActionTapped { result ->
+                actionExecutor.startSharedTransition(
+                    actionIntentCreator.createEdit(result.uri),
+                    result.user,
+                    true,
+                )
+            }
+        }
+
+        // PC: Copy text opens the screenshot in the viewer with its text ready to select.
+        if (actionIntentCreator.isTextSelectorAvailable()) {
             actionsCallback.provideActionButton(
                 ActionButtonAppearance(
-                    AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_edit),
+                    AppCompatResources.getDrawable(context, R.drawable.ic_screenshot_text),
                     null,
-                    context.resources.getString(R.string.screenshot_edit_description),
+                    context.resources.getString(R.string.screenshot_select_text_description),
                 ),
                 showDuringEntrance = true,
             ) {
-                debugLog(LogConfig.DEBUG_ACTIONS) { "Edit tapped" }
-                uiEventLogger.log(SCREENSHOT_EDIT_TAPPED, 0, request.packageNameString)
+                debugLog(LogConfig.DEBUG_ACTIONS) { "Copy text tapped" }
                 onDeferrableActionTapped { result ->
-                    actionExecutor.startSharedTransition(
-                        actionIntentCreator.createEdit(result.uri),
-                        result.user,
-                        true,
-                    )
+                    actionIntentCreator.createSelectText(result.uri)?.let {
+                        actionExecutor.startSharedTransition(it, result.user, false)
+                    }
                 }
             }
         }
