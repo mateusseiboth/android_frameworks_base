@@ -514,6 +514,20 @@
                   android:label="@string/screenshot_scroll_label"
                   android:finishOnTaskLaunch="true" />
 
+        <!-- PC: draw, highlight, add text and crop a screenshot (its preview's Edit action). -->
+        <activity android:name=".screenshot.editor.ScreenshotEditorActivity"
+                  android:theme="@style/ScreenshotEditorActivity"
+                  android:process=":screenshot"
+                  android:exported="false"
+                  android:label="@string/screenshot_editor_title"
+                  android:taskAffinity="com.android.systemui.screenshot.editor"
+                  android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            <layout android:defaultWidth="960dp"
+                    android:defaultHeight="680dp"
+                    android:minWidth="480dp"
+                    android:minHeight="360dp" />
+        </activity>
+
         <service android:name=".screenshot.proxy.ScreenshotProxyService"
                  android:permission="com.android.systemui.permission.SELF"
                  android:exported="false" />

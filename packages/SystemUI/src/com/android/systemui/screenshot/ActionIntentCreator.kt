@@ -33,6 +33,7 @@ import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.record.largescreen.data.repository.ParentUriRepository
+import com.android.systemui.screenshot.editor.ScreenshotEditorActivity
 import com.android.systemui.screenshot.scroll.LongScreenshotActivity
 import java.util.function.Consumer
 import javax.inject.Inject
@@ -99,11 +100,30 @@ constructor(
 
     /**
      * @return an ACTION_EDIT intent for the given URI, directed to config_preferredScreenshotEditor
-     *   if enabled, falling back to config_screenshotEditor if that's non-empty.
+     *   if enabled, falling back to config_screenshotEditor if that's installed, and then to the
+     *   built-in ScreenshotEditorActivity.
      */
     suspend fun createEdit(rawUri: Uri): Intent {
-        return createEditOrView(rawUri, Intent(Intent.ACTION_EDIT))
+        val intent = createEditOrView(rawUri, Intent(Intent.ACTION_EDIT))
+        intent.component = installedEditor(intent.component) ?: builtInEditor()
+        return intent
     }
+
+    /**
+     * @return an intent that opens the given URI with its text ready to select and copy, in the
+     *   activity of config_screenshotTextSelector; null when that is not set up.
+     */
+    fun createSelectText(rawUri: Uri): Intent? {
+        val component = textSelector() ?: return null
+        return Intent(ACTION_SELECT_TEXT)
+            .setComponent(component)
+            .setDataAndType(uriWithoutUserId(rawUri), "image/png")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /** Whether the activity of config_screenshotTextSelector is installed. */
+    fun isTextSelectorAvailable(): Boolean = textSelector() != null
 
     /**
      * @return an ACTION_VIEW intent for the given URI, directed to config_screenshotEditor if
@@ -191,6 +211,21 @@ constructor(
             }
         }
 
+    private suspend fun installedEditor(component: ComponentName?): ComponentName? =
+        component?.takeIf { isComponentAvailable(it) }
+
+    private fun builtInEditor(): ComponentName =
+        ComponentName(context, ScreenshotEditorActivity::class.java)
+
+    private fun textSelector(): ComponentName? =
+        runCatching {
+                ComponentName.unflattenFromString(
+                        context.getString(R.string.config_screenshotTextSelector)
+                    )
+                    ?.takeIf { packageManager.resolveActivity(Intent().setComponent(it), 0) != null }
+            }
+            .getOrNull()
+
     private fun defaultEditor(): ComponentName? =
         runCatching {
                 context.getString(R.string.config_screenshotEditor).let {
@@ -202,6 +237,7 @@ constructor(
     companion object {
         private const val EXTRA_EDIT_SOURCE = "edit_source"
         private const val EDIT_SOURCE_SCREENSHOT = "screenshot"
+        private const val ACTION_SELECT_TEXT = "org.lineageos.pcviewer.action.SELECT_TEXT"
     }
 }
 
