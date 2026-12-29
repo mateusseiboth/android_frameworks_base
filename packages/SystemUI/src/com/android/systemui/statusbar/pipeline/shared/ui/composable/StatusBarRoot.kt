@@ -766,6 +766,9 @@ fun Modifier.forwardDragAndSwipeToShadeRootView(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
             val isConsumed = down.isConsumed
+            // An item that keeps its gestures (the bar's sound icon) claimed this one on its down,
+            // which reached it before this Main pass: a drag on it pulls no shade.
+            val isClaimed = StatusBarGestureClaim.isClaimed(currentEvent.motionEvent?.downTime)
 
             val cachedEvents = mutableListOf<MotionEvent>()
             var isIntercepting = false
@@ -786,7 +789,7 @@ fun Modifier.forwardDragAndSwipeToShadeRootView(
                     } else {
                         // If not intercepting, check if we should start.
                         val dy = mainChange.position.y - down.position.y
-                        if (abs(dy) > touchSlop) {
+                        if (!isClaimed && abs(dy) > touchSlop) {
                             isIntercepting = true
 
                             // Slop exceeded. Dispatch the cached events...

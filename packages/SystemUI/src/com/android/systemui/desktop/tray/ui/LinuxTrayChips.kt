@@ -148,15 +148,19 @@ private fun OverflowChip(tint: Color, onClick: (LinuxTrayAnchor) -> Unit) {
     }
 }
 
-/** A round button as tall as the bar's other chips; its callbacks get where it is on the screen. */
+/**
+ * A round button as tall as the bar's other chips; its callbacks get where it is on the screen.
+ * Also the bar's sound icon (SoundChip).
+ */
 @Composable
-private fun BarChip(
+internal fun BarChip(
     description: String,
     tint: Color,
     onClick: (LinuxTrayAnchor) -> Unit,
     onSecondaryClick: (LinuxTrayAnchor) -> Unit,
     onMiddleClick: () -> Unit = {},
     onScroll: (Float, Float) -> Unit = { _, _ -> },
+    modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val view = LocalView.current
@@ -174,7 +178,8 @@ private fun BarChip(
     Box(
         contentAlignment = Alignment.Center,
         modifier =
-            Modifier.fillMaxHeight()
+            modifier
+                .fillMaxHeight()
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInWindow()
                     boundsInWindow = RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)

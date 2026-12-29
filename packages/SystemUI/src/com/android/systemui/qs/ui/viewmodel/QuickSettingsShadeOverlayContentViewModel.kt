@@ -108,6 +108,18 @@ constructor(
         }
 
     /**
+     * Whether the desktop layout is on (config_useDesktopStatusBar, the switch that also decides
+     * [showHeader]). The desktop bar has its own sound icon, so there the panel leaves out the
+     * volume slider and its audio details button (QuickSettingsShadeOverlay).
+     */
+    val isDesktopLayout: Boolean by
+        if (StatusBarForDesktop.isEnabled) {
+            desktopInteractor.useDesktopStatusBar.hydratedStateOf(traceName = "isDesktopLayout")
+        } else {
+            mutableStateOf(false)
+        }
+
+    /**
      * Whether the shade container transparency effect should be enabled (`true`), or whether to
      * render a fully-opaque shade container (`false`).
      */
