@@ -16,8 +16,8 @@
 
 package com.android.systemui.contextualcursor.domain.interactor
 
-import android.app.contextualsearch.ContextualSearchManager
 import com.android.systemui.CoreStartable
+import com.android.systemui.contextualcursor.shared.model.ContextualCursorEntryPoint
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
@@ -86,7 +86,7 @@ constructor(
     private class ShakeGestureListener(private val launcher: ContextualCursorLauncher) :
         GestureDetectionInteractor.OnShakeGestureListener {
         override fun onShakeGestureDetected() {
-            launcher.launch(ContextualSearchManager.ENTRYPOINT_SYSTEM_ACTION)
+            launcher.launch(ContextualCursorEntryPoint.CURSOR_SHAKE)
         }
     }
 

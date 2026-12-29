@@ -16,8 +16,10 @@
 
 package com.android.systemui.contextualcursor.domain.interactor
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.PointF
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
@@ -25,6 +27,7 @@ import android.os.UserHandle
 import android.util.Log
 import android.view.Display
 import com.android.systemui.broadcast.BroadcastSender
+import com.android.systemui.contextualcursor.shared.model.ContextualCursorEntryPoint
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.settings.UserTracker
@@ -32,11 +35,12 @@ import com.android.systemui.util.settings.SecureSettings
 import javax.inject.Inject
 
 /**
- * PC: opens the pointer actions for a pointer shake or the contextual cursor shortcut (Meta+G), in
- * place of AOSP's temporary call to contextual search (b/484184229).
+ * PC: opens the pointer actions for a pointer shake, the contextual cursor shortcut (Meta+G) or the
+ * Magic Pointer status bar chip, in place of AOSP's temporary call to contextual search
+ * (b/484184229).
  *
  * Ordered strategies, the first available one opens, so one gesture never opens two pointers:
- * 1. Google's Magic Pointer, where the Google apps add-on installed it.
+ * 1. Google's Magic Pointer, where the Gemini add-on installed it as a system app.
  * 2. Smart pointer (packages/apps/PcSmartPointer, microG edition), while the person has it on.
  *
  * Smart pointer gets a broadcast in the person's user rather than a call to contextual search from
@@ -57,7 +61,7 @@ constructor(
     private interface Strategy {
         fun isAvailable(userId: Int): Boolean
 
-        fun launch(user: UserHandle, entrypoint: Int, displayId: Int)
+        fun launch(user: UserHandle, entryPoint: ContextualCursorEntryPoint, displayId: Int)
     }
 
     private val strategies: List<Strategy> = listOf(GooglePointer(), SmartPointer())
@@ -66,21 +70,45 @@ constructor(
      * Opens the first available pointer. [displayId] is where the shortcut was pressed; without it
      * the display holding the cursor is used.
      */
-    fun launch(entrypoint: Int, displayId: Int = Display.INVALID_DISPLAY) {
+    fun launch(entryPoint: ContextualCursorEntryPoint, displayId: Int = Display.INVALID_DISPLAY) {
         val user = userTracker.userHandle
         strategies
             .firstOrNull { it.isAvailable(user.identifier) }
-            ?.launch(user, entrypoint, displayId)
+            ?.launch(user, entryPoint, displayId)
     }
 
+    /**
+     * The launch Google's SystemUI makes (ContextualCursorInteractorGoogle on the Googlebook): the
+     * same action, package, extras and flags, on the display of the cursor. Only a system app
+     * counts, so an app installed later under the same name never takes the gesture. Its own switch
+     * (use_contextual_cursor, on unless Magic Pointer's settings turned it off) is honored, as there.
+     */
     private inner class GooglePointer : Strategy {
-        private val intent = Intent(ACTION_GOOGLE_POINTER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        private val intent = Intent(ACTION_GOOGLE_POINTER).setPackage(GOOGLE_POINTER_PACKAGE)
 
         override fun isAvailable(userId: Int): Boolean =
-            context.packageManager.resolveActivityAsUser(intent, 0, userId) != null
+            secureSettings.getIntForUser(SETTING_GOOGLE_POINTER_ENABLED, 1, userId) == 1 &&
+                context.packageManager.resolveActivityAsUser(
+                    intent,
+                    PackageManager.MATCH_SYSTEM_ONLY,
+                    userId,
+                ) != null
 
-        override fun launch(user: UserHandle, entrypoint: Int, displayId: Int) {
-            context.startActivityAsUser(intent, user)
+        override fun launch(
+            user: UserHandle,
+            entryPoint: ContextualCursorEntryPoint,
+            displayId: Int,
+        ) {
+            val (cursorDisplay, cursor) = findCursor(displayId)
+            val trigger =
+                Intent(intent)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    .putExtra(EXTRA_GOOGLE_ENTRY_POINT, entryPoint.name)
+                    .putExtra(EXTRA_GOOGLE_DISPLAY_ID, cursorDisplay)
+                    .putExtra(EXTRA_GOOGLE_CURSOR_X, cursor?.x ?: 0f)
+                    .putExtra(EXTRA_GOOGLE_CURSOR_Y, cursor?.y ?: 0f)
+            val options = ActivityOptions.makeBasic().setLaunchDisplayId(cursorDisplay)
+            context.startActivityAsUser(trigger, options.toBundle(), user)
         }
     }
 
@@ -91,12 +119,16 @@ constructor(
             secureSettings.getIntForUser(SETTING_ENABLED, 0, userId) == 1 &&
                 context.packageManager.queryBroadcastReceiversAsUser(intent, 0, userId).isNotEmpty()
 
-        override fun launch(user: UserHandle, entrypoint: Int, displayId: Int) {
+        override fun launch(
+            user: UserHandle,
+            entryPoint: ContextualCursorEntryPoint,
+            displayId: Int,
+        ) {
             val (cursorDisplay, cursor) = findCursor(displayId)
             val trigger =
                 Intent(intent)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-                    .putExtra(EXTRA_ENTRYPOINT, entrypoint)
+                    .putExtra(EXTRA_ENTRYPOINT, entryPoint.contextualSearchEntrypoint)
                     .putExtra(EXTRA_DISPLAY_ID, cursorDisplay)
             cursor?.let {
                 trigger.putExtra(EXTRA_X, it.x.toInt()).putExtra(EXTRA_Y, it.y.toInt())
@@ -129,9 +161,18 @@ constructor(
     private companion object {
         const val TAG = "ContextualCursorLauncher"
 
-        /** Google's Magic Pointer (com.google.android.desktop.gpointer.app), its launch action. */
+        /**
+         * Google's Magic Pointer: its launch action (activity-alias MainActivityGateway) and the
+         * extras its MainActivity reads. The names must match the APK.
+         */
+        const val GOOGLE_POINTER_PACKAGE = "com.google.android.desktop.gpointer.app"
         const val ACTION_GOOGLE_POINTER =
             "com.google.android.desktop.gpointer.app.main.LAUNCH_MAGIC_POINTER"
+        const val EXTRA_GOOGLE_ENTRY_POINT = "extra_entry_point"
+        const val EXTRA_GOOGLE_DISPLAY_ID = "extra_display_id"
+        const val EXTRA_GOOGLE_CURSOR_X = "extra_cursor_x"
+        const val EXTRA_GOOGLE_CURSOR_Y = "extra_cursor_y"
+        const val SETTING_GOOGLE_POINTER_ENABLED = "use_contextual_cursor"
 
         /** packages/apps/PcSmartPointer TriggerReceiver and PointerSettings: the names must match. */
         const val SMART_POINTER_PACKAGE = "org.lineageos.pcsmartpointer"

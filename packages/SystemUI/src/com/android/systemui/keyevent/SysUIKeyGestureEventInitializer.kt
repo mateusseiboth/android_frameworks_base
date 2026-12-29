@@ -34,6 +34,7 @@ import com.android.hardware.input.Flags.enableQuickSettingsPanelShortcut
 import com.android.systemui.CoreStartable
 import com.android.systemui.LauncherProxyService
 import com.android.systemui.contextualcursor.domain.interactor.ContextualCursorLauncher
+import com.android.systemui.contextualcursor.shared.model.ContextualCursorEntryPoint
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.res.R
@@ -131,7 +132,7 @@ constructor(
                 // Magic Pointer), not contextual search (AOSP's temporary mapping, b/484184229).
                 KEY_GESTURE_TYPE_LAUNCH_CONTEXTUAL_CURSOR -> {
                     contextualCursorLauncher.launch(
-                        ContextualSearchManager.ENTRYPOINT_KEYBOARD_SHORTCUT,
+                        ContextualCursorEntryPoint.KEYBOARD_SHORTCUT,
                         event.displayId,
                     )
                 }
