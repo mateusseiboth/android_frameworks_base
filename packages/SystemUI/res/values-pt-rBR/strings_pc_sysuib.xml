@@ -24,4 +24,6 @@
     <string name="pc_app_volume_title">Volume dos apps</string>
     <string name="pc_app_volume_toggle_mute">Silenciar ou reativar o som de %1$s</string>
     <string name="global_action_restart_windows">Reiniciar no Windows</string>
+    <string name="pc_status_sound_level">Volume: <xliff:g id="percent" example="45">%1$d</xliff:g>%%</string>
+    <string name="pc_status_sound_muted">Volume: mudo</string>
 </resources>

@@ -392,6 +392,8 @@ private fun TopBarRow(
 
                 ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
 
+                SoundChip(areaDark = viewModel.barAreaDark())
+
                 QuickSettingsChip(
                     viewModel = viewModel,
                     statusBarIconController = statusBarIconController,
@@ -721,7 +723,8 @@ private class SwipeUpPanel(val isOpen: Boolean, val isClickable: Boolean, val op
 /**
  * Calls [onSwipeUp] with where on the screen a touch swipe up started, once it moved up past the
  * touch slop, and keeps the rest of it from the buttons under it, so none is clicked. A mouse or
- * touchpad drag is left to them: it is a click, and the panels have their buttons.
+ * touchpad drag is left to them: it is a click, and the panels have their buttons. A swipe that
+ * starts on an item that keeps its gestures (the sound icon, [StatusBarGestureClaim]) is left to it.
  */
 private fun Modifier.detectSwipeUp(onSwipeUp: (startRawX: Float) -> Unit): Modifier =
     pointerInput(Unit) {
@@ -729,11 +732,14 @@ private fun Modifier.detectSwipeUp(onSwipeUp: (startRawX: Float) -> Unit): Modif
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (down.type == PointerType.Mouse) return@awaitEachGesture
             val startRawX = currentEvent.motionEvent?.rawX ?: return@awaitEachGesture
+            val downTime = currentEvent.motionEvent?.downTime
             val slop = viewConfiguration.touchSlop
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == down.id }
                 if (change == null || !change.pressed) return@awaitEachGesture
+                // The item claims the gesture on its down, after this saw it: checked from here.
+                if (StatusBarGestureClaim.isClaimed(downTime)) return@awaitEachGesture
                 val dx = abs(change.position.x - down.position.x)
                 val up = down.position.y - change.position.y
                 if (dx > slop && dx >= up) return@awaitEachGesture
@@ -750,7 +756,10 @@ private fun Modifier.detectSwipeUp(onSwipeUp: (startRawX: Float) -> Unit): Modif
         }
     }
 
-/** The network traffic, the Linux apps' tray and the clipboard, before the status icons. */
+/**
+ * The network traffic, the Linux apps' tray, the clipboard and the sound icon, before the status
+ * icons.
+ */
 @Composable
 private fun ExtraChips(viewModel: HomeStatusBarViewModel) {
     // The wrapper row keeps the spacing off the chips: they allocate it to their touch targets.
@@ -758,6 +767,7 @@ private fun ExtraChips(viewModel: HomeStatusBarViewModel) {
         NetworkTrafficChip(areaDark = viewModel.barAreaDark())
         LinuxTrayChips(tray = viewModel.linuxTray, areaDark = viewModel.barAreaDark())
         ClipboardHistoryChip(areaDark = viewModel.barAreaDark())
+        SoundChip(areaDark = viewModel.barAreaDark())
     }
 }
 

@@ -30,4 +30,10 @@
     <!-- Power menu: restarts the PC into Windows once, shown when the startup menu has a Windows
          entry. [CHAR LIMIT=30] -->
     <string name="global_action_restart_windows">Restart to Windows</string>
+    <!-- Status bar: tooltip and content description of the sound icon with the media volume in
+         percent. [CHAR LIMIT=30] -->
+    <string name="pc_status_sound_level">Volume: <xliff:g id="percent" example="45">%1$d</xliff:g>%%</string>
+    <!-- Status bar: tooltip and content description of the sound icon while the media volume is
+         muted. [CHAR LIMIT=30] -->
+    <string name="pc_status_sound_muted">Volume: muted</string>
 </resources>

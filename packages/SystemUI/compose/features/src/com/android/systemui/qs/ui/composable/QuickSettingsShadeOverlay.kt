@@ -121,6 +121,7 @@ import com.android.systemui.statusbar.notification.stack.ui.viewmodel.Notificati
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
 import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSlider
 import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSliderDimensions
+import com.android.systemui.volume.shared.PcSoundPanel
 import dagger.Lazy
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -328,12 +329,19 @@ private fun ContentScope.QuickSettingsContainer(
             }
 
             ShadeBodyState.Default -> {
+                // On the desktop layout the bar's sound icon opens PcSound's panel with the volume
+                // and the outputs, so the slider and its audio details button stay out of here.
+                // Without PcSound the slider stays.
+                val context = LocalContext.current
+                val hasSoundPanel = remember(context) { PcSoundPanel.isAvailable(context) }
+                val isSoundOnTheBar = contentViewModel.isDesktopLayout && hasSoundPanel
                 QuickSettingsLayout(
                     qsContainerViewModel = containerViewModel,
                     toolbarViewModelFactory = contentViewModel.toolbarViewModelFactory,
                     buildNumberViewModelFactory = contentViewModel.buildNumberViewModelFactory,
                     isTransparencyEnabled = contentViewModel.isTransparencyEnabled,
-                    volumeSliderViewModel = contentViewModel.volumeSliderViewModel,
+                    volumeSliderViewModel =
+                        contentViewModel.volumeSliderViewModel.takeUnless { isSoundOnTheBar },
                     audioDetailsViewModelFactory = contentViewModel.audioDetailsViewModelFactory,
                     modifier = modifier.sysuiResTag("quick_settings_panel"),
                 )
