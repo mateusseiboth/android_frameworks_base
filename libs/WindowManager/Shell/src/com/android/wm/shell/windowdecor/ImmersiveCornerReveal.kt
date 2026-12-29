@@ -23,6 +23,7 @@ import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.UserHandle
 import android.provider.Settings
+import android.util.Log
 import android.view.InputDevice
 import android.view.InputEvent
 import android.view.InputEventReceiver
@@ -126,25 +127,52 @@ class ImmersiveCornerReveal(
         private val headerHeight = SystemBarUtils.getDesktopViewAppHeaderHeightPx(context)
         private var isRevealed = false
 
+        // Each kind of event this watch skips is logged once, so a log tells where the reveal
+        // stopped without a line per pointer move (#531).
+        private val loggedSkips = HashSet<String>()
+
+        init {
+            Log.i(TAG, "watching display $displayId for task $taskId, corner ${cornerWidth}px, " +
+                "header ${headerHeight}px")
+        }
+
+        private fun logSkipOnce(reason: String) {
+            if (loggedSkips.add(reason)) Log.i(TAG, "task $taskId: skipped $reason")
+        }
+
         /**
          * The pointer in the top right corner shows the header, and keeps it while on the header.
          * A hover exit comes before each press of a button, so only positions count.
          */
         private fun onMotionEvent(event: MotionEvent) {
-            if (!event.isFromSource(InputDevice.SOURCE_MOUSE)) return
+            if (!event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+                logSkipOnce("source 0x${Integer.toHexString(event.source)}")
+                return
+            }
             if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) return
-            val decoration = findDecoration(taskId) ?: return
+            val decoration = findDecoration(taskId)
+            if (decoration == null) {
+                logSkipOnce("event with no window decoration")
+                return
+            }
             val bounds = decoration.taskInfo.configuration.windowConfiguration.bounds
             val left = if (isRevealed) bounds.left else bounds.right - cornerWidth
             // A status bar revealed at the top edge pushes the header down under it.
             val revealedHeight = maxOf(headerHeight, decoration.laidOutCaptionHeight)
             val height = if (isRevealed) revealedHeight else headerHeight
             val zone = Rect(left, bounds.top, bounds.right, bounds.top + height)
-            isRevealed = zone.contains(event.x.toInt(), event.y.toInt())
+            val isInZone = zone.contains(event.x.toInt(), event.y.toInt())
+            if (isInZone != isRevealed) {
+                Log.i(TAG, "task $taskId: header ${if (isInZone) "shown" else "hidden"} at " +
+                    "(${event.x.toInt()}, ${event.y.toInt()}) action ${event.actionMasked}, " +
+                    "zone $zone, bounds $bounds")
+            }
+            isRevealed = isInZone
             decoration.setRevealedByPointer(isRevealed)
         }
 
         fun dispose() {
+            Log.i(TAG, "stopped watching task $taskId")
             findDecoration(taskId)?.clearRevealedByPointer()
             receiver.dispose()
             inputMonitor.dispose()
@@ -154,5 +182,6 @@ class ImmersiveCornerReveal(
     private companion object {
         const val SETTING = "pc_immersive_corner_buttons"
         const val MONITOR_NAME = "immersive-corner-reveal"
+        const val TAG = "ImmersiveCornerReveal"
     }
 }
