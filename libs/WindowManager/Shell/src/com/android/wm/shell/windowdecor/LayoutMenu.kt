@@ -58,6 +58,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.window.TaskConstants
 import androidx.compose.material3.ColorScheme
@@ -79,6 +81,7 @@ import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger
 import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger.DesktopUiEventEnum.A11Y_MAXIMIZE_MENU_MAXIMIZE
 import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger.DesktopUiEventEnum.A11Y_MAXIMIZE_MENU_RESIZE_LEFT
 import com.android.wm.shell.desktopmode.DesktopModeUiEventLogger.DesktopUiEventEnum.A11Y_MAXIMIZE_MENU_RESIZE_RIGHT
+import com.android.wm.shell.desktopmode.SnapLayout
 import com.android.wm.shell.desktopmode.common.ToggleTaskSizeInteraction.AmbiguousSource
 import com.android.wm.shell.desktopmode.isTaskMaximized
 import com.android.wm.shell.shared.animation.Interpolators.EMPHASIZED_DECELERATE
@@ -212,6 +215,7 @@ class LayoutMenu(
                             LayoutMenuView.ImmersiveConfig.Hidden
                         },
                     showSnapOptions = showSnapOptions,
+                    showSnapLayouts = showSnapOptions && isSnapLayoutsEnabled(),
                     menuPadding = menuPadding,
                     splitScreenController = splitScreenController,
                 )
@@ -249,6 +253,11 @@ class LayoutMenu(
             t.close()
         }
     }
+
+    /** PC: snap layouts only resize a desktop window, and a device may leave them out. */
+    private fun isSnapLayoutsEnabled(): Boolean =
+        taskInfo.isFreeform &&
+            decorWindowContext.resources.getBoolean(R.bool.config_layoutMenuShowsSnapLayouts)
 
     private fun getSizeToggleDirection(): LayoutMenuView.SizeToggleDirection {
         val displayId = taskInfo.displayId
@@ -288,6 +297,7 @@ class LayoutMenu(
         private val sizeToggleDirection: SizeToggleDirection,
         immersiveConfig: ImmersiveConfig,
         showSnapOptions: Boolean,
+        showSnapLayouts: Boolean,
         private val menuPadding: Int,
         private val splitScreenController: SplitScreenController,
     ) : OnClickListener, OnTouchListener {
@@ -315,6 +325,11 @@ class LayoutMenu(
         private val snapContainer = requireViewById(R.id.layout_menu_snap_container) as View
         private val snapWindowText = requireViewById(R.id.layout_menu_snap_window_text) as TextView
         private val snapButtonsLayout = requireViewById(R.id.layout_menu_snap_menu_layout)
+        private val snapLayoutsContainer = requireViewById(R.id.layout_menu_snap_layouts_container)
+        private val snapLayoutsGroupsRow =
+            requireViewById(R.id.layout_menu_snap_layouts_groups) as LinearLayout
+        private val snapLayoutsText =
+            requireViewById(R.id.layout_menu_snap_layouts_text) as TextView
         private val windowingPillView =
             if (Flags.enableConsolidatedWindowOptions())
                 requireViewById(R.id.windowing_pill) as WindowingPillView
@@ -393,6 +408,31 @@ class LayoutMenu(
                 immersiveFillPadding,
             )
 
+        private val snapLayoutGroupWidth =
+            context.resources.getDimensionPixelSize(
+                R.dimen.desktop_mode_layout_menu_snap_layout_group_width
+            )
+        private val snapLayoutGroupHeight =
+            context.resources.getDimensionPixelSize(
+                R.dimen.desktop_mode_layout_menu_snap_layout_group_height
+            )
+        private val snapLayoutGroupMargin =
+            context.resources.getDimensionPixelSize(
+                R.dimen.desktop_mode_layout_menu_snap_layout_group_margin
+            )
+        private val snapLayoutGroupPadding =
+            context.resources.getDimensionPixelSize(
+                R.dimen.desktop_mode_layout_menu_snap_layout_group_padding
+            )
+        private val snapLayoutTileGap =
+            context.resources.getDimensionPixelSize(
+                R.dimen.desktop_mode_layout_menu_snap_layout_tile_gap
+            )
+
+        /** PC: one small screen per group of [SnapLayout.MENU_GROUPS]. */
+        private val snapLayoutGroups: List<FrameLayout> =
+            SnapLayout.MENU_GROUPS.map { layouts -> createSnapLayoutGroup(context, layouts) }
+
         private val hoverTempRect = Rect()
         private var menuAnimatorSet: AnimatorSet? = null
         private lateinit var taskInfo: RunningTaskInfo
@@ -448,6 +488,8 @@ class LayoutMenu(
             immersiveToggleContainer.isGone = immersiveConfig is ImmersiveConfig.Hidden
             sizeToggleContainer.isVisible = true
             snapContainer.isGone = !showSnapOptions
+            snapLayoutsContainer.isGone = !showSnapLayouts
+            snapLayoutGroups.forEach { group -> snapLayoutsGroupsRow.addView(group) }
             // Its unlabeled icons sat right under the labels of the options above and read as
             // theirs (#240). Immersive and snap already cover fullscreen and split on a PC.
             windowingPillView?.isGone =
@@ -694,6 +736,10 @@ class LayoutMenu(
             snapWindowText.setTextColor(style.textColor)
             updateSplitSnapSelection(SnapToHalfSelection.NONE)
 
+            // Snap layouts.
+            snapLayoutsText.setTextColor(style.textColor)
+            snapLayoutGroups.forEach { group -> applySnapLayoutGroupStyle(group) }
+
             if (Flags.enableConsolidatedWindowOptions()) {
                 val isInSplitScreen = splitScreenController.isTaskInSplitScreen(taskInfo.taskId)
                 requireWindowingPillView().bind(taskInfo, isInSplitScreen)
@@ -711,6 +757,8 @@ class LayoutMenu(
                     immersiveToggleButtonText,
                     snapButtonsLayout,
                     snapWindowText,
+                    snapLayoutsGroupsRow,
+                    snapLayoutsText,
                 )
             if (Flags.enableConsolidatedWindowOptions()) {
                 animatingControls.addAll(requireWindowingPillView().children.toList())
@@ -816,6 +864,8 @@ class LayoutMenu(
                     immersiveToggleButtonText,
                     snapButtonsLayout,
                     snapWindowText,
+                    snapLayoutsGroupsRow,
+                    snapLayoutsText,
                 )
             if (Flags.enableConsolidatedWindowOptions()) {
                 animatingControls.addAll(requireWindowingPillView().children.toList())
@@ -1192,6 +1242,84 @@ class LayoutMenu(
         private fun LayerDrawable.setLayerInset(index: Int, inset: Int) {
             setLayerInset(index, inset, inset, inset, inset)
         }
+
+        /** PC: a small screen with one clickable tile per layout, placed where it snaps to. */
+        private fun createSnapLayoutGroup(
+            context: Context,
+            layouts: List<SnapLayout>,
+        ): FrameLayout =
+            FrameLayout(context).apply {
+                layoutParams =
+                    LinearLayout.LayoutParams(snapLayoutGroupWidth, snapLayoutGroupHeight).apply {
+                        leftMargin = snapLayoutGroupMargin
+                        rightMargin = snapLayoutGroupMargin
+                    }
+                layouts.forEach { layout -> addView(createSnapLayoutTile(context, layout)) }
+            }
+
+        private fun createSnapLayoutTile(context: Context, layout: SnapLayout): View =
+            View(context).apply {
+                layoutParams = buildSnapLayoutTileParams(layout)
+                contentDescription = context.getString(layout.labelRes)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                setOnClickListener { onSnapLayoutClicked(layout) }
+            }
+
+        /**
+         * Places a tile on its cells of the [SnapLayout] grid inside the group's padding. Each
+         * cell line sits at (size + gap) * line / lines, and a tile ends one gap before the line
+         * that closes it, so tiles keep a gap between them and touch the padding on the outside.
+         */
+        private fun buildSnapLayoutTileParams(layout: SnapLayout): FrameLayout.LayoutParams {
+            val areaWidth = snapLayoutGroupWidth - 2 * snapLayoutGroupPadding + snapLayoutTileGap
+            val areaHeight = snapLayoutGroupHeight - 2 * snapLayoutGroupPadding + snapLayoutTileGap
+            val left = areaWidth * layout.columnStart / SnapLayout.COLUMNS
+            val right = areaWidth * layout.columnEnd / SnapLayout.COLUMNS - snapLayoutTileGap
+            val top = areaHeight * layout.rowStart / SnapLayout.ROWS
+            val bottom = areaHeight * layout.rowEnd / SnapLayout.ROWS - snapLayoutTileGap
+            return FrameLayout.LayoutParams(right - left, bottom - top).apply {
+                leftMargin = snapLayoutGroupPadding + left
+                topMargin = snapLayoutGroupPadding + top
+            }
+        }
+
+        private fun onSnapLayoutClicked(layout: SnapLayout) {
+            windowDecorationActions.onSnapToLayout(taskInfo, layout)
+            onLayoutMenuClickedListener?.invoke()
+        }
+
+        /**
+         * PC: colors a snap layout group like the snap left and right buttons: an outlined screen
+         * whose tiles light up with the primary color under the pointer.
+         */
+        private fun applySnapLayoutGroupStyle(group: FrameLayout) {
+            group.background =
+                GradientDrawable().apply {
+                    cornerRadius = outlineRadius.toFloat()
+                    setColor(style.snapOptions.inactiveBackgroundColor)
+                    setStroke(outlineStroke, style.snapOptions.inactiveStrokeColor)
+                }
+            group.children.forEach { tile -> tile.background = createSnapLayoutTileDrawable() }
+        }
+
+        private fun createSnapLayoutTileDrawable(): StateListDrawable {
+            val activeDrawable = createSnapLayoutTileShape(style.snapOptions.activeSnapSideColor)
+            return StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), activeDrawable)
+                addState(intArrayOf(android.R.attr.state_focused), activeDrawable)
+                addState(intArrayOf(android.R.attr.state_hovered), activeDrawable)
+                addState(
+                    StateSet.WILD_CARD,
+                    createSnapLayoutTileShape(style.snapOptions.inactiveSnapSideColor),
+                )
+            }
+        }
+
+        private fun createSnapLayoutTileShape(@ColorInt color: Int): GradientDrawable =
+            GradientDrawable().apply {
+                cornerRadius = fillRadius.toFloat()
+                setColor(color)
+            }
 
         private fun requireViewById(id: Int) = rootView.requireViewById<View>(id)
 

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<!-- PC: the snap layouts row of the layout menu. LayoutMenu fills the groups row with one small
+     screen per group of SnapLayout.MENU_GROUPS, split into clickable tiles. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/layout_menu_snap_layouts_container"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center_horizontal"
+    android:layout_marginTop="@dimen/desktop_mode_layout_menu_snap_layouts_top_margin"
+    android:orientation="vertical"
+    android:gravity="center_horizontal">
+
+    <LinearLayout
+        android:id="@+id/layout_menu_snap_layouts_groups"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal"
+        android:layout_marginBottom="4dp"
+        android:alpha="0"/>
+
+    <TextView
+        android:id="@+id/layout_menu_snap_layouts_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="11sp"
+        android:lineHeight="16sp"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:fontFamily="@*android:string/config_headlineFontFamilyMedium"
+        android:text="@string/desktop_mode_layout_menu_snap_layouts_text"
+        android:textColor="@color/materialColorOnSurface"
+        android:singleLine="true"
+        android:alpha="0"/>
+</LinearLayout>

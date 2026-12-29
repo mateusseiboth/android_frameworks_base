@@ -155,6 +155,16 @@
     <string name="desktop_mode_layout_menu_restore_button_text" msgid="5422006898402949300">"Restaurar"</string>
     <string name="desktop_mode_layout_menu_snap_left_button_text" msgid="6464364897343872665">"Ajustar à esquerda"</string>
     <string name="desktop_mode_layout_menu_snap_right_button_text" msgid="565024687319285843">"Ajustar à direita"</string>
+    <string name="desktop_mode_layout_menu_snap_layouts_text">"Mais layouts"</string>
+    <string name="desktop_mode_snap_layout_left_third">"Terço esquerdo"</string>
+    <string name="desktop_mode_snap_layout_center_third">"Terço central"</string>
+    <string name="desktop_mode_snap_layout_right_third">"Terço direito"</string>
+    <string name="desktop_mode_snap_layout_left_two_thirds">"Dois terços à esquerda"</string>
+    <string name="desktop_mode_snap_layout_right_two_thirds">"Dois terços à direita"</string>
+    <string name="desktop_mode_snap_layout_top_left_quarter">"Quarto superior esquerdo"</string>
+    <string name="desktop_mode_snap_layout_top_right_quarter">"Quarto superior direito"</string>
+    <string name="desktop_mode_snap_layout_bottom_left_quarter">"Quarto inferior esquerdo"</string>
+    <string name="desktop_mode_snap_layout_bottom_right_quarter">"Quarto inferior direito"</string>
     <string name="desktop_mode_a11y_action_snap_left" msgid="2932955411661734668">"Redimensionar janela do app para a esquerda"</string>
     <string name="desktop_mode_a11y_action_snap_right" msgid="4577032451624261787">"Redimensionar janela do app para a direita"</string>
     <string name="desktop_mode_a11y_action_maximize_restore" msgid="8026037983417986686">"Maximizar ou restaurar o tamanho da janela"</string>

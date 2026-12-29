@@ -19,6 +19,7 @@ package com.android.wm.shell.windowdecor
 import android.app.ActivityManager.RunningTaskInfo
 import android.content.Intent
 import com.android.wm.shell.desktopmode.DesktopModeEventLogger.Companion.InputMethod
+import com.android.wm.shell.desktopmode.SnapLayout
 import com.android.wm.shell.desktopmode.common.ToggleTaskSizeInteraction.AmbiguousSource
 import com.android.wm.shell.shared.desktopmode.DesktopModeTransitionSource
 
@@ -61,6 +62,9 @@ interface WindowDecorationActions {
 
     /** Snaps task to right half of the screen. */
     fun onRightSnap(taskId: Int, inputMethod: InputMethod)
+
+    /** PC: moves and resizes the window to a snap layout (a third, two thirds or a quarter). */
+    fun onSnapToLayout(taskInfo: RunningTaskInfo, layout: SnapLayout)
 
     /** Moves task to fullscreen. */
     fun onToFullscreen(taskId: Int)
