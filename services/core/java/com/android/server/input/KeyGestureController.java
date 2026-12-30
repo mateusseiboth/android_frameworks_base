@@ -603,7 +603,8 @@ final class KeyGestureController {
                         KeyGestureEvent.KEY_GESTURE_TYPE_SCREENSHOT_CHORD,
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB,
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
-                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_LOGS),
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_LOGS,
+                        KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY),
                 new LocalKeyGestureEventHandler());
     }
 
@@ -2232,6 +2233,11 @@ final class KeyGestureController {
                         saveLogs();
                     }
                     break;
+                case KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY:
+                    if (complete) {
+                        togglePerformanceOverlay();
+                    }
+                    break;
                 default:
                     Log.w(TAG, "Received a key gesture " + event
                             + " that was not registered by this handler");
@@ -2246,6 +2252,14 @@ final class KeyGestureController {
     private static final String GAMES_REPLAY_RECEIVER = GAMES_PACKAGE + ".replay.ReplayCommandReceiver";
     private static final String GAMES_PERMISSION_CONTROL_REPLAY =
             GAMES_PACKAGE + ".permission.CONTROL_REPLAY";
+    // PC: Shift+F12, the performance overlay of Games. Kept here, not in KeyGestureEvent, so the
+    // gesture needs no change of framework.jar (and of the boot image); SystemUI's shortcut list
+    // (InputGestureMaps) uses the same value.
+    static final int KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY = 1009;
+    private static final String GAMES_ACTION_TOGGLE_HUD = GAMES_PACKAGE + ".action.TOGGLE_HUD";
+    private static final String GAMES_HUD_RECEIVER = GAMES_PACKAGE + ".hud.HudCommandReceiver";
+    private static final String GAMES_PERMISSION_CONTROL_HUD =
+            GAMES_PACKAGE + ".permission.CONTROL_HUD";
 
     /** Opens the game hub on the display of the controller's Home button, for the current user. */
     private void openGameHub(int displayId) {
@@ -2268,6 +2282,14 @@ final class KeyGestureController {
                 .setComponent(new ComponentName(GAMES_PACKAGE, GAMES_REPLAY_RECEIVER))
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         mContext.sendBroadcastAsUser(intent, UserHandle.CURRENT, GAMES_PERMISSION_CONTROL_REPLAY);
+    }
+
+    /** Asks Games to show or hide its performance overlay. Only Games' receiver, as for the replay. */
+    private void togglePerformanceOverlay() {
+        final Intent intent = new Intent(GAMES_ACTION_TOGGLE_HUD)
+                .setComponent(new ComponentName(GAMES_PACKAGE, GAMES_HUD_RECEIVER))
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        mContext.sendBroadcastAsUser(intent, UserHandle.CURRENT, GAMES_PERMISSION_CONTROL_HUD);
     }
 
     // PC: Diagnostics (packages/apps/PcDiagnostics) saves the logs zip without the screen (#540).

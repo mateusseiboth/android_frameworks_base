@@ -1905,6 +1905,7 @@
     <string name="group_system_open_game_hub">Otwórz Gry</string>
     <string name="group_system_save_game_replay">Zapisz powtórkę rozgrywki</string>
     <string name="group_system_save_logs">Zapisz logi</string>
+    <string name="group_system_toggle_performance_overlay">Pokaż lub ukryj nakładkę wydajności</string>
     <string name="accessibility_linux_tray_overflow">Więcej ikon zasobnika</string>
     <string name="accessibility_bluetooth_device_battery"><xliff:g id="device_name" example="MX Keys">%1$s</xliff:g>: poziom baterii <xliff:g id="percentage" example="80%">%2$s</xliff:g></string>
     <string name="phone_hub_settings">Ustawienia</string>

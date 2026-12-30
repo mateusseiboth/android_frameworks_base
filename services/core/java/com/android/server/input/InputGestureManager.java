@@ -337,6 +337,15 @@ final class InputGestureManager {
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
                         /* allowCaptureByFocusedWindow = */false
                 ));
+        // PC: Shift+F12 shows or hides the performance overlay of Games (packages/apps/PcGames),
+        // over games and Linux windows alike. No other gesture uses F12.
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_F12,
+                        KeyEvent.META_SHIFT_ON,
+                        KeyGestureController.KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY,
+                        /* allowCaptureByFocusedWindow = */false
+                ));
         // PC: Ctrl+Alt+Shift+L saves the logs zip into Download with beeps, for a person who
         // cannot see the screen, e.g. when the screen reader stopped speaking (#540). No Meta:
         // TalkBack takes Meta combinations as its own.
