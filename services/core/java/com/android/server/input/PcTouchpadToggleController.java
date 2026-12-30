@@ -17,8 +17,11 @@
 package com.android.server.input;
 
 import android.annotation.NonNull;
+import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.database.ContentObserver;
 import android.hardware.input.InputManager;
 import android.hardware.input.InputSettings;
@@ -34,6 +37,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * The touchpad key of a laptop (Fn+F6 on an ASUS Vivobook): turns the built-in touchpad off and on.
@@ -60,6 +64,11 @@ import java.util.Objects;
  * <p>With {@link InputSettings#PC_TOUCHPAD_OFF_WITH_MOUSE} on (off by default) the touchpad is
  * also off while an external mouse is connected, and comes back when the last one goes. Mice are
  * removed on suspend and added again on resume, so the device listener follows them.
+ *
+ * <p>The touchpad of a PlayStation controller (hid-playstation and hid-sony give it a pointer input
+ * device of its own, "... Touchpad") moves the pointer and took the focus from games (#665). With
+ * {@link #SETTING_GAMEPAD_TOUCHPAD_MOUSE} off, per user (Settings > System > Game controllers), that
+ * device is disabled while connected; the gamepad and its motion sensors stay.
  */
 final class PcTouchpadToggleController implements InputManager.InputDeviceListener {
 
@@ -74,6 +83,13 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     private static final String SETTING_TOUCHPAD_OFF_VERSION = "pc_touchpad_off_version";
     private static final int TOUCHPAD_OFF_VERSION = 1;
 
+    // Settings.Secure, per user, on (1) when unset: the touchpad of a PlayStation controller moves the
+    // pointer. Settings GameControllerListFragment writes it; the names must match.
+    private static final String SETTING_GAMEPAD_TOUCHPAD_MOUSE = "pc_gamepad_touchpad_mouse";
+    private static final int VENDOR_SONY = 0x054c;
+    // DualSense, DualSense Edge, DualShock 4 and its second version.
+    private static final Set<Integer> SONY_TOUCHPAD_PRODUCTS = Set.of(0x0ce6, 0x0df2, 0x05c4, 0x09cc);
+
     // Modifiers that make the key a shortcut (Copilot: Meta+Shift+F23).
     private static final int SHORTCUT_MODIFIERS = KeyEvent.META_META_MASK | KeyEvent.META_SHIFT_MASK
             | KeyEvent.META_CTRL_MASK | KeyEvent.META_ALT_MASK;
@@ -84,6 +100,8 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
 
     // The touchpads this controller disabled: only these are enabled again.
     private final SparseBooleanArray mDisabledIds = new SparseBooleanArray();
+    // The controller touchpads this controller disabled: only these are enabled again.
+    private final SparseBooleanArray mDisabledGamepadTouchpadIds = new SparseBooleanArray();
 
     private InputManager mInputManager;
     private boolean mSystemReady;
@@ -130,6 +148,20 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
                         update();
                     }
                 }, UserHandle.USER_ALL);
+        resolver.registerContentObserver(Settings.Secure.getUriFor(SETTING_GAMEPAD_TOUCHPAD_MOUSE),
+                false, new ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        update();
+                    }
+                }, UserHandle.USER_ALL);
+        // The controller touchpad choice is each user's.
+        mContext.registerReceiver(new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                update();
+            }
+        }, new IntentFilter(Intent.ACTION_USER_SWITCHED), null, mHandler);
         mTabletMode = InputSettings.isPcTabletModeEnabled(mContext);
         mSystemReady = true;
         update();
@@ -233,6 +265,7 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     @Override
     public void onInputDeviceRemoved(int deviceId) {
         mDisabledIds.delete(deviceId);
+        mDisabledGamepadTouchpadIds.delete(deviceId);
         // The last external mouse may have gone.
         update();
     }
@@ -248,12 +281,41 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
         }
         followTabletMode();
         final boolean off = isEffectivelyOff();
+        final boolean gamepadTouchpadOff = isGamepadTouchpadOff();
         for (int deviceId : mInputManager.getInputDeviceIds()) {
             final InputDevice device = mInputManager.getInputDevice(deviceId);
             if (device != null) {
                 apply(device, off);
+                applyGamepadTouchpad(device, gamepadTouchpadOff);
             }
         }
+    }
+
+    private boolean isGamepadTouchpadOff() {
+        return Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                SETTING_GAMEPAD_TOUCHPAD_MOUSE, 1, UserHandle.USER_CURRENT) == 0;
+    }
+
+    private void applyGamepadTouchpad(@NonNull InputDevice device, boolean off) {
+        final int deviceId = device.getId();
+        if (off && device.isEnabled() && isPlayStationTouchpad(device)) {
+            Slog.i(TAG, "Disabling controller touchpad " + deviceId);
+            mDisabledGamepadTouchpadIds.put(deviceId, true);
+            mNative.disableInputDevice(deviceId);
+            return;
+        }
+        if (!off && mDisabledGamepadTouchpadIds.get(deviceId) && !device.isEnabled()) {
+            Slog.i(TAG, "Enabling controller touchpad " + deviceId);
+            mDisabledGamepadTouchpadIds.delete(deviceId);
+            mNative.enableInputDevice(deviceId);
+        }
+    }
+
+    /** The touchpad's own input device of a Sony controller, not its gamepad or motion sensors. */
+    private static boolean isPlayStationTouchpad(@NonNull InputDevice device) {
+        return device.getVendorId() == VENDOR_SONY
+                && SONY_TOUCHPAD_PRODUCTS.contains(device.getProductId())
+                && device.getName() != null && device.getName().endsWith("Touchpad");
     }
 
     private void apply(@NonNull InputDevice device, boolean off) {
@@ -313,6 +375,8 @@ final class PcTouchpadToggleController implements InputManager.InputDeviceListen
     void dump(IndentingPrintWriter ipw) {
         ipw.println(TAG + ": off=" + isOff() + " ecOff=" + mEcOff + " tabletMode=" + mTabletMode
                 + " offWithMouse=" + InputSettings.isPcTouchpadOffWithMouse(mContext)
-                + " mouseConnected=" + mMouseConnected + " disabledDeviceIds=" + mDisabledIds);
+                + " mouseConnected=" + mMouseConnected + " disabledDeviceIds=" + mDisabledIds
+                + " gamepadTouchpadOff=" + isGamepadTouchpadOff()
+                + " disabledGamepadTouchpadIds=" + mDisabledGamepadTouchpadIds);
     }
 }
