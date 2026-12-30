@@ -325,6 +325,18 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
     // must match: config_shortPressOnPowerBehavior in config.xml
     // The config value can be overridden using Settings.Global.POWER_BUTTON_SHORT_PRESS
+
+    // PC: Settings > System > Keyboard > Esc key (Settings PcEscKeyPreferenceController): the
+    // names and values must match.
+    private static final String SETTING_ESC_KEY_ACTION = "pc_esc_key_action";
+    private static final int ESC_KEY_DEFAULT = 0;
+    private static final int ESC_KEY_BACK = 1;
+    private static final int ESC_KEY_HOME = 2;
+    private static final int ESC_KEY_RECENTS = 3;
+    private static final int ESC_KEY_NOTHING = 4;
+    // Linux windows (PcWayland) and the Terminal keep Esc whatever was chosen.
+    private static final Set<String> ESC_KEEPING_PACKAGES =
+            Set.of("org.lineageos.pcwayland", "org.lineageos.pcterminal");
     static final int SHORT_PRESS_POWER_NOTHING = 0;
     static final int SHORT_PRESS_POWER_GO_TO_SLEEP = 1;
     static final int SHORT_PRESS_POWER_REALLY_GO_TO_SLEEP = 2;
@@ -727,6 +739,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
     // Whether system navigation keys are enabled
     boolean mSystemNavigationKeysEnabled;
+    // PC: what Esc does (pc_esc_key_action), see interceptEscapeKey().
+    int mEscKeyAction = ESC_KEY_DEFAULT;
 
     // TODO(b/111361251): Remove default when the dependencies are multi-display ready.
     Display mDefaultDisplay;
@@ -970,6 +984,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(Settings.Secure.getUriFor(
                     Settings.Secure.SYSTEM_NAVIGATION_KEYS_ENABLED), false, this,
+                    UserHandle.USER_ALL);
+            resolver.registerContentObserver(Settings.Secure.getUriFor(
+                    SETTING_ESC_KEY_ACTION), false, this,
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(Settings.Global.getUriFor(
                     Settings.Global.POWER_BUTTON_SHORT_PRESS), false, this,
@@ -3569,6 +3586,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             mSystemNavigationKeysEnabled = Settings.Secure.getIntForUser(resolver,
                     Settings.Secure.SYSTEM_NAVIGATION_KEYS_ENABLED,
                     0, UserHandle.USER_CURRENT) == 1;
+            mEscKeyAction = Settings.Secure.getIntForUser(resolver,
+                    SETTING_ESC_KEY_ACTION, ESC_KEY_DEFAULT, UserHandle.USER_CURRENT);
             mRingerToggleChord = Settings.Secure.getIntForUser(resolver,
                     Settings.Secure.VOLUME_HUSH_GESTURE, VOLUME_HUSH_OFF,
                     UserHandle.USER_CURRENT);
@@ -4054,6 +4073,50 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         return needToConsumeKey;
     }
 
+    /**
+     * PC: the Esc key as the person chose in Settings > System > Keyboard (pc_esc_key_action):
+     * ESC_KEY_DEFAULT (unset) leaves it as in AOSP, the app gets Esc and, when the app does not use
+     * it, the key map's fallback makes it Back. The other choices take Esc from the app on its
+     * first press, so the repeats and the release are consumed too (interceptKeyBeforeDispatching):
+     * Back, Home, Recents or nothing. Esc with a modifier, the lock screen, Linux windows and the
+     * Terminal (where Esc is a key of its own, in vim or a shell) keep Esc. An open on-screen
+     * keyboard is closed by Back as it was by Esc, before the app sees it.
+     */
+    private boolean interceptEscapeKey(IBinder focusedToken, KeyEvent event) {
+        final int action = mEscKeyAction;
+        if (action <= ESC_KEY_DEFAULT || action > ESC_KEY_NOTHING) return false;
+        if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return false;
+        if (!event.hasNoModifiers() || keyguardOn() || isEscKeptBy(focusedToken)) return false;
+        switch (action) {
+            case ESC_KEY_BACK:
+                triggerVirtualKeypress(KeyEvent.KEYCODE_BACK);
+                break;
+            case ESC_KEY_HOME:
+                launchHomeFromHotKey(event.getDisplayId());
+                break;
+            case ESC_KEY_RECENTS:
+                toggleRecentApps();
+                break;
+            default:
+                break;
+        }
+        return true;
+    }
+
+    /** PC: whether the focused window is a Linux window or the Terminal, which keep Esc. */
+    private boolean isEscKeptBy(IBinder focusedToken) {
+        final KeyInterceptionInfo info =
+                mWindowManagerInternal.getKeyInterceptionInfoFromToken(focusedToken);
+        if (info == null) return false;
+        final String[] packages = mContext.getPackageManager()
+                .getPackagesForUid(info.windowOwnerUid);
+        if (packages == null) return false;
+        for (String pkg : packages) {
+            if (ESC_KEEPING_PACKAGES.contains(pkg)) return true;
+        }
+        return false;
+    }
+
     // You can only start consuming the key gesture if ACTION_DOWN and repeat count
     // is 0. If you start intercepting the key halfway, then key will not be consumed
     // and will be sent to apps for processing too.
@@ -4079,6 +4142,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         final boolean virtualKey = event.getDeviceId() == KeyCharacterMap.VIRTUAL_KEYBOARD;
 
         switch (keyCode) {
+            case KeyEvent.KEYCODE_ESCAPE:
+                return interceptEscapeKey(focusedToken, event);
             case KeyEvent.KEYCODE_HOME:
                 return handleHomeShortcuts(focusedToken, event);
             case KeyEvent.KEYCODE_MENU:
