@@ -16,6 +16,7 @@
 
 package com.android.systemui.contextualcursor.domain.interactor
 
+import android.os.SystemProperties
 import android.util.Log
 import com.android.systemui.cursorposition.data.model.CursorPosition
 import com.android.systemui.cursorposition.domain.interactor.MultiDisplayCursorPositionInteractor
@@ -58,6 +59,9 @@ constructor(
 
     /** PC: moves before this time do not count (the cooldown after a shake, see isCursorShaking). */
     @Volatile private var quietUntil = 0L
+
+    /** PC: the last line logged with persist.sys.pc.shake.debug, so a still pointer logs once. */
+    private var lastDebugLine = ""
 
     /** PC: sets the shake sensitivity, an index in [SENSITIVITIES]; unknown values are medium. */
     fun setSensitivity(index: Int) {
@@ -148,27 +152,61 @@ constructor(
         val scale = max(windowDensity, 1f)
         val rangeThresholdPx = limits.rangeDp * scale
         val inRange = (maxX - minX) < rangeThresholdPx && (maxY - minY) < rangeThresholdPx
-        if (!inRange) return false
-
-        val strokes = strokesOf(recent)
+        val allStrokes = strokesOf(recent)
+        val strokes = allStrokes
             .filter { it.length >= limits.minStrokeDp * scale }
             .filter { it.length / it.durationMs >= limits.minSpeedDpPerMs * scale }
-        return longestBackAndForth(strokes) - 1 >= limits.directionChanges
+        val changes = longestBackAndForth(strokes, limits.maxStrokeRatio) - 1
+        val shaking = inRange && changes >= limits.directionChanges
+        if (allStrokes.size >= 2) logEvaluation(allStrokes, strokes.size, changes, inRange, shaking, scale)
+        return shaking
+    }
+
+    /**
+     * PC: with persist.sys.pc.shake.debug=1, one line per evaluation that has strokes: every stroke
+     * along x (dp and dp/ms), how many passed the length and speed, the back and forth changes, and
+     * whether the area was small enough. The next log then shows why a shake did not open (#720).
+     */
+    private fun logEvaluation(
+        all: List<Stroke>,
+        passed: Int,
+        changes: Int,
+        inRange: Boolean,
+        shaking: Boolean,
+        scale: Float,
+    ) {
+        if (!SystemProperties.getBoolean(DEBUG_PROP, false)) return
+        val line =
+            "shake=$shaking changes=$changes/${thresholds.directionChanges} inRange=$inRange " +
+                "passed=$passed/${all.size} strokes=" +
+                all.joinToString(" ") {
+                    "%.0fdp@%.2f".format(it.length / scale, it.length / scale / it.durationMs)
+                }
+        if (line == lastDebugLine) return
+        lastDebugLine = line
+        Log.d(TAG, line)
     }
 
     /** One way of a shake along x: its direction, length in px and duration. */
     private data class Stroke(val sign: Float, val length: Float, val durationMs: Float)
 
-    /** The strokes along x: moves under [JITTER_PX] skipped, moves the same way added up. */
+    /**
+     * The strokes along x, moves the same way added up. A move is measured from the last point
+     * that counted, so many small moves of a touchpad (a few px each at its event rate) add up
+     * into a stroke instead of each being skipped as wobble under [JITTER_PX].
+     */
     private fun strokesOf(positions: List<TimedPosition>): List<Stroke> {
         val strokes = mutableListOf<Stroke>()
         var runSign = 0f
         var length = 0f
         var start = 0L
         var end = 0L
-        positions.zipWithNext().forEach { (current, next) ->
+        var anchor = positions.firstOrNull() ?: return strokes
+        positions.drop(1).forEach { next ->
+            val current = anchor
             val deltaX = next.pos.x - current.pos.x
             if (abs(deltaX) < JITTER_PX) return@forEach
+            anchor = next
             val deltaSign = sign(deltaX)
             if (deltaSign != runSign && length > 0f) {
                 strokes += Stroke(runSign, length, max(end - start, 1L).toFloat())
@@ -184,7 +222,7 @@ constructor(
     }
 
     /** The most strokes in a row that each go the other way and are of a similar size. */
-    private fun longestBackAndForth(strokes: List<Stroke>): Int {
+    private fun longestBackAndForth(strokes: List<Stroke>, maxStrokeRatio: Float): Int {
         var longest = 0
         var current = 0
         var previous: Stroke? = null
@@ -193,7 +231,7 @@ constructor(
             val continues =
                 last != null &&
                     stroke.sign != last.sign &&
-                    max(stroke.length, last.length) <= MAX_STROKE_RATIO * min(stroke.length, last.length)
+                    max(stroke.length, last.length) <= maxStrokeRatio * min(stroke.length, last.length)
             current = if (continues) current + 1 else 1
             longest = max(longest, current)
             previous = stroke
@@ -210,6 +248,7 @@ constructor(
         val directionChanges: Int,
         val minStrokeDp: Float,
         val minSpeedDpPerMs: Float,
+        val maxStrokeRatio: Float = 3f,
     )
 
     private data class CooldownState(val lastShakeTime: Long, val isShaking: Boolean)
@@ -218,22 +257,30 @@ constructor(
         /**
          * PC: low, medium and high sensitivity. A shake is several big strokes inside a wide area,
          * as the owner asked: medium 6 strokes (5 direction changes) of 80 dp within 1.2 s, low 8
-         * strokes of 120 dp, high 4 strokes of 40 dp. AOSP's 3 changes inside 100 dp opened on
-         * aiming corrections. High, which the person picks, also takes slower strokes (180 dp/s): a
-         * touchpad finger rarely makes 300 dp/s, and on high the shake did not open at all (#720).
+         * strokes of 120 dp. AOSP's 3 changes inside 100 dp opened on aiming corrections. High,
+         * which the person picks, is made for a touchpad, where it still did not open (#720): 3
+         * strokes of 30 dp at 120 dp/s within 1.5 s, inside 800 dp (pointer acceleration makes a
+         * quick touchpad shake wide) and with strokes up to 4 times the one before.
          */
         private val SENSITIVITIES =
             listOf(
                 ShakeThresholds(1400L, 400f, directionChanges = 7, minStrokeDp = 120f, minSpeedDpPerMs = 0.35f),
                 ShakeThresholds(1200L, 400f, directionChanges = 5, minStrokeDp = 80f, minSpeedDpPerMs = 0.3f),
-                ShakeThresholds(1500L, 400f, directionChanges = 3, minStrokeDp = 40f, minSpeedDpPerMs = 0.18f),
+                ShakeThresholds(
+                    1500L,
+                    800f,
+                    directionChanges = 2,
+                    minStrokeDp = 30f,
+                    minSpeedDpPerMs = 0.12f,
+                    maxStrokeRatio = 4f,
+                ),
             )
         private const val DEFAULT_SENSITIVITY = 1
 
         private const val COOLDOWN_MS = 3000L
 
-        /** PC: how much longer one stroke of a shake may be than the one before or after it. */
-        private const val MAX_STROKE_RATIO = 3f
+        /** PC: logs every shake evaluation (see logEvaluation). */
+        private const val DEBUG_PROP = "persist.sys.pc.shake.debug"
 
         /** PC: moves this small (in px) are a touchpad's or a sensor's wobble, not a stroke. */
         private const val JITTER_PX = 2f
