@@ -65,18 +65,26 @@ constructor(
                 Pair.create(view, ChooserActivity.FIRST_IMAGE_PREVIEW_TRANSITION_NAME),
             )
         transition.second.startExit()
-        if (clipboardOverlayMultiuser()) {
-            transition.first.launchDisplayId = window.context.displayId
-            activityStarter.startActivityDismissingKeyguard(
-                ActivityStartOptions(
-                    intent,
-                    flags = intent.flags,
-                    userHandle = userTracker.userHandle,
-                    activityOptions = transition.first,
+        // PC: a clip URI SystemUI has no grant for (another user's FileProvider, #732) fails here with
+        // a SecurityException, which crashed SystemUI: the overlay just goes away instead.
+        try {
+            if (clipboardOverlayMultiuser()) {
+                transition.first.launchDisplayId = window.context.displayId
+                activityStarter.startActivityDismissingKeyguard(
+                    ActivityStartOptions(
+                        intent,
+                        flags = intent.flags,
+                        userHandle = userTracker.userHandle,
+                        activityOptions = transition.first,
+                    )
                 )
-            )
-        } else {
-            context.startActivity(intent, transition.first.toBundle())
+            } else {
+                context.startActivity(intent, transition.first.toBundle())
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Cannot open the clip: ${e.message}")
+            onReady.run()
+            return
         }
         val runner = RemoteAnimationAdapter(NULL_ACTIVITY_TRANSITION, 0, 0)
         try {

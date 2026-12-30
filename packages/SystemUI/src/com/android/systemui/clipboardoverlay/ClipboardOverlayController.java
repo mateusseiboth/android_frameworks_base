@@ -114,6 +114,9 @@ public class ClipboardOverlayController implements ClipboardListener.ClipboardOv
     private Runnable mOnUiUpdate;
 
     private boolean mShowingUi;
+    // PC: an image clip whose picture SystemUI could not load (another user's FileProvider, #732):
+    // shown as a plain clip, with no edit or share, which would need the same read access.
+    private boolean mIsImageUnreadable;
     private boolean mIsMinimized;
     private ClipboardModel mClipboardModel;
     private ClipboardIndicationCallback mIndicationCallback = new ClipboardIndicationCallback() {
@@ -258,6 +261,7 @@ public class ClipboardOverlayController implements ClipboardListener.ClipboardOv
     private void setExpandedView(Runnable onViewReady) {
         final ClipboardModel model = mClipboardModel;
         mView.setMinimized(false);
+        mIsImageUnreadable = false;
         switch (model.getType()) {
             case TEXT:
                 if (model.isRemote() || DeviceConfig.getBoolean(
@@ -282,7 +286,10 @@ public class ClipboardOverlayController implements ClipboardListener.ClipboardOv
                 } else {
                     mClipboardImageLoader.loadAsync(model.getUri(), (bitmap) -> mView.post(() -> {
                         if (bitmap == null) {
+                            mIsImageUnreadable = true;
                             mView.showDefaultTextPreview();
+                            mView.hideShareChip();
+                            mView.setEditAccessibilityAction(false);
                         } else {
                             mView.showImagePreview(bitmap);
                         }
@@ -447,22 +454,32 @@ public class ClipboardOverlayController implements ClipboardListener.ClipboardOv
                 if (!mCancelled) {
                     mClipboardLogger.logSessionComplete(event);
                     if (intent != null) {
-                        if (clipboardOverlayMultiuser()) {
-                            mActivityStarter.startActivityDismissingKeyguard(
-                                    new ActivityStartOptions(intent, false, false, null,
-                                            intent.getFlags(), null, null, false,
-                                            mUserTracker.getUserHandle(),
-                                            ActivityOptions.makeBasic()
-                                                    .setLaunchDisplayId(mContext.getDisplayId())));
-                        } else {
-                            mContext.startActivity(intent);
-                        }
+                        startActivitySafely(intent);
                     }
                     hideImmediate();
                 }
             }
         });
         mExitAnimator.start();
+    }
+
+    // PC: the clip's URI may be one SystemUI has no grant for (a FileProvider of another user, #732):
+    // the activity is not started, and SystemUI no longer crashes on the SecurityException.
+    private void startActivitySafely(Intent intent) {
+        try {
+            if (clipboardOverlayMultiuser()) {
+                mActivityStarter.startActivityDismissingKeyguard(
+                        new ActivityStartOptions(intent, false, false, null,
+                                intent.getFlags(), null, null, false,
+                                mUserTracker.getUserHandle(),
+                                ActivityOptions.makeBasic()
+                                        .setLaunchDisplayId(mContext.getDisplayId())));
+            } else {
+                mContext.startActivity(intent);
+            }
+        } catch (SecurityException e) {
+            Log.w(TAG, "Cannot open the clip: " + e.getMessage());
+        }
     }
 
     private void finishWithSharedTransition(ClipboardOverlayEvent event, Intent intent) {
@@ -520,6 +537,7 @@ public class ClipboardOverlayController implements ClipboardListener.ClipboardOv
                 finish(CLIPBOARD_OVERLAY_SHARE_TAPPED, shareIntent);
                 break;
             case IMAGE:
+                if (mIsImageUnreadable) break;
                 finishWithSharedTransition(CLIPBOARD_OVERLAY_SHARE_TAPPED, shareIntent);
                 break;
         }
@@ -533,6 +551,7 @@ public class ClipboardOverlayController implements ClipboardListener.ClipboardOv
                         mIntentCreator.getTextEditorIntent(mContext));
                 break;
             case IMAGE:
+                if (mIsImageUnreadable) break;
                 mIntentCreator.getImageEditIntentAsync(
                         mClipboardModel.getUri(), mContext,
                         intent -> finishWithSharedTransition(

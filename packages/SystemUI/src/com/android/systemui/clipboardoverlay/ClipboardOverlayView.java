@@ -329,6 +329,11 @@ public class ClipboardOverlayView extends DraggableConstraintLayout {
         }
     }
 
+    /** PC: no share for a clip SystemUI cannot read (ClipboardOverlayController, #732). */
+    void hideShareChip() {
+        mShareChip.setVisibility(View.GONE);
+    }
+
     void showShareChip() {
         mShareChip.setVisibility(View.VISIBLE);
         mActionContainerBackground.setVisibility(View.VISIBLE);
