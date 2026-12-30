@@ -59,7 +59,8 @@ constructor(
     // PC: no flag check. The shake is listened to only while the person is in (as in AOSP) and one
     // pointer wants it: Smart pointer with its shake on (Settings, Mouse and touchpad, Smart
     // pointer), or Google's Magic Pointer installed and not switched off in its own settings, with the
-    // same shake switch on (Settings, Mouse and touchpad, Shake to open Magic Pointer).
+    // same shake switch on (Settings, Mouse and touchpad, Shake to open Magic Pointer). The shake is
+    // off until the person turns it on (#606: ordinary moves opened Magic Pointer again and again).
     override fun start() {
         backgroundScope.launch {
             /** The combination indicates user has been in a proper logged-in status */
@@ -75,14 +76,14 @@ constructor(
             val isSmartPointerShakeOn =
                 combine(
                     secureSettingsRepository.boolSetting(SETTING_ENABLED, false),
-                    secureSettingsRepository.boolSetting(SETTING_SHAKE, true),
+                    secureSettingsRepository.boolSetting(SETTING_SHAKE, false),
                 ) { isEnabled, isShakeEnabled ->
                     isEnabled && isShakeEnabled
                 }
             val isMagicPointerShakeOn =
                 combine(
                     secureSettingsRepository.boolSetting(SETTING_MAGIC_POINTER_ENABLED, true),
-                    secureSettingsRepository.boolSetting(SETTING_SHAKE, true),
+                    secureSettingsRepository.boolSetting(SETTING_SHAKE, false),
                     isMagicPointerInstalled(),
                 ) { isEnabled, isShakeEnabled, isInstalled ->
                     isEnabled && isShakeEnabled && isInstalled

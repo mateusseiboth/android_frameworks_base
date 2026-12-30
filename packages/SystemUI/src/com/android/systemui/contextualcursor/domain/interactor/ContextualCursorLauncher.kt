@@ -78,9 +78,10 @@ constructor(
             return
         }
         val user = userTracker.userHandle
-        strategies
-            .firstOrNull { it.isAvailable(user.identifier) }
-            ?.launch(user, entryPoint, displayId)
+        val strategy = strategies.firstOrNull { it.isAvailable(user.identifier) } ?: return
+        // PC: which gesture opened it, so a log tells a shake from Meta+G (#606).
+        Log.i(TAG, "Opening for $entryPoint on display $displayId")
+        strategy.launch(user, entryPoint, displayId)
     }
 
     /**

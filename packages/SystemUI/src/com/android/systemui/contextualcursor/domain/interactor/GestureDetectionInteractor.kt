@@ -25,6 +25,8 @@ import com.android.systemui.util.time.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -53,6 +55,9 @@ constructor(
 
     /** PC: the person's shake sensitivity (pc_smart_pointer_shake_sensitivity), see [SENSITIVITIES]. */
     @Volatile private var thresholds = SENSITIVITIES[DEFAULT_SENSITIVITY]
+
+    /** PC: moves before this time do not count (the cooldown after a shake, see isCursorShaking). */
+    @Volatile private var quietUntil = 0L
 
     /** PC: sets the shake sensitivity, an index in [SENSITIVITIES]; unknown values are medium. */
     fun setSensitivity(index: Int) {
@@ -98,6 +103,7 @@ constructor(
                     .scan(CooldownState(0L, false)) { state, startToShake ->
                         val currentTime = systemClock.currentTimeMillis()
                         if (startToShake && currentTime - state.lastShakeTime >= COOLDOWN_MS) {
+                            quietUntil = currentTime + COOLDOWN_MS
                             CooldownState(currentTime, true)
                         } else {
                             CooldownState(state.lastShakeTime, false)
@@ -117,85 +123,118 @@ constructor(
         listeners.forEach { it.onShakeGestureDetected() }
     }
 
-    // TODO: b/484184229 - This is an early version of mouse shaking detection algorithm and is
-    //  expected to evolve.
+    // PC: a shake is many big, fast strokes back and forth, which a pointer that aims, corrects or
+    // closes a window never makes (#723, #606: Magic Pointer opened every 3 s on ordinary moves).
+    // Strokes along x under JITTER_PX are skipped and same-way moves add up into one stroke; a
+    // stroke counts when it is at least the sensitivity's length and speed, and the back and forth
+    // ones in a row must be of a similar size. After a shake, the moves until the cooldown ends do
+    // not count, so closing what the shake opened cannot open it again.
     private fun isCursorShaking(positions: List<TimedPosition>): Boolean {
-        if (positions.isEmpty()) return false
+        val recent = positions.filter { it.timestamp >= quietUntil }
+        if (recent.size < 2) return false
 
-        val minX = positions.minOf { it.pos.x }
-        val maxX = positions.maxOf { it.pos.x }
-        val minY = positions.minOf { it.pos.y }
-        val maxY = positions.maxOf { it.pos.y }
+        val minX = recent.minOf { it.pos.x }
+        val maxX = recent.maxOf { it.pos.x }
+        val minY = recent.minOf { it.pos.y }
+        val maxY = recent.maxOf { it.pos.y }
 
         val windowProperties =
-            displayWindowPropertiesInteractor.getForBaseApplication(positions.last().pos.displayId)
+            displayWindowPropertiesInteractor.getForBaseApplication(recent.last().pos.displayId)
                 ?: return false
         val windowDensity = windowProperties.windowManager.currentWindowMetrics.density
 
         val limits = thresholds
-        val rangeThresholdPx = limits.rangeDp * windowDensity
+        // Never smaller in pixels than in dp: a low density screen must not shrink the shake.
+        val scale = max(windowDensity, 1f)
+        val rangeThresholdPx = limits.rangeDp * scale
         val inRange = (maxX - minX) < rangeThresholdPx && (maxY - minY) < rangeThresholdPx
         if (!inRange) return false
 
-        val directionChanges = countStrokes(positions, MIN_STROKE_DP * windowDensity) - 1
-        return directionChanges >= limits.directionChanges
+        val strokes = strokesOf(recent)
+            .filter { it.length >= limits.minStrokeDp * scale }
+            .filter { it.length / it.durationMs >= MIN_STROKE_SPEED_DP_PER_MS * scale }
+        return longestBackAndForth(strokes) - 1 >= limits.directionChanges
     }
 
-    /**
-     * PC: the back and forth strokes along x. Moves under [JITTER_PX] are skipped and moves the same
-     * way add up, and a stroke counts once it covered [minStrokePx] the other way from the last one.
-     * Counting every sign flip of the raw deltas took a touchpad's 1 px wobble during a slow, precise
-     * move for a shake and opened the pointer actions (#723).
-     */
-    private fun countStrokes(positions: List<TimedPosition>, minStrokePx: Float): Int {
-        var strokes = 0
-        var countedSign = 0f
+    /** One way of a shake along x: its direction, length in px and duration. */
+    private data class Stroke(val sign: Float, val length: Float, val durationMs: Float)
+
+    /** The strokes along x: moves under [JITTER_PX] skipped, moves the same way added up. */
+    private fun strokesOf(positions: List<TimedPosition>): List<Stroke> {
+        val strokes = mutableListOf<Stroke>()
         var runSign = 0f
-        var runLength = 0f
-        positions
-            .zipWithNext { current, next -> next.pos.x - current.pos.x }
-            .filter { deltaX -> abs(deltaX) >= JITTER_PX }
-            .forEach { deltaX ->
-                val deltaSign = sign(deltaX)
-                if (deltaSign != runSign) runLength = 0f
-                runSign = deltaSign
-                runLength += abs(deltaX)
-                if (runLength < minStrokePx || runSign == countedSign) return@forEach
-                strokes++
-                countedSign = runSign
+        var length = 0f
+        var start = 0L
+        var end = 0L
+        positions.zipWithNext().forEach { (current, next) ->
+            val deltaX = next.pos.x - current.pos.x
+            if (abs(deltaX) < JITTER_PX) return@forEach
+            val deltaSign = sign(deltaX)
+            if (deltaSign != runSign && length > 0f) {
+                strokes += Stroke(runSign, length, max(end - start, 1L).toFloat())
+                length = 0f
             }
+            if (deltaSign != runSign || length == 0f) start = current.timestamp
+            runSign = deltaSign
+            length += abs(deltaX)
+            end = next.timestamp
+        }
+        if (length > 0f) strokes += Stroke(runSign, length, max(end - start, 1L).toFloat())
         return strokes
+    }
+
+    /** The most strokes in a row that each go the other way and are of a similar size. */
+    private fun longestBackAndForth(strokes: List<Stroke>): Int {
+        var longest = 0
+        var current = 0
+        var previous: Stroke? = null
+        strokes.forEach { stroke ->
+            val last = previous
+            val continues =
+                last != null &&
+                    stroke.sign != last.sign &&
+                    max(stroke.length, last.length) <= MAX_STROKE_RATIO * min(stroke.length, last.length)
+            current = if (continues) current + 1 else 1
+            longest = max(longest, current)
+            previous = stroke
+        }
+        return longest
     }
 
     private data class TimedPosition(val pos: CursorPosition, val timestamp: Long)
 
-    /** How fast, how tight and how many back and forth moves make a shake. */
+    /** How fast, how wide, how many and how long the back and forth moves of a shake are. */
     private data class ShakeThresholds(
         val durationMs: Long,
         val rangeDp: Float,
         val directionChanges: Int,
+        val minStrokeDp: Float,
     )
 
     private data class CooldownState(val lastShakeTime: Long, val isShaking: Boolean)
 
     companion object {
         /**
-         * PC: low, medium and high sensitivity. Medium is AOSP's values (3 direction changes within
-         * 500 ms inside 100 dp); low asks for one more change in less time, high allows a slower and
-         * wider shake.
+         * PC: low, medium and high sensitivity. A shake is several big strokes inside a wide area,
+         * as the owner asked: medium 6 strokes (5 direction changes) of 80 dp within 1.2 s, low 8
+         * strokes of 120 dp, high 4 strokes of 50 dp. AOSP's 3 changes inside 100 dp opened on
+         * aiming corrections.
          */
         private val SENSITIVITIES =
             listOf(
-                ShakeThresholds(durationMs = 400L, rangeDp = 80f, directionChanges = 4),
-                ShakeThresholds(durationMs = 500L, rangeDp = 100f, directionChanges = 3),
-                ShakeThresholds(durationMs = 700L, rangeDp = 160f, directionChanges = 3),
+                ShakeThresholds(1400L, rangeDp = 400f, directionChanges = 7, minStrokeDp = 120f),
+                ShakeThresholds(1200L, rangeDp = 400f, directionChanges = 5, minStrokeDp = 80f),
+                ShakeThresholds(1000L, rangeDp = 400f, directionChanges = 3, minStrokeDp = 50f),
             )
         private const val DEFAULT_SENSITIVITY = 1
 
         private const val COOLDOWN_MS = 3000L
 
-        /** PC: the shortest move that counts as a stroke of a shake, in dp (#723). */
-        private const val MIN_STROKE_DP = 12f
+        /** PC: the slowest stroke of a shake, in dp per ms (300 dp/s). */
+        private const val MIN_STROKE_SPEED_DP_PER_MS = 0.3f
+
+        /** PC: how much longer one stroke of a shake may be than the one before or after it. */
+        private const val MAX_STROKE_RATIO = 3f
 
         /** PC: moves this small (in px) are a touchpad's or a sensor's wobble, not a stroke. */
         private const val JITTER_PX = 2f
