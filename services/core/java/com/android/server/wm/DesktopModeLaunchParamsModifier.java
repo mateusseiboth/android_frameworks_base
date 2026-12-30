@@ -559,6 +559,14 @@ class DesktopModeLaunchParamsModifier extends DefaultLaunchParamsModifier {
                 || task.getTopNonFinishingActivity() == null) {
             return false;
         }
+        // A task that only holds a see through trampoline (VLC's StartActivity, Gemini's entry
+        // activity) ran in full screen as exempt from desktop windowing, so it has no bounds of its
+        // own either. The app's real activity then kept the display: a window filling the screen
+        // under the bars, without its header buttons (#709). A desk window in full screen holds
+        // the app's own activity, which covers the task.
+        if (task.getActivity(r -> r.occludesParent()) == null) {
+            return false;
+        }
         final Rect displayStableBounds = new Rect();
         displayContent.getStableRect(displayStableBounds);
         return !displayStableBounds.isEmpty() && task.getBounds().contains(displayStableBounds);
