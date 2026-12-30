@@ -24,6 +24,7 @@ import com.android.systemui.display.domain.interactor.DisplayWindowPropertiesInt
 import com.android.systemui.util.time.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -136,14 +137,34 @@ constructor(
         val inRange = (maxX - minX) < rangeThresholdPx && (maxY - minY) < rangeThresholdPx
         if (!inRange) return false
 
-        val directionChanges =
-            positions
-                .zipWithNext { current, next -> next.pos.x - current.pos.x }
-                .filter { deltaX -> deltaX != 0f }
-                .zipWithNext()
-                .count { (currentDelta, nextDelta) -> sign(currentDelta) != sign(nextDelta) }
-
+        val directionChanges = countStrokes(positions, MIN_STROKE_DP * windowDensity) - 1
         return directionChanges >= limits.directionChanges
+    }
+
+    /**
+     * PC: the back and forth strokes along x. Moves under [JITTER_PX] are skipped and moves the same
+     * way add up, and a stroke counts once it covered [minStrokePx] the other way from the last one.
+     * Counting every sign flip of the raw deltas took a touchpad's 1 px wobble during a slow, precise
+     * move for a shake and opened the pointer actions (#723).
+     */
+    private fun countStrokes(positions: List<TimedPosition>, minStrokePx: Float): Int {
+        var strokes = 0
+        var countedSign = 0f
+        var runSign = 0f
+        var runLength = 0f
+        positions
+            .zipWithNext { current, next -> next.pos.x - current.pos.x }
+            .filter { deltaX -> abs(deltaX) >= JITTER_PX }
+            .forEach { deltaX ->
+                val deltaSign = sign(deltaX)
+                if (deltaSign != runSign) runLength = 0f
+                runSign = deltaSign
+                runLength += abs(deltaX)
+                if (runLength < minStrokePx || runSign == countedSign) return@forEach
+                strokes++
+                countedSign = runSign
+            }
+        return strokes
     }
 
     private data class TimedPosition(val pos: CursorPosition, val timestamp: Long)
@@ -172,6 +193,12 @@ constructor(
         private const val DEFAULT_SENSITIVITY = 1
 
         private const val COOLDOWN_MS = 3000L
+
+        /** PC: the shortest move that counts as a stroke of a shake, in dp (#723). */
+        private const val MIN_STROKE_DP = 12f
+
+        /** PC: moves this small (in px) are a touchpad's or a sensor's wobble, not a stroke. */
+        private const val JITTER_PX = 2f
 
         private const val TAG = "GestureDetectInteractor"
     }
