@@ -152,7 +152,7 @@ constructor(
 
         val strokes = strokesOf(recent)
             .filter { it.length >= limits.minStrokeDp * scale }
-            .filter { it.length / it.durationMs >= MIN_STROKE_SPEED_DP_PER_MS * scale }
+            .filter { it.length / it.durationMs >= limits.minSpeedDpPerMs * scale }
         return longestBackAndForth(strokes) - 1 >= limits.directionChanges
     }
 
@@ -209,6 +209,7 @@ constructor(
         val rangeDp: Float,
         val directionChanges: Int,
         val minStrokeDp: Float,
+        val minSpeedDpPerMs: Float,
     )
 
     private data class CooldownState(val lastShakeTime: Long, val isShaking: Boolean)
@@ -217,21 +218,19 @@ constructor(
         /**
          * PC: low, medium and high sensitivity. A shake is several big strokes inside a wide area,
          * as the owner asked: medium 6 strokes (5 direction changes) of 80 dp within 1.2 s, low 8
-         * strokes of 120 dp, high 4 strokes of 50 dp. AOSP's 3 changes inside 100 dp opened on
-         * aiming corrections.
+         * strokes of 120 dp, high 4 strokes of 40 dp. AOSP's 3 changes inside 100 dp opened on
+         * aiming corrections. High, which the person picks, also takes slower strokes (180 dp/s): a
+         * touchpad finger rarely makes 300 dp/s, and on high the shake did not open at all (#720).
          */
         private val SENSITIVITIES =
             listOf(
-                ShakeThresholds(1400L, rangeDp = 400f, directionChanges = 7, minStrokeDp = 120f),
-                ShakeThresholds(1200L, rangeDp = 400f, directionChanges = 5, minStrokeDp = 80f),
-                ShakeThresholds(1000L, rangeDp = 400f, directionChanges = 3, minStrokeDp = 50f),
+                ShakeThresholds(1400L, 400f, directionChanges = 7, minStrokeDp = 120f, minSpeedDpPerMs = 0.35f),
+                ShakeThresholds(1200L, 400f, directionChanges = 5, minStrokeDp = 80f, minSpeedDpPerMs = 0.3f),
+                ShakeThresholds(1500L, 400f, directionChanges = 3, minStrokeDp = 40f, minSpeedDpPerMs = 0.18f),
             )
         private const val DEFAULT_SENSITIVITY = 1
 
         private const val COOLDOWN_MS = 3000L
-
-        /** PC: the slowest stroke of a shake, in dp per ms (300 dp/s). */
-        private const val MIN_STROKE_SPEED_DP_PER_MS = 0.3f
 
         /** PC: how much longer one stroke of a shake may be than the one before or after it. */
         private const val MAX_STROKE_RATIO = 3f
