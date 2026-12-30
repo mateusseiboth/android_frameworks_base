@@ -1907,6 +1907,7 @@
     <string name="group_system_save_game_replay">Salvar o replay do jogo</string>
     <string name="group_system_save_logs">Salvar registros</string>
     <string name="group_system_toggle_performance_overlay">Mostrar ou ocultar o painel de desempenho</string>
+    <string name="group_system_select_screen_area">Selecionar uma área da tela</string>
     <string name="accessibility_linux_tray_overflow">Mais ícones da bandeja</string>
     <string name="accessibility_bluetooth_device_battery"><xliff:g id="device_name" example="MX Keys">%1$s</xliff:g>: <xliff:g id="percentage" example="80%">%2$s</xliff:g> de bateria</string>
     <string name="phone_hub_settings">Configurações</string>

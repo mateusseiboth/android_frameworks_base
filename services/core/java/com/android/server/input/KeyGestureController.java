@@ -604,7 +604,8 @@ final class KeyGestureController {
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB,
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_LOGS,
-                        KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY),
+                        KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY,
+                        KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA),
                 new LocalKeyGestureEventHandler());
     }
 
@@ -2238,6 +2239,11 @@ final class KeyGestureController {
                         togglePerformanceOverlay();
                     }
                     break;
+                case KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA:
+                    if (complete) {
+                        selectScreenArea(event.getDisplayId());
+                    }
+                    break;
                 default:
                     Log.w(TAG, "Received a key gesture " + event
                             + " that was not registered by this handler");
@@ -2256,6 +2262,9 @@ final class KeyGestureController {
     // gesture needs no change of framework.jar (and of the boot image); SystemUI's shortcut list
     // (InputGestureMaps) uses the same value.
     static final int KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY = 1009;
+    // PC: Meta+Shift+S, select an area of the screen to copy, read, search, save or share (#732), kept
+    // here for the same reason.
+    static final int KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA = 1010;
     private static final String GAMES_ACTION_TOGGLE_HUD = GAMES_PACKAGE + ".action.TOGGLE_HUD";
     private static final String GAMES_HUD_RECEIVER = GAMES_PACKAGE + ".hud.HudCommandReceiver";
     private static final String GAMES_PERMISSION_CONTROL_HUD =
@@ -2290,6 +2299,25 @@ final class KeyGestureController {
                 .setComponent(new ComponentName(GAMES_PACKAGE, GAMES_HUD_RECEIVER))
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         mContext.sendBroadcastAsUser(intent, UserHandle.CURRENT, GAMES_PERMISSION_CONTROL_HUD);
+    }
+
+    // PC: Smart pointer (packages/apps/PcSmartPointer) captures an area of the screen (#732).
+    private static final String POINTER_PACKAGE = "org.lineageos.pcsmartpointer";
+    private static final String POINTER_ACTION_CAPTURE_REGION =
+            POINTER_PACKAGE + ".action.CAPTURE_REGION";
+    private static final String POINTER_REGION_RECEIVER = POINTER_PACKAGE + ".region.RegionCaptureReceiver";
+    private static final String POINTER_EXTRA_DISPLAY_ID = POINTER_PACKAGE + ".extra.DISPLAY_ID";
+
+    /**
+     * Asks Smart pointer to capture the display of the shortcut and let the person select an area of
+     * it. Its receiver takes only senders that hold STATUS_BAR_SERVICE, as the system does.
+     */
+    private void selectScreenArea(int displayId) {
+        final Intent intent = new Intent(POINTER_ACTION_CAPTURE_REGION)
+                .setComponent(new ComponentName(POINTER_PACKAGE, POINTER_REGION_RECEIVER))
+                .putExtra(POINTER_EXTRA_DISPLAY_ID, displayId)
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        mContext.sendBroadcastAsUser(intent, UserHandle.CURRENT);
     }
 
     // PC: Diagnostics (packages/apps/PcDiagnostics) saves the logs zip without the screen (#540).

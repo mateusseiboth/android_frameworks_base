@@ -74,6 +74,8 @@ import javax.inject.Inject
 // PC: Shift+F12, the performance overlay of Games; frameworks KeyGestureController keeps the same
 // value outside KeyGestureEvent, so the gesture needs no change of framework.jar.
 private const val KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY = 1009
+// PC: Meta+Shift+S, select an area of the screen (#732), the same way.
+private const val KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA = 1010
 
 class InputGestureMaps @Inject constructor(private val context: Context) {
     val gestureToShortcutCategoryTypeMap =
@@ -92,6 +94,7 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             KEY_GESTURE_TYPE_PC_SAVE_REPLAY to System,
             KEY_GESTURE_TYPE_PC_SAVE_LOGS to System,
             KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY to System,
+            KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA to System,
             KEY_GESTURE_TYPE_LOCK_SCREEN to System,
             KEY_GESTURE_TYPE_LAUNCH_SYSTEM_SETTINGS to System,
             KEY_GESTURE_TYPE_LAUNCH_ASSISTANT to System,
@@ -156,6 +159,8 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             KEY_GESTURE_TYPE_PC_SAVE_REPLAY to R.string.shortcut_helper_category_system_controls,
             KEY_GESTURE_TYPE_PC_SAVE_LOGS to R.string.shortcut_helper_category_system_controls,
             KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY to
+                R.string.shortcut_helper_category_system_controls,
+            KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA to
                 R.string.shortcut_helper_category_system_controls,
             KEY_GESTURE_TYPE_LOCK_SCREEN to R.string.shortcut_helper_category_system_controls,
             KEY_GESTURE_TYPE_ALL_APPS to R.string.shortcut_helper_category_system_controls,
@@ -243,6 +248,7 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             KEY_GESTURE_TYPE_PC_SAVE_LOGS to R.string.group_system_save_logs,
             KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY to
                 R.string.group_system_toggle_performance_overlay,
+            KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA to R.string.group_system_select_screen_area,
             KEY_GESTURE_TYPE_LOCK_SCREEN to R.string.group_system_lock_screen,
             KEY_GESTURE_TYPE_ALL_APPS to R.string.group_system_access_all_apps_search,
             KEY_GESTURE_TYPE_LAUNCH_SYSTEM_SETTINGS to R.string.group_system_access_system_settings,

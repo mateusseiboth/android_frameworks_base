@@ -5089,6 +5089,8 @@
     <string name="group_system_save_logs">Save logs</string>
     <!-- PC: Shift+F12 shows or hides the performance overlay of Games. [CHAR LIMIT=NONE] -->
     <string name="group_system_toggle_performance_overlay">Show or hide the performance overlay</string>
+    <!-- PC: Meta+Shift+S selects an area of the screen to copy, read, search, save or share. [CHAR LIMIT=70] -->
+    <string name="group_system_select_screen_area">Select an area of the screen</string>
     <!-- Name of the desktop status bar's arrow that shows the tray icons of Linux apps that do not fit. [CHAR LIMIT=40] -->
     <string name="accessibility_linux_tray_overflow">More tray icons</string>
     <!-- Name and tooltip of a Bluetooth device's battery in the desktop status bar, e.g. "MX Keys: 80% battery". [CHAR LIMIT=NONE] -->

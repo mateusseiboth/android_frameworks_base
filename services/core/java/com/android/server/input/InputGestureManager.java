@@ -337,6 +337,15 @@ final class InputGestureManager {
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
                         /* allowCaptureByFocusedWindow = */false
                 ));
+        // PC: Meta+Shift+S selects an area of the screen to copy, read, search, save or share
+        // (packages/apps/PcSmartPointer, #732). Meta+S, Meta+Ctrl+S and Meta+Alt+S are taken.
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_S,
+                        KeyEvent.META_META_ON | KeyEvent.META_SHIFT_ON,
+                        KeyGestureController.KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA,
+                        /* allowCaptureByFocusedWindow = */true
+                ));
         // PC: Shift+F12 shows or hides the performance overlay of Games (packages/apps/PcGames),
         // over games and Linux windows alike. No other gesture uses F12.
         systemShortcuts.add(
