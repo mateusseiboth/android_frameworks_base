@@ -352,7 +352,45 @@ class InsetsPolicy {
         }
         state = adjustVisibilityForIme(target, state, state == originalState);
         state = mPolicy.replaceInsetsSourcesIfNeeded(state, state == originalState);
+        state = removeAreasOfHiddenNavigationBars(state, state == originalState);
         return adjustInsetsForRoundedCorners(target.mToken, state, state == originalState);
+    }
+
+    /**
+     * A navigation bar that is hidden (an app in immersive mode, a window the person took to full
+     * screen) or only shown for a moment takes back the tappable and gesture areas of its window
+     * too. The desktop taskbar reports them as tall as itself, and apps that keep their controls
+     * out of those areas left a taskbar high gap at the bottom of a full screen video (#606).
+     */
+    @NonNull
+    private InsetsState removeAreasOfHiddenNavigationBars(@NonNull InsetsState originalState,
+            boolean copyState) {
+        InsetsState state = originalState;
+        final SparseArray<InsetsSourceProvider> providers = mStateController.getSourceProviders();
+        for (int i = providers.size() - 1; i >= 0; i--) {
+            final InsetsSourceProvider provider = providers.valueAt(i);
+            final InsetsSource navSource = originalState.peekSource(provider.getSource().getId());
+            if (navSource == null || navSource.getType() != Type.navigationBars()
+                    || provider.mWin == null
+                    || (navSource.isVisible() && !isTransient(Type.navigationBars()))) {
+                continue;
+            }
+            final SparseArray<InsetsSourceProvider> windowProviders =
+                    provider.mWin.getInsetsSourceProviders();
+            for (int j = windowProviders.size() - 1; j >= 0; j--) {
+                final int areaId = windowProviders.valueAt(j).getSource().getId();
+                final InsetsSource area = originalState.peekSource(areaId);
+                if (area == null || (area.getType()
+                        & (Type.tappableElement() | Type.mandatorySystemGestures())) == 0) {
+                    continue;
+                }
+                if (state == originalState && copyState) {
+                    state = new InsetsState(originalState);
+                }
+                state.removeSource(areaId);
+            }
+        }
+        return state;
     }
 
     @NonNull
