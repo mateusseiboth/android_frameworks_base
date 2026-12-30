@@ -122,11 +122,16 @@ constructor(
             InputMonitorCompat(name, displayId)
         }
 
+        // PC: only the pointer's own moves. A touchpad's two and three finger swipes and pinches
+        // come as mouse events whose coordinates are fake fingers that travel with the hand while
+        // the pointer stays put (MotionEvent classification TWO_FINGER_SWIPE, MULTI_FINGER_SWIPE,
+        // PINCH), so scrolling up and down looked like a shake and opened the pointer actions.
         val defaultInputEventListenerBuilder = InputEventListenerBuilder { channel ->
             InputChannelCompat.InputEventListener { event ->
                 if (
                     event is MotionEvent &&
-                        (event.source == SOURCE_MOUSE || event.source == SOURCE_TOUCHPAD)
+                        (event.source == SOURCE_MOUSE || event.source == SOURCE_TOUCHPAD) &&
+                        event.classification == MotionEvent.CLASSIFICATION_NONE
                 ) {
                     val cursorEvent = CursorPosition(event.x, event.y, event.displayId)
                     channel.trySendWithFailureLogging(cursorEvent, TAG)

@@ -58,7 +58,8 @@ constructor(
 
     // PC: no flag check. The shake is listened to only while the person is in (as in AOSP) and one
     // pointer wants it: Smart pointer with its shake on (Settings, Mouse and touchpad, Smart
-    // pointer), or Google's Magic Pointer installed and not switched off in its own settings.
+    // pointer), or Google's Magic Pointer installed and not switched off in its own settings, with the
+    // same shake switch on (Settings, Mouse and touchpad, Shake to open Magic Pointer).
     override fun start() {
         backgroundScope.launch {
             /** The combination indicates user has been in a proper logged-in status */
@@ -81,9 +82,10 @@ constructor(
             val isMagicPointerShakeOn =
                 combine(
                     secureSettingsRepository.boolSetting(SETTING_MAGIC_POINTER_ENABLED, true),
+                    secureSettingsRepository.boolSetting(SETTING_SHAKE, true),
                     isMagicPointerInstalled(),
-                ) { isEnabled, isInstalled ->
-                    isEnabled && isInstalled
+                ) { isEnabled, isShakeEnabled, isInstalled ->
+                    isEnabled && isShakeEnabled && isInstalled
                 }
             combine(isUserIn, isSmartPointerShakeOn, isMagicPointerShakeOn) {
                     isIn,
@@ -128,7 +130,10 @@ constructor(
     }
 
     private companion object {
-        /** packages/apps/PcSmartPointer PointerSettings: the names must match. */
+        /**
+         * packages/apps/PcSmartPointer PointerSettings and Settings PcMagicPointerPreferenceControllers:
+         * the names must match. The shake switch and sensitivity are shared by both pointers.
+         */
         const val SETTING_ENABLED = "pc_smart_pointer_enabled"
         const val SETTING_SHAKE = "pc_smart_pointer_shake"
         const val SETTING_SHAKE_SENSITIVITY = "pc_smart_pointer_shake_sensitivity"
