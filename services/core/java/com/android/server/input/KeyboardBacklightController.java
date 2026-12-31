@@ -304,10 +304,17 @@ final class KeyboardBacklightController implements
         if (!mIsInteractive) {
             return;
         }
-        mIsBacklightOn = true;
-        for (int i = 0; i < mKeyboardBacklights.size(); i++) {
-            KeyboardBacklightState state = mKeyboardBacklights.valueAt(i);
-            state.onBacklightStateChanged();
+        // Only turning the backlight on touches the LED: while it is on, more input just moves
+        // the timeout. Every read of the LED runs inside the input reader's lock, and on a laptop
+        // whose LED goes through the EC (ideapad_laptop on a Lenovo Yoga Slim 7 ProX) one can take
+        // about 300 ms. Done for each user activity, up to 10 times a second, it held back
+        // touchpad and touch screen events by 0.3 to 1.6 s for as long as the finger moved.
+        if (!mIsBacklightOn) {
+            mIsBacklightOn = true;
+            for (int i = 0; i < mKeyboardBacklights.size(); i++) {
+                KeyboardBacklightState state = mKeyboardBacklights.valueAt(i);
+                state.onBacklightStateChanged();
+            }
         }
         mHandler.removeMessages(MSG_NOTIFY_USER_INACTIVITY);
         mHandler.sendEmptyMessageAtTime(MSG_NOTIFY_USER_INACTIVITY,
@@ -427,7 +434,13 @@ final class KeyboardBacklightController implements
             return;
         }
         // The keyboard backlight was added or changed.
-        mKeyboardBacklights.put(deviceId, new KeyboardBacklightState(deviceId, keyboardBacklight));
+        state = new KeyboardBacklightState(deviceId, keyboardBacklight);
+        mKeyboardBacklights.put(deviceId, state);
+        // User activity no longer sets a backlight that is already on, so one that comes while it
+        // is on gets its brightness here.
+        if (mIsBacklightOn) {
+            state.onBacklightStateChanged();
+        }
     }
 
     private InputDevice getInputDevice(int deviceId) {
@@ -732,7 +745,11 @@ final class KeyboardBacklightController implements
         }
 
         private void setBacklightValue(int toValue) {
-            int fromValue = Color.alpha(mNative.getLightColor(mDeviceId, mLight.getId()));
+            // Every caller runs followHardwareChange() first, which leaves the LED's reading in
+            // mSettledValue once the last write landed: reading the LED again here doubled the
+            // slow reads that stall the input reader (see handleUserActivity()).
+            int fromValue = mSettledValue >= 0 ? mSettledValue
+                    : Color.alpha(mNative.getLightColor(mDeviceId, mLight.getId()));
             if (fromValue == toValue) {
                 return;
             }
