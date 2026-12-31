@@ -155,6 +155,54 @@ public class ImageWallpaperTest extends SysuiTestCase {
     }
 
     @Test
+    public void testStockWallpaper_twiceTheDisplay_isDrawnAtTheSizeItIsShownAt() {
+        // The stock wallpaper at twice the display's width: drawn at the size that covers the
+        // display at the window manager's largest wallpaper zoom (1920 / 3840 x 1.1 = 0.55), not
+        // sampled at 3840x2560 on every frame.
+        setStockBitmapDimensions(3840, 2560);
+
+        ImageWallpaper.CanvasEngine engine = getSpyEngine();
+        engine.onCreate(mSurfaceHolder);
+
+        verify(mSurfaceHolder, times(1)).setFixedSize(intThat(equalTo(2112)), intThat(equalTo(1408)));
+    }
+
+    @Test
+    public void testStockWallpaper_closeToTheDisplay_keepsItsSize() {
+        // 1920 / 2400 x 1.1 = 0.88: too little to save.
+        setStockBitmapDimensions(2400, 1600);
+
+        ImageWallpaper.CanvasEngine engine = getSpyEngine();
+        engine.onCreate(mSurfaceHolder);
+
+        verify(mSurfaceHolder, times(1)).setFixedSize(intThat(equalTo(2400)), intThat(equalTo(1600)));
+    }
+
+    @Test
+    public void testCustomWallpaper_muchLargerThanTheDisplay_keepsItsSize() {
+        // A wallpaper the person set: its crop hints are in its own pixels, so it keeps its size.
+        setBitmapDimensions(5760, 3840);
+
+        ImageWallpaper.CanvasEngine engine = getSpyEngine();
+        engine.onCreate(mSurfaceHolder);
+
+        verify(mSurfaceHolder, times(1)).setFixedSize(intThat(equalTo(5760)), intThat(equalTo(3840)));
+    }
+
+    @Test
+    public void testStockWallpaper_displayGrows_surfaceFollows() {
+        setStockBitmapDimensions(3840, 2560);
+        ImageWallpaper.CanvasEngine engine = getSpyEngine();
+        engine.onCreate(mSurfaceHolder);
+        clearInvocations(mSurfaceHolder);
+
+        when(mWindowMetrics.getBounds()).thenReturn(new Rect(0, 0, 3840, 2160));
+        engine.onDisplayChanged(mMockContext.getDisplayId());
+
+        verify(mSurfaceHolder, times(1)).setFixedSize(intThat(equalTo(3840)), intThat(equalTo(2560)));
+    }
+
+    @Test
     public void testBitmapWallpaper_too_small() {
 
         // test that the surface is always at least MIN_SURFACE_WIDTH x MIN_SURFACE_HEIGHT
@@ -233,6 +281,13 @@ public class ImageWallpaperTest extends SysuiTestCase {
                 .thenReturn(new Rect(0, 0, bitmapWidth, bitmapHeight));
         when(mWallpaperBitmap.getWidth()).thenReturn(bitmapWidth);
         when(mWallpaperBitmap.getHeight()).thenReturn(bitmapHeight);
+    }
+
+    /** No wallpaper set by the person: only the stock one has dimensions. */
+    private void setStockBitmapDimensions(int bitmapWidth, int bitmapHeight) {
+        setBitmapDimensions(bitmapWidth, bitmapHeight);
+        when(mWallpaperManager.peekBitmapDimensionsAsUser(anyInt(), eq(false), anyInt()))
+                .thenReturn(null);
     }
 
     private void testMinSurfaceHelper(int bitmapWidth, int bitmapHeight) {
