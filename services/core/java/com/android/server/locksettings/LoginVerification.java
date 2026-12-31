@@ -37,10 +37,10 @@ import com.android.internal.annotations.GuardedBy;
  *   <li>{@link #consume}: the keyguard of SystemUI skips the bouncer of that switch. It may ask
  *       more than once during the switch (keyguard re-enable and user switch callback); every
  *       answer is for that switch only.
- *   <li>{@link #finish}: UserController makes its own lock decision for that switch. A skipped
- *       switch leaves the slot DONE: a SystemUI that starts again right after the switch (a bar
- *       layout restart) still gets the same answer for that user until {@link #WINDOW_MS} after
- *       the check. Any other outcome empties the slot.
+ *   <li>{@link #finish}: UserController makes its own lock decision for that switch. A skipped or
+ *       still armed switch leaves the slot DONE: a SystemUI that starts again right after the
+ *       switch (a bar layout restart) still gets the same answer for that user until {@link
+ *       #WINDOW_MS} after the check. Any other outcome empties the slot.
  * </ol>
  * Screen off, a strong auth requirement, a credential change, a stopped or removed user and any
  * other user switch empty the slot at once.
@@ -133,7 +133,15 @@ final class LoginVerification {
      */
     boolean finish(@UserIdInt int userId) {
         synchronized (mLock) {
-            final boolean isSkipped = mState == State.SKIPPED && mUserId == userId;
+            // ARMED: the switch from the login screen to this user started, but no keyguard asked
+            // yet. On a slow PC the user 0 SystemUI was restarting for the person's bar layout,
+            // and the new one was not up when the before-switching observers timed out. ARMED is
+            // the same proof as SKIPPED (consume() would have moved it there); locking here waited
+            // for a keyguard still starting and, after 40 s, brought system_server down
+            // (Chromebook 4, first boot after an update).
+            final boolean isArmed = mState == State.ARMED
+                    && SystemClock.elapsedRealtime() - mVerifiedAt <= WINDOW_MS;
+            final boolean isSkipped = (mState == State.SKIPPED || isArmed) && mUserId == userId;
             if (isSkipped) {
                 moveLocked(State.DONE, userId, "switch done without the bouncer");
             } else {
