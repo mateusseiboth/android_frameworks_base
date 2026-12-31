@@ -168,6 +168,9 @@ public final class KeyGestureEvent {
     public static final int KEY_GESTURE_TYPE_PC_SAVE_REPLAY = 1007;
     // PC: save the logs zip into Download with beeps for feedback, without the screen (#540).
     public static final int KEY_GESTURE_TYPE_PC_SAVE_LOGS = 1008;
+    // PC: choose what a connected monitor shows, PC screen only / duplicate / extend / second
+    // screen only (#772).
+    public static final int KEY_GESTURE_TYPE_PC_PROJECTION_MODES = 1009;
 
     public static final int FLAG_CANCELLED = 1 << 0;
     public static final int FLAG_LONG_PRESS = 1 << 1;
@@ -282,6 +285,7 @@ public final class KeyGestureEvent {
             KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB,
             KEY_GESTURE_TYPE_PC_SAVE_REPLAY,
             KEY_GESTURE_TYPE_PC_SAVE_LOGS,
+            KEY_GESTURE_TYPE_PC_PROJECTION_MODES,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface KeyGestureType {
@@ -924,6 +928,8 @@ public final class KeyGestureEvent {
                 return "KEY_GESTURE_TYPE_PC_SAVE_REPLAY";
             case KEY_GESTURE_TYPE_PC_SAVE_LOGS:
                 return "KEY_GESTURE_TYPE_PC_SAVE_LOGS";
+            case KEY_GESTURE_TYPE_PC_PROJECTION_MODES:
+                return "KEY_GESTURE_TYPE_PC_PROJECTION_MODES";
             default:
                 return Integer.toHexString(value);
         }

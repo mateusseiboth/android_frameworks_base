@@ -5087,6 +5087,8 @@
     <string name="group_system_save_game_replay">Save the game replay</string>
     <!-- PC: keyboard shortcut that saves the logs zip into Downloads without the screen [CHAR LIMIT=70] -->
     <string name="group_system_save_logs">Save logs</string>
+    <!-- PC (#772): Meta+P, choose what a connected monitor shows -->
+    <string name="group_system_projection_modes">Choose how screens are used</string>
     <!-- PC: Shift+F12 shows or hides the performance overlay of Games. [CHAR LIMIT=NONE] -->
     <string name="group_system_toggle_performance_overlay">Show or hide the performance overlay</string>
     <!-- PC: Meta+Shift+S selects an area of the screen to copy, read, search, save or share. [CHAR LIMIT=70] -->

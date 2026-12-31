@@ -1309,6 +1309,9 @@ public final class DisplayManagerService extends SystemService {
         }
     }
 
+    /** drm_hwcomposer leaves the built-in panel out from the next start with it (#283, #772). */
+    private static final String PC_EXTERNAL_ONLY_PROPERTY = "persist.sys.pc.display.external_only";
+
     private class SettingsObserver extends ContentObserver {
         SettingsObserver() {
             super(mHandler);
@@ -1333,16 +1336,41 @@ public final class DisplayManagerService extends SystemService {
             mContext.getContentResolver().registerContentObserver(
                     Settings.Global.getUriFor(ExternalDisplayPolicy.PC_PROJECTION_MODE),
                     false, this);
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.Global.getUriFor(ExternalDisplayPolicy.PC_PROJECTION_DISPLAY),
+                    false, this);
             updatePcProjectionMode();
         }
 
-        /** PC (#772): Settings > Display > Multiple screens, see ExternalDisplayPolicy. */
+        /**
+         * PC (#772): applies Multiple screens (Settings > Display, Meta+P), see
+         * ExternalDisplayPolicy. Nothing is changed while no mode was ever chosen, so the AOSP
+         * mirroring switch and the "use only the external display" property keep their own value.
+         */
         private void updatePcProjectionMode() {
-            final boolean isPcScreenOnly = ExternalDisplayPolicy.PC_PROJECTION_PC_ONLY.equals(
-                    Settings.Global.getString(mContext.getContentResolver(),
-                            ExternalDisplayPolicy.PC_PROJECTION_MODE));
+            final ContentResolver resolver = mContext.getContentResolver();
+            final String mode = Settings.Global.getString(resolver,
+                    ExternalDisplayPolicy.PC_PROJECTION_MODE);
+            final boolean isPcScreenOnly = ExternalDisplayPolicy.PC_PROJECTION_PC_ONLY.equals(mode);
+            final boolean isDuplicate = ExternalDisplayPolicy.PC_PROJECTION_DUPLICATE.equals(mode);
+            final boolean isTargeted = isDuplicate
+                    || ExternalDisplayPolicy.PC_PROJECTION_EXTEND.equals(mode);
+            final String target = Settings.Global.getString(resolver,
+                    ExternalDisplayPolicy.PC_PROJECTION_DISPLAY);
             synchronized (mSyncRoot) {
-                mExternalDisplayPolicy.setPcScreenOnlyLocked(isPcScreenOnly);
+                mExternalDisplayPolicy.setPcProjectionLocked(isPcScreenOnly,
+                        isTargeted && !TextUtils.isEmpty(target) ? target : null);
+            }
+            if (mode == null) {
+                return;
+            }
+            Settings.Secure.putIntForUser(resolver, MIRROR_BUILT_IN_DISPLAY, isDuplicate ? 1 : 0,
+                    UserHandle.USER_CURRENT);
+            try {
+                SystemProperties.set(PC_EXTERNAL_ONLY_PROPERTY,
+                        ExternalDisplayPolicy.PC_PROJECTION_SECOND_ONLY.equals(mode) ? "1" : "0");
+            } catch (RuntimeException e) {
+                Slog.w(TAG, "Projection: cannot set " + PC_EXTERNAL_ONLY_PROPERTY, e);
             }
         }
 
@@ -1369,7 +1397,9 @@ public final class DisplayManagerService extends SystemService {
                 }
                 return;
             }
-            if (Settings.Global.getUriFor(ExternalDisplayPolicy.PC_PROJECTION_MODE).equals(uri)) {
+            if (Settings.Global.getUriFor(ExternalDisplayPolicy.PC_PROJECTION_MODE).equals(uri)
+                    || Settings.Global.getUriFor(ExternalDisplayPolicy.PC_PROJECTION_DISPLAY)
+                            .equals(uri)) {
                 updatePcProjectionMode();
                 return;
             }

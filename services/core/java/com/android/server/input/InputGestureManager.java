@@ -365,6 +365,14 @@ final class InputGestureManager {
                         KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_LOGS,
                         /* allowCaptureByFocusedWindow = */false
                 ));
+        // PC: Meta+P chooses what a connected monitor shows, as on other desktop systems (#772).
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_P,
+                        KeyEvent.META_META_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_PC_PROJECTION_MODES,
+                        /* allowCaptureByFocusedWindow = */false
+                ));
         // PC: Meta+Shift+T keeps the focused desktop window on top of its desk, or stops it.
         systemShortcuts.add(
                 createKeyGesture(

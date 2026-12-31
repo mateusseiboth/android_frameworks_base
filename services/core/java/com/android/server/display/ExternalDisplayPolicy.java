@@ -61,13 +61,19 @@ class ExternalDisplayPolicy {
     static final String ENABLE_ON_CONNECT = "persist.sys.display.enable_on_connect.external";
 
     /**
-     * PC (#772): Settings > Display > Multiple screens, in Settings.Global: "extend" (or unset),
-     * "duplicate", "pc_only" or "second_only". Only "pc_only" is applied here: every connected
-     * monitor stays disabled until the person picks another mode. Duplicate is the AOSP mirroring
-     * setting, and "second only" turns the built-in screen off at the next start.
+     * PC (#772): what a connected monitor shows, in Settings.Global, chosen in Settings > Display >
+     * Multiple screens or with Meta+P: "extend" (or unset), "duplicate", "pc_only" or
+     * "second_only". DisplayManagerService applies it: duplicate is the AOSP mirroring setting,
+     * "second only" turns the built-in screen off at the next start, and here "pc_only" keeps
+     * every monitor disabled.
      */
     static final String PC_PROJECTION_MODE = "pc_projection_mode";
+    /** With more than one monitor: the unique ID of the only one to extend or duplicate to. */
+    static final String PC_PROJECTION_DISPLAY = "pc_projection_display";
+    static final String PC_PROJECTION_EXTEND = "extend";
+    static final String PC_PROJECTION_DUPLICATE = "duplicate";
     static final String PC_PROJECTION_PC_ONLY = "pc_only";
+    static final String PC_PROJECTION_SECOND_ONLY = "second_only";
 
     static boolean isExternalDisplayLocked(@NonNull final LogicalDisplay logicalDisplay) {
         return logicalDisplay.getDisplayInfoLocked().type == TYPE_EXTERNAL;
@@ -123,6 +129,11 @@ class ExternalDisplayPolicy {
 
     //@GuardedBy("mSyncRoot")
     private boolean mIsPcScreenOnly;
+
+    /** The only monitor to use (its unique ID), or null for every one (#772). */
+    //@GuardedBy("mSyncRoot")
+    @Nullable
+    private String mProjectionTarget;
     //@GuardedBy("mSyncRoot")
     private final Set<Integer> mDisplayIdsWaitingForBootCompletion = new HashSet<>();
 
@@ -182,25 +193,39 @@ class ExternalDisplayPolicy {
     }
 
     /**
-     * PC (#772): applies Settings > Display > Multiple screens. "PC screen only" disables every
-     * connected monitor; leaving it enables them again.
+     * PC (#772): applies Multiple screens. "PC screen only" disables every connected monitor; a
+     * target leaves only that monitor on; neither enables them all again.
      */
-    void setPcScreenOnlyLocked(boolean isPcScreenOnly) {
-        if (mIsPcScreenOnly == isPcScreenOnly) {
+    void setPcProjectionLocked(boolean isPcScreenOnly, @Nullable String target) {
+        if (mIsPcScreenOnly == isPcScreenOnly && java.util.Objects.equals(mProjectionTarget,
+                target)) {
             return;
         }
         mIsPcScreenOnly = isPcScreenOnly;
-        Slog.i(TAG, "PC screen only: " + isPcScreenOnly);
+        mProjectionTarget = target;
+        Slog.i(TAG, "Projection: PC screen only " + isPcScreenOnly + ", target " + target);
         mLogicalDisplayMapper.forEachLocked(logicalDisplay -> {
             if (!isExternalDisplayLocked(logicalDisplay)) {
                 return;
             }
-            if (isPcScreenOnly) {
+            if (!isMonitorWantedLocked(logicalDisplay)) {
                 disableExternalDisplayLocked(logicalDisplay);
             } else if (!logicalDisplay.isEnabledLocked()) {
                 setExternalDisplayEnabledLocked(logicalDisplay, true);
             }
         });
+    }
+
+    /** Whether this monitor is used with the chosen projection (#772). */
+    private boolean isMonitorWantedLocked(@NonNull LogicalDisplay logicalDisplay) {
+        if (mIsPcScreenOnly) {
+            return false;
+        }
+        if (mProjectionTarget == null) {
+            return true;
+        }
+        final DisplayDevice device = logicalDisplay.getPrimaryDisplayDeviceLocked();
+        return device != null && mProjectionTarget.equals(device.getUniqueId());
     }
 
     /**
@@ -244,8 +269,8 @@ class ExternalDisplayPolicy {
 
         mExternalDisplayStatsService.onDisplayConnected(logicalDisplay);
 
-        if (mIsPcScreenOnly) {
-            // PC (#772): "PC screen only" keeps every monitor off.
+        if (!isMonitorWantedLocked(logicalDisplay)) {
+            // PC (#772): "PC screen only" keeps every monitor off, and a chosen monitor the others.
             mLogicalDisplayMapper.setEnabledLocked(logicalDisplay, false);
             if (isDisplayConnectedAfterBootCompletes(displayId)) {
                 mInjector.sendExternalDisplayEventLocked(logicalDisplay, EVENT_DISPLAY_CONNECTED);

@@ -27,6 +27,7 @@ import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_HOME
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LANGUAGE_SWITCH
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LANGUAGE_SWITCH_PREVIOUS
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB
+import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_PC_PROJECTION_MODES
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_LOGS
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_PC_SAVE_REPLAY
 import android.hardware.input.KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_APPLICATION
@@ -93,6 +94,7 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB to System,
             KEY_GESTURE_TYPE_PC_SAVE_REPLAY to System,
             KEY_GESTURE_TYPE_PC_SAVE_LOGS to System,
+            KEY_GESTURE_TYPE_PC_PROJECTION_MODES to System,
             KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY to System,
             KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA to System,
             KEY_GESTURE_TYPE_LOCK_SCREEN to System,
@@ -158,6 +160,8 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB to R.string.shortcut_helper_category_system_controls,
             KEY_GESTURE_TYPE_PC_SAVE_REPLAY to R.string.shortcut_helper_category_system_controls,
             KEY_GESTURE_TYPE_PC_SAVE_LOGS to R.string.shortcut_helper_category_system_controls,
+            KEY_GESTURE_TYPE_PC_PROJECTION_MODES to
+                R.string.shortcut_helper_category_system_controls,
             KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY to
                 R.string.shortcut_helper_category_system_controls,
             KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA to
@@ -246,6 +250,7 @@ class InputGestureMaps @Inject constructor(private val context: Context) {
             KEY_GESTURE_TYPE_PC_OPEN_GAME_HUB to R.string.group_system_open_game_hub,
             KEY_GESTURE_TYPE_PC_SAVE_REPLAY to R.string.group_system_save_game_replay,
             KEY_GESTURE_TYPE_PC_SAVE_LOGS to R.string.group_system_save_logs,
+            KEY_GESTURE_TYPE_PC_PROJECTION_MODES to R.string.group_system_projection_modes,
             KEY_GESTURE_TYPE_PC_TOGGLE_PERFORMANCE_OVERLAY to
                 R.string.group_system_toggle_performance_overlay,
             KEY_GESTURE_TYPE_PC_SELECT_SCREEN_AREA to R.string.group_system_select_screen_area,
