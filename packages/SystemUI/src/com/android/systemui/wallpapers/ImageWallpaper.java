@@ -24,8 +24,10 @@ import android.annotation.Nullable;
 import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Point;
 import android.graphics.RecordingCanvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -119,7 +121,17 @@ public class ImageWallpaper extends WallpaperService {
         static final int MIN_SURFACE_WIDTH = 128;
         @VisibleForTesting
         static final int MIN_SURFACE_HEIGHT = 128;
+        /**
+         * The stock wallpaper is drawn at the size it is shown at when that is at most this
+         * fraction of its own (see {@link #getSurfaceSize}).
+         */
+        private static final float STOCK_WALLPAPER_MAX_SCALE = 0.75f;
         private Bitmap mBitmap;
+        /** The bitmap's dimensions, read in onCreate. */
+        private Rect mBitmapDimensions = new Rect();
+        /** No wallpaper set by the person: the stock one, which the cropper never scaled. */
+        private boolean mIsStockWallpaper = false;
+        private Point mSurfaceSize = new Point();
         private boolean mWideColorGamut = false;
 
         /*
@@ -190,11 +202,8 @@ public class ImageWallpaper extends WallpaperService {
             }
             mWallpaperManager = getDisplayContext().getSystemService(WallpaperManager.class);
             mSurfaceHolder = surfaceHolder;
-            Rect dimensions = mWallpaperManager.peekBitmapDimensionsAsUser(getSourceFlag(), true,
-                    mUserTracker.getUserId());
-            int width = Math.max(MIN_SURFACE_WIDTH, dimensions.width());
-            int height = Math.max(MIN_SURFACE_HEIGHT, dimensions.height());
-            mSurfaceHolder.setFixedSize(width, height);
+            readBitmapDimensions();
+            updateSurfaceSize();
 
             getDisplayContext().getSystemService(DisplayManager.class)
                     .registerDisplayListener(this, null);
@@ -518,10 +527,62 @@ public class ImageWallpaper extends WallpaperService {
                 // the new display dimensions will be used in the next color computation
                 if (displayId == getDisplayContext().getDisplayId()) {
                     getDisplaySizeAndUpdateColorExtractor();
+                    updateSurfaceSize();
                 }
             } finally {
                 Trace.endSection();
             }
+        }
+
+        private void readBitmapDimensions() {
+            int userId = mUserTracker.getUserId();
+            Rect custom = mWallpaperManager.peekBitmapDimensionsAsUser(getSourceFlag(), false,
+                    userId);
+            mIsStockWallpaper = custom == null || custom.isEmpty();
+            Rect dimensions = mIsStockWallpaper
+                    ? mWallpaperManager.peekBitmapDimensionsAsUser(getSourceFlag(), true, userId)
+                    : custom;
+            mBitmapDimensions = dimensions == null ? new Rect() : dimensions;
+        }
+
+        /** Sizes the surface for the bitmap and this display; again when the display changes. */
+        private void updateSurfaceSize() {
+            Point size = getSurfaceSize();
+            if (size.equals(mSurfaceSize)) return;
+            mSurfaceSize = size;
+            mSurfaceHolder.setFixedSize(size.x, size.y);
+        }
+
+        /**
+         * The bitmap's size, at least MIN_SURFACE_WIDTH x MIN_SURFACE_HEIGHT. SurfaceFlinger
+         * samples the whole surface on every frame it composes on the GPU. A wallpaper the person
+         * sets is scaled to the display by WallpaperCropper, and the window manager reads its crop
+         * hints in its pixels, so it keeps its size. The stock wallpaper skips the cropper, so it
+         * is drawn at the size it is shown at: covering the display at the window manager's
+         * largest wallpaper zoom (config_wallpaperMaxScale). The PC's 3840x2560 one cost a GPU with
+         * slow memory a 38 MB texture on every frame of a 1600x900 screen (#703). Without crop
+         * hints, the window manager centers it the same at any size.
+         */
+        @VisibleForTesting
+        Point getSurfaceSize() {
+            float scale = mIsStockWallpaper ? getStockWallpaperScale() : 1f;
+            int width = Math.round(mBitmapDimensions.width() * scale);
+            int height = Math.round(mBitmapDimensions.height() * scale);
+            return new Point(Math.max(MIN_SURFACE_WIDTH, width), Math.max(MIN_SURFACE_HEIGHT,
+                    height));
+        }
+
+        /** The scale the stock wallpaper is shown at on this display, or 1 when close to it. */
+        private float getStockWallpaperScale() {
+            Rect display = mWindowManagerProvider.getWindowManager(getDisplayContext())
+                    .getCurrentWindowMetrics()
+                    .getBounds();
+            if (display.isEmpty() || mBitmapDimensions.isEmpty()) return 1f;
+            float fill = Math.max((float) display.width() / mBitmapDimensions.width(),
+                    (float) display.height() / mBitmapDimensions.height());
+            float shown = fill * Resources.getSystem().getFloat(
+                    com.android.internal.R.dimen.config_wallpaperMaxScale);
+            return shown <= STOCK_WALLPAPER_MAX_SCALE ? shown : 1f;
         }
 
         private void getDisplaySizeAndUpdateColorExtractor() {
