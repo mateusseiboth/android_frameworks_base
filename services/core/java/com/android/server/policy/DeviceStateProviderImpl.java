@@ -705,8 +705,17 @@ public final class DeviceStateProviderImpl implements DeviceStateProvider,
     private void updateExternalDisplay(DisplayManager displayManager) {
         boolean foundExternal = false;
         boolean foundInternal = false;
+        // The built-in panel counts while disabled too: the DOCKED layout disables it, and with
+        // only the enabled displays it vanished, the state fell back to LID_CLOSED, the panel came
+        // back, the state went DOCKED again, and so on, with a new display ID each round and the
+        // screens flickering (#772). A monitor counts only while enabled: one the person turned off
+        // ("PC screen only") is not a reason to keep the laptop awake with its lid closed.
         for (Display display : displayManager.getDisplays()) {
             foundExternal |= display.getType() == Display.TYPE_EXTERNAL;
+            foundInternal |= display.getType() == Display.TYPE_INTERNAL;
+        }
+        for (Display display : displayManager.getDisplays(
+                DisplayManager.DISPLAY_CATEGORY_ALL_INCLUDING_DISABLED)) {
             foundInternal |= display.getType() == Display.TYPE_INTERNAL;
         }
         synchronized (mLock) {

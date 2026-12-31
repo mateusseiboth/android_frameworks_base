@@ -1329,6 +1329,21 @@ public final class DisplayManagerService extends SystemService {
                                 Settings.Secure.INCLUDE_DEFAULT_DISPLAY_IN_TOPOLOGY),
                         false, this, UserHandle.USER_ALL);
             }
+
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.Global.getUriFor(ExternalDisplayPolicy.PC_PROJECTION_MODE),
+                    false, this);
+            updatePcProjectionMode();
+        }
+
+        /** PC (#772): Settings > Display > Multiple screens, see ExternalDisplayPolicy. */
+        private void updatePcProjectionMode() {
+            final boolean isPcScreenOnly = ExternalDisplayPolicy.PC_PROJECTION_PC_ONLY.equals(
+                    Settings.Global.getString(mContext.getContentResolver(),
+                            ExternalDisplayPolicy.PC_PROJECTION_MODE));
+            synchronized (mSyncRoot) {
+                mExternalDisplayPolicy.setPcScreenOnlyLocked(isPcScreenOnly);
+            }
         }
 
         @Override
@@ -1352,6 +1367,10 @@ public final class DisplayManagerService extends SystemService {
                         }
                     }
                 }
+                return;
+            }
+            if (Settings.Global.getUriFor(ExternalDisplayPolicy.PC_PROJECTION_MODE).equals(uri)) {
+                updatePcProjectionMode();
                 return;
             }
             if (Settings.Secure.getUriFor(INCLUDE_DEFAULT_DISPLAY_IN_TOPOLOGY).equals(uri)) {
@@ -2841,8 +2860,27 @@ public final class DisplayManagerService extends SystemService {
         // The display is removed when disabled, and it might still exist.
         // Resources must only be released when the disconnected signal is received.
         if (display.isValidLocked()) {
+            final DisplayDevice device = display.getPrimaryDisplayDeviceLocked();
+            if (!display.isEnabledLocked() && device != null) {
+                final Runnable work = updateDisplayStateLocked(device);
+                if (work != null) {
+                    work.run();
+                }
+            }
             updateViewportPowerStateLocked(display);
         }
+    }
+
+    // A disabled display is off whatever its power controller last asked: the built-in panel that
+    // the DOCKED layout disables (lid closed, monitor connected) stayed lit with its last frame
+    // when the layout came in before the panel was turned off, since nothing asks a disabled
+    // display for a state any more (#772). Enabling it again re-applies the stored state
+    // (updateLogicalDisplayState).
+    private Runnable turnOffDisabledDisplayLocked(@NonNull LogicalDisplay display,
+            @NonNull DisplayDevice device) {
+        return device.requestDisplayStateLocked(Display.STATE_OFF,
+                PowerManager.BRIGHTNESS_OFF_FLOAT, PowerManager.BRIGHTNESS_OFF_FLOAT,
+                display.getDisplayOffloadSessionLocked());
     }
 
     private void handleLogicalDisplayRemovedPostProcessLocked(@NonNull LogicalDisplay display) {
@@ -2920,6 +2958,9 @@ public final class DisplayManagerService extends SystemService {
             final LogicalDisplay display = mLogicalDisplayMapper.getDisplayLocked(device);
             if (display == null) {
                 return null;
+            }
+            if (!display.isEnabledLocked()) {
+                return turnOffDisabledDisplayLocked(display, device);
             }
             final int displayId = display.getDisplayIdLocked();
             final int state = mDisplayStates.get(displayId);
