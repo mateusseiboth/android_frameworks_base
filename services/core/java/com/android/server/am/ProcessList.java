@@ -2084,7 +2084,8 @@ public final class ProcessList extends ProcessListInternal
                 runtimeFlags |= Zygote.MOBILE_MODE;
                 if (mService.mCoreSettingsObserver.isMobileModeArmTarget(
                         UserHandle.getUserId(app.uid), app.info.packageName,
-                        (app.info.flags & ApplicationInfo.FLAG_SYSTEM) != 0)) {
+                        (app.info.flags & ApplicationInfo.FLAG_SYSTEM) != 0,
+                        app.info.primaryCpuAbi)) {
                     // Its /proc/cpuinfo is the ARM CPU list (native side of the ARM processor).
                     runtimeFlags |= Zygote.MOBILE_MODE_ARM_CPU;
                 }

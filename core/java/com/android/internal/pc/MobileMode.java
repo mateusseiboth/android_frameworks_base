@@ -67,7 +67,7 @@ public final class MobileMode {
      * throws: a bug here must not stop an app from starting.
      */
     public static void bind(@NonNull String packageName, boolean isSystemApp,
-            @Nullable Bundle coreSettings) {
+            @Nullable String primaryCpuAbi, @Nullable Bundle coreSettings) {
         try {
             if (Process.myUid() < Process.FIRST_APPLICATION_UID
                     || !isMarked(packageName, isSystemApp, coreSettings)) {
@@ -77,7 +77,8 @@ public final class MobileMode {
             final DeviceProfile profile = DeviceProfileEdit.apply(
                     new DeviceProfileProvider().find(profileId),
                     coreSettings.getString(Settings.Secure.PC_DEVICE_PROFILE_EDITS));
-            install(MobileModePlan.create(profile, isArmAbiTarget(packageName, coreSettings)));
+            install(MobileModePlan.create(profile,
+                    isArmAbiTarget(packageName, primaryCpuAbi, coreSettings)));
             if (isGpuTarget(packageName, coreSettings)) {
                 PhoneHardware.applyGpu(profile);
             }
@@ -128,9 +129,22 @@ public final class MobileMode {
      * {@code /proc/cpuinfo} view), so it always agrees with {@link #bind}.
      */
     public static boolean isArmMarked(@NonNull String packageName, boolean isSystemApp,
-            @Nullable Bundle coreSettings) {
+            @Nullable String primaryCpuAbi, @Nullable Bundle coreSettings) {
         return isMarked(packageName, isSystemApp, coreSettings)
-                && isArmAbiTarget(packageName, coreSettings);
+                && isArmAbiTarget(packageName, primaryCpuAbi, coreSettings);
+    }
+
+    /**
+     * Whether the package manager installed the app with x86 native code ({@code
+     * ApplicationInfo.primaryCpuAbi} x86 or x86_64). Such an app never gets the ARM processor
+     * (#606): native loaders that unpack or look up libraries by {@code Build.SUPPORTED_ABIS[0]}
+     * (Facebook's SoLoader in React Native apps such as Discord, ReLinker) would look in
+     * {@code lib/arm64-v8a}, which the x86_64 split does not have, and the app crashes at start
+     * with "couldn't find DSO to load". An app without native code (null) or with ARM code still
+     * gets it.
+     */
+    public static boolean isX86NativeApp(@Nullable String primaryCpuAbi) {
+        return primaryCpuAbi != null && primaryCpuAbi.startsWith("x86");
     }
 
     /**
@@ -138,11 +152,12 @@ public final class MobileMode {
      * the {@code ro.*.cpu.abi*} and SoC properties of the Java API, the ARM {@code /proc/cpuinfo}).
      * The apps on the ARM list do, and with "all apps" every marked app when
      * {@code pc_device_profile_arm_abi_all} is on. The Play packages never do: they pick native
-     * code by the ABI list in their own process and serve every other app.
+     * code by the ABI list in their own process and serve every other app. Nor do the apps
+     * installed with x86 native code ({@link #isX86NativeApp}).
      */
     private static boolean isArmAbiTarget(@NonNull String packageName,
-            @NonNull Bundle coreSettings) {
-        return isHardwareTarget(packageName, coreSettings,
+            @Nullable String primaryCpuAbi, @NonNull Bundle coreSettings) {
+        return !isX86NativeApp(primaryCpuAbi) && isHardwareTarget(packageName, coreSettings,
                 Settings.Secure.PC_DEVICE_PROFILE_ARM_ABI_PACKAGES,
                 Settings.Secure.PC_DEVICE_PROFILE_ARM_ABI_ALL);
     }
