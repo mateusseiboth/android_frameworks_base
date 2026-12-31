@@ -291,17 +291,18 @@ class CoreSettingsObserver extends ContentObserver {
 
     /**
      * Whether the package is marked by the mobile mode and also sees an ARM processor, from the
-     * cached core settings. False while the user's settings are not loaded yet.
+     * cached core settings. False while the user's settings are not loaded yet, and for an app
+     * installed with x86 native code ({@link MobileMode#isX86NativeApp}).
      */
     boolean isMobileModeArmTarget(@UserIdInt int userId, String packageName,
-            boolean isSystemApp) {
+            boolean isSystemApp, @Nullable String primaryCpuAbi) {
         final Bundle settings;
         synchronized (mLock) {
             final Bundle user = mCoreSettingsPerUser.get(userId);
             settings = user == null ? null
                     : user.getBundle(String.valueOf(Context.DEVICE_ID_DEFAULT));
         }
-        return MobileMode.isArmMarked(packageName, isSystemApp, settings);
+        return MobileMode.isArmMarked(packageName, isSystemApp, primaryCpuAbi, settings);
     }
 
     /** The mobile mode profile id of this user, from the cached core settings; null if none. */

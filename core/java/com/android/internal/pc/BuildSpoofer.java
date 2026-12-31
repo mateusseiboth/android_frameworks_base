@@ -80,9 +80,11 @@ final class BuildSpoofer {
 
     /**
      * The ABI lists, only when the plan carries them (the ARM option). CPU_ABI and CPU_ABI2 come
-     * from the list of this process' bitness, as {@code Build} computes them. Nothing that loads
-     * native code reads these fields in the app process: the package manager chose the app's ABI
-     * at install, and the zygote set up the native bridge from it before this runs.
+     * from the list of this process' bitness, as {@code Build} computes them. The platform does
+     * not load native code by these fields (the package manager chose the app's ABI at install,
+     * and the zygote set up the native bridge from it before this runs), but app libraries such
+     * as SoLoader and ReLinker do: that is why an app installed with x86 native code never gets
+     * this plan ({@link MobileMode#isX86NativeApp}, #606).
      */
     private static void applyAbis(Map<String, String> props) {
         for (String[] field : ABI_FIELDS) {

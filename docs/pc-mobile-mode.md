@@ -343,6 +343,16 @@ Quem recebe (#636): os pacotes da lista e, no "Todos os apps" com `pc_device_pro
 marcado (`MobileMode.isArmAbiTarget`). Antes do #636 o "Todos os apps" dava o aparelho a todo app, mas o processador
 continuava só para a lista, então o DevCheck de um app fora dela mostrava o modelo do perfil com o processador x86.
 
+**Nunca para app instalado com código x86** (#606): `MobileMode.isX86NativeApp(primaryCpuAbi)` tira do processador
+ARM (Java, `<usuário>.arm.props` e `/proc/cpuinfo`) todo app cujo `ApplicationInfo.primaryCpuAbi` é `x86` ou
+`x86_64`. O `ActivityThread` (`MobileMode.bind`) e o `ProcessList` (`isMobileModeArmTarget`) passam o mesmo
+`primaryCpuAbi`, então os dois lados concordam. Motivo: biblioteca de app que procura `.so` pelo
+`Build.SUPPORTED_ABIS[0]` quebra quando ele diz `arm64-v8a` e o app veio com o split `config.x86_64`. O SoLoader
+(React Native, Discord, apps do Facebook) monta o `DirectApkSoSource` como `<apk>!/lib/arm64-v8a` e o app fecha na
+abertura com `couldn't find DSO to load: libreactnative.so`; o ReLinker extrai pela mesma lista. App sem código nativo
+(`primaryCpuAbi` nulo) e app ARM (rodando na native bridge) continuam recebendo o processador ARM. A tela de
+Configurações (`MobileModeController.isArmAbiTarget`) mostra só a lista e o interruptor, sem essa exceção.
+
 **SoC** (#636, `PhoneHardware`): junto das listas ARM o plano leva `ro.soc.manufacturer`, `ro.soc.model`,
 `ro.board.platform` e `ro.product.board`, e o `BuildSpoofer` escreve `Build.SOC_MANUFACTURER`, `Build.SOC_MODEL` e
 `Build.BOARD`. Valores do perfil pelas chaves `SoC.Manufacturer`, `SoC.Model`, `Board.Platform` e `Build.BOARD`; sem

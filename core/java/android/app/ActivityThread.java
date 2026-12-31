@@ -8014,7 +8014,7 @@ public final class ActivityThread extends ClientTransactionHandler
         // mCoreSettings is only updated from the main thread, so no lock here.
         MobileMode.bind(data.appInfo.packageName,
                 (data.appInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0,
-                getCoreSettingsForDefaultDeviceLocked());
+                data.appInfo.primaryCpuAbi, getCoreSettingsForDefaultDeviceLocked());
         mConfigurationController.setConfiguration(data.config);
         mConfigurationController.setCompatConfiguration(data.config);
         mConfiguration = mConfigurationController.getConfiguration();
