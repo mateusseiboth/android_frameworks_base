@@ -32,10 +32,7 @@
         role="android.app.role.BROWSER"
         androidprv:keycode="KEYCODE_B"
         androidprv:modifierState="META" />
-    <bookmark
-        category="android.intent.category.APP_CONTACTS"
-        androidprv:keycode="KEYCODE_P"
-        androidprv:modifierState="META" />
+    <!-- PC: Meta+P chooses what a connected monitor shows (#772), so Contacts has no Meta shortcut. -->
     <bookmark
         category="android.intent.category.APP_EMAIL"
         androidprv:keycode="KEYCODE_E"
