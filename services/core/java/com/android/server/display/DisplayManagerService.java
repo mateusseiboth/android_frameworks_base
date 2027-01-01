@@ -1424,6 +1424,11 @@ public final class DisplayManagerService extends SystemService {
                 1, UserHandle.USER_CURRENT) != 0);
     }
 
+    /** PC: the headless system user is in front, that is the login screen (PcLogin). */
+    private boolean isPcLoginScreenLocked() {
+        return mCurrentUserId == UserHandle.USER_SYSTEM && UserManager.isHeadlessSystemUserMode();
+    }
+
     private boolean updateMirrorBuiltInDisplaySettingLocked(boolean shouldSendDisplayChangeEvent) {
         final boolean mirrorBuiltInDisplay;
         if (mActivityTaskManagerInternal != null
@@ -1431,6 +1436,11 @@ public final class DisplayManagerService extends SystemService {
                 == ActivityManager.LOCK_TASK_MODE_LOCKED) {
             // If the device is in lock task mode, enable external displays mirroring regardless of
             // the system setting.
+            mirrorBuiltInDisplay = true;
+        } else if (isPcLoginScreenLocked()) {
+            // PC (#682): the login screen shows on every screen. With "extend" it stayed on the
+            // built-in panel, and with that panel off or dark nobody could sign in to change it.
+            // The user's own choice comes back at the switch to them.
             mirrorBuiltInDisplay = true;
         } else {
             // If the device isn't in lock task mode, update the external mirroring to match the
