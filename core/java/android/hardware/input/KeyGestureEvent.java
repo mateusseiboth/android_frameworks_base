@@ -169,8 +169,9 @@ public final class KeyGestureEvent {
     // PC: save the logs zip into Download with beeps for feedback, without the screen (#540).
     public static final int KEY_GESTURE_TYPE_PC_SAVE_LOGS = 1008;
     // PC: choose what a connected monitor shows, PC screen only / duplicate / extend / second
-    // screen only (#772).
-    public static final int KEY_GESTURE_TYPE_PC_PROJECTION_MODES = 1009;
+    // screen only (#772). 1009 and 1010 are taken by KeyGestureController's own PC gestures
+    // (performance overlay, select screen area), which are not listed here.
+    public static final int KEY_GESTURE_TYPE_PC_PROJECTION_MODES = 1011;
 
     public static final int FLAG_CANCELLED = 1 << 0;
     public static final int FLAG_LONG_PRESS = 1 << 1;
