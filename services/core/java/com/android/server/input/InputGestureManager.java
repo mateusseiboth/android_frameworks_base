@@ -505,6 +505,22 @@ final class InputGestureManager {
                             /* allowCaptureByFocusedWindow = */false
                     ));
         }
+        // PC: Alt+brightness sets the keyboard backlight, as on a Chromebook, whose keyboard has no
+        // backlight keys (Pixelbook, #785).
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_BRIGHTNESS_UP,
+                        KeyEvent.META_ALT_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_KEYBOARD_BACKLIGHT_UP,
+                        /* allowCaptureByFocusedWindow = */false
+                ));
+        systemShortcuts.add(
+                createKeyGesture(
+                        KeyEvent.KEYCODE_BRIGHTNESS_DOWN,
+                        KeyEvent.META_ALT_ON,
+                        KeyGestureEvent.KEY_GESTURE_TYPE_KEYBOARD_BACKLIGHT_DOWN,
+                        /* allowCaptureByFocusedWindow = */false
+                ));
         // PC: Meta+A is quick settings (above), not contextual search. The contextual search key
         // (KEYCODE_CONTEXTUAL_SEARCH) still starts it.
         if (enableNoteTakingKeyboardShortcut() && mContext.getSystemService(
