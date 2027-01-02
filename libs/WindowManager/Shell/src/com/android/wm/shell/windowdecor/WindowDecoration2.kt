@@ -466,6 +466,29 @@ abstract class WindowDecoration2<T>(
             startT.setCornerRadius(taskSurface, cornerRadius.toFloat())
             finishT.setCornerRadius(taskSurface, cornerRadius.toFloat())
         }
+
+        // Nothing above sets an absent shadow, border or corner, so what the task had stays unless
+        // cleared (a window maximized after being restored kept them, and SurfaceFlinger kept
+        // drawing a shadow and a border around a window that fills the screen, #800).
+        if (params.clearTaskSurfaceShadows) {
+            clearShadows(startT)
+            clearShadows(finishT)
+        }
+        if (params.clearTaskSurfaceCorners) {
+            startT.setCornerRadius(taskSurface, 0f)
+            finishT.setCornerRadius(taskSurface, 0f)
+        }
+    }
+
+    private fun clearShadows(t: SurfaceControl.Transaction) {
+        if (DesktopExperienceFlags.ENABLE_FREEFORM_BOX_SHADOWS_V2.isTrue) {
+            t.setBoxShadowSettings(
+                taskSurface,
+                BoxShadowSettings().apply { boxShadows = arrayOf() },
+            )
+            t.setBorderSettings(taskSurface, BorderSettings())
+        }
+        t.setShadowRadius(taskSurface, 0f)
     }
 
     /**
@@ -666,6 +689,10 @@ abstract class WindowDecoration2<T>(
         val shouldSetAppBounds: Boolean = false,
         val shouldSetBackground: Boolean = false,
         val shouldUpdateTaskSurfaceOutline: Boolean = true,
+        /** PC: takes away the task's shadow and border (box shadows, border, shadow radius). */
+        val clearTaskSurfaceShadows: Boolean = false,
+        /** PC: squares the task's corners. */
+        val clearTaskSurfaceCorners: Boolean = false,
         val inSyncWithTransition: Boolean = false,
         val isDecorationSurfaceNeeded: Boolean = true,
     )

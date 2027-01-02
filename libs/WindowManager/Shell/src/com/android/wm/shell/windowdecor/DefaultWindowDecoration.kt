@@ -32,6 +32,7 @@ import android.graphics.Region
 import android.os.Handler
 import android.os.Trace
 import android.os.UserHandle
+import android.provider.Settings
 import android.util.Size
 import android.view.Choreographer
 import android.view.InsetsSource.FLAG_FORCE_CONSUMING
@@ -651,6 +652,12 @@ constructor(
         val borderCaptionType =
             if (isSelfDecorated) CaptionController.CaptionType.APP_HEADER else captionType
 
+        // PC (#800): a maximized window has no shadow or border, as with WindowDecoration (#567):
+        // SurfaceFlinger drew them around a window filling the screen at every frame. "Windows
+        // without shadows or borders" (Settings > System > Graphics) does so for every window.
+        val isMaximizedTask = isMaximized(taskInfo)
+        val hasNoOutline = isMaximizedTask || isPlainWindows()
+
         val isDecorationSurfaceNeeded =
             if (DesktopExperienceFlags.ENABLE_ADD_WINDOW_DECORATION_TO_ALL_TASKS.isTrue) {
                 captionType != CaptionController.CaptionType.NO_CAPTION ||
@@ -666,14 +673,18 @@ constructor(
             isInsetSource = isInsetSource,
             insetSourceFlags = insetSourceFlags,
             displayExclusionRegion = Region.obtain(displayExclusionRegion),
-            shadowRadiusId = getShadowRadiusId(borderCaptionType, hasGlobalFocus),
+            shadowRadiusId =
+                if (hasNoOutline) ID_NULL else getShadowRadiusId(borderCaptionType, hasGlobalFocus),
             cornerRadiusId =
                 getCornerRadiusId(
                     borderCaptionType,
-                    shouldIgnoreCornerRadius || isMaximized(taskInfo),
+                    shouldIgnoreCornerRadius || isMaximizedTask,
                 ),
-            borderSettingsId = getBorderSettingsId(borderCaptionType, taskInfo, hasGlobalFocus),
-            boxShadowSettingsIds = getShadowSettingsIds(borderCaptionType, hasGlobalFocus),
+            borderSettingsId =
+                if (hasNoOutline) ID_NULL
+                else getBorderSettingsId(borderCaptionType, taskInfo, hasGlobalFocus),
+            boxShadowSettingsIds =
+                if (hasNoOutline) null else getShadowSettingsIds(borderCaptionType, hasGlobalFocus),
             isCaptionVisible = isCaptionVisible,
             windowDecorConfig = windowDecorConfig,
             asyncViewHost = asyncViewHost,
@@ -683,6 +694,8 @@ constructor(
             shouldSetAppBounds = shouldSetAppBounds,
             shouldSetBackground = shouldSetBackground,
             shouldUpdateTaskSurfaceOutline = shouldUpdateTaskSurfaceOutline,
+            clearTaskSurfaceShadows = hasNoOutline,
+            clearTaskSurfaceCorners = isMaximizedTask,
             inSyncWithTransition = inSyncWithTransition,
             isDecorationSurfaceNeeded = isDecorationSurfaceNeeded,
         )
@@ -756,6 +769,10 @@ constructor(
         } else {
             com.android.wm.shell.shared.R.dimen.desktop_windowing_freeform_rounded_corner_radius
         }
+
+    /** Settings.Secure pc_plain_windows of the user in front, off when unset. */
+    private fun isPlainWindows(): Boolean =
+        Settings.Secure.getInt(userContext.contentResolver, PLAIN_WINDOWS_SETTING, 0) != 0
 
     /** A window filling the stable bounds has square corners, as on Googlebook. */
     private fun isMaximized(taskInfo: RunningTaskInfo): Boolean {
@@ -1335,3 +1352,6 @@ constructor(
             CaptionController.CaptionType.NO_CAPTION -> null
         }
 }
+
+/** Settings.Secure, from Settings > System > Graphics (PcPlainWindowsPreferenceController). */
+private const val PLAIN_WINDOWS_SETTING = "pc_plain_windows"
