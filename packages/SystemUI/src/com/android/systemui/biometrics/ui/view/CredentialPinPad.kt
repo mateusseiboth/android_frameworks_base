@@ -98,6 +98,10 @@ fun CredentialPinPad(
                             elementId = "delete_button",
                             onPointerDown = {},
                             backgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                            // PC (#687): the icon takes the container's pair; the bouncer's own
+                            // action color is meant for its own background and disappeared here
+                            // with the monochrome style.
+                            foregroundColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
 
                         DigitButton(
@@ -126,6 +130,10 @@ fun CredentialPinPad(
                             elementId = "key_enter",
                             onPointerDown = {},
                             backgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                            // PC (#687): the icon takes the container's pair; the bouncer's own
+                            // action color is meant for its own background and disappeared here
+                            // with the monochrome style.
+                            foregroundColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                 }

@@ -276,7 +276,7 @@ public class InternetAdapter extends RecyclerView.Adapter<InternetAdapter.Intern
                 mWifiSummaryText.setTextAppearance(R.style.TextAppearance_TileDetailsEntrySubTitle);
                 if (mWifiIcon.getDrawable() != null) {
                     mWifiIcon.setColorFilter(
-                            mContext.getColor(com.android.internal.R.color.materialColorOnSurface));
+                            mContext.getColor(com.android.internal.R.color.materialColorOnPrimaryContainer));
                 }
             }
 
@@ -392,7 +392,7 @@ public class InternetAdapter extends RecyclerView.Adapter<InternetAdapter.Intern
                     iconView.setVisibility(View.VISIBLE);
                     if (mIsInDetailsView) {
                         iconView.setColorFilter(mContext.getColor(
-                                com.android.internal.R.color.materialColorOnSurface));
+                                com.android.internal.R.color.materialColorOnPrimaryContainer));
                     }
                 } else {
                     iconView.setVisibility(View.GONE);

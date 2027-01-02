@@ -653,13 +653,13 @@ constructor(
                         if (isInDialog) {
                             context.getColor(
                                 if (item.isActive) InternalR.color.materialColorOnPrimaryContainer
-                                else InternalR.color.materialColorOnSurface
+                                else InternalR.color.materialColorOnPrimaryContainer
                             )
                         } else {
                             context.getColor(
                                 if (isDeviceConnected)
                                     InternalR.color.materialColorOnPrimaryContainer
-                                else InternalR.color.materialColorOnSurface
+                                else InternalR.color.materialColorOnPrimaryContainer
                             )
                         }
 

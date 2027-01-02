@@ -1696,15 +1696,17 @@
     </style>
 
     <!-- Tile Details -->
+    <!-- PC (#687): the entries lie on materialColorPrimaryContainer (settingslib_entry_bg_off); with the
+         monochrome style that is dark in the light theme, so the text takes its pair. -->
     <style name="TextAppearance.TileDetailsEntryTitle" parent="TextAppearance.Material3.TitleSmall">
         <item name="android:fontFamily">variable-title-small-emphasized</item>
-        <item name="android:textColor">@color/materialColorOnSurface</item>
+        <item name="android:textColor">@color/materialColorOnPrimaryContainer</item>
         <item name="android:textDirection">locale</item>
     </style>
 
     <style name="TextAppearance.TileDetailsEntrySubTitle" parent="TextAppearance.Material3.LabelMedium">
         <item name="android:fontFamily">variable-label-medium</item>
-        <item name="android:textColor">@color/materialColorOnSurfaceVariant</item>
+        <item name="android:textColor">@color/materialColorOnPrimaryContainer</item>
         <item name="android:textDirection">locale</item>
     </style>
 
