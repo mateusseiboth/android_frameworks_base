@@ -81,6 +81,7 @@ import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
+import android.system.StructStatVfs;
 import android.text.TextUtils;
 import android.util.DataUnit;
 import android.util.Log;
@@ -1414,9 +1415,20 @@ public class StorageManager {
         return data.getTotalSpace() + systemBytes;
     }
 
+    /**
+     * The same device, or the same totals: the root is an overlay (pc-layers) with a device number
+     * of its own, and its statfs is the one of the partition under it, which holds /data too (a
+     * 64 GB disk showed as 120 GB, #803).
+     */
     private static boolean isSameFileSystem(File a, File b) {
         try {
-            return Os.stat(a.getPath()).st_dev == Os.stat(b.getPath()).st_dev;
+            if (Os.stat(a.getPath()).st_dev == Os.stat(b.getPath()).st_dev) {
+                return true;
+            }
+            final StructStatVfs sa = Os.statvfs(a.getPath());
+            final StructStatVfs sb = Os.statvfs(b.getPath());
+            return sa.f_blocks == sb.f_blocks && sa.f_frsize == sb.f_frsize
+                    && sa.f_files == sb.f_files;
         } catch (ErrnoException e) {
             return false;
         }
