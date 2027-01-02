@@ -4248,7 +4248,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 KeyGestureEvent.KEY_GESTURE_TYPE_TOGGLE_DO_NOT_DISTURB,
                 KeyGestureEvent.KEY_GESTURE_TYPE_RINGER_TOGGLE_CHORD,
                 KeyGestureEvent.KEY_GESTURE_TYPE_GLOBAL_ACTIONS,
-                KeyGestureEvent.KEY_GESTURE_TYPE_TV_TRIGGER_BUG_REPORT
+                KeyGestureEvent.KEY_GESTURE_TYPE_TV_TRIGGER_BUG_REPORT,
+                // PC (#787): volume from a shortcut the person set in Settings. The volume keys
+                // themselves are handled in interceptKeyBeforeQueueing and only notify listeners
+                // of these types, they never reach this handler.
+                KeyGestureEvent.KEY_GESTURE_TYPE_VOLUME_UP,
+                KeyGestureEvent.KEY_GESTURE_TYPE_VOLUME_DOWN
         ));
         if (!com.android.window.flags.Flags.grantManageKeyGesturesToRecents()) {
             // When grantManageKeyGesturesToRecents is enabled, the event is handled in the
@@ -4432,8 +4437,21 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                             HapticFeedbackConstants.LONG_PRESS_POWER_BUTTON,
                             "KEY_GESTURE_TYPE_GLOBAL_ACTIONS - Global Actions");
                     showGlobalActions();
+                } else if (complete && !isPowerKeyPressed) {
+                    // PC (#788): a shortcut the person set (Ctrl+Alt+Del) completes at once,
+                    // without the start the power and volume chord sends.
+                    showGlobalActions();
                 } else {
                     cancelGlobalActionsAction();
+                }
+                break;
+            case KeyGestureEvent.KEY_GESTURE_TYPE_VOLUME_UP:
+            case KeyGestureEvent.KEY_GESTURE_TYPE_VOLUME_DOWN:
+                if (complete) {
+                    mContext.getSystemService(AudioManager.class).adjustSuggestedStreamVolume(
+                            gestureType == KeyGestureEvent.KEY_GESTURE_TYPE_VOLUME_UP
+                                    ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
+                            AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
                 }
                 break;
             case KeyGestureEvent.KEY_GESTURE_TYPE_TV_TRIGGER_BUG_REPORT:
